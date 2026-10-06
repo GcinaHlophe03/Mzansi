@@ -65,6 +65,8 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.accounts.apps.AccountsConfig",
+    "apps.vendors.apps.VendorsConfig",
+    "apps.stores.apps.StoresConfig",
 ]
 
 
