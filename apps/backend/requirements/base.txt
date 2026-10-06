@@ -1,0 +1,8 @@
+Django>=5.2,<5.3
+djangorestframework>=3.18,<3.19
+django-filter
+django-cors-headers
+django-environ
+psycopg[binary]
+Pillow
+drf-spectacular
