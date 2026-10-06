@@ -64,6 +64,7 @@ THIRD_PARTY_APPS = [
 
 
 LOCAL_APPS = [
+    "apps.accounts.apps.AccountsConfig",
 ]
 
 
@@ -260,3 +261,10 @@ CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
     default=[],
 )
+
+
+# ---------------------------------------------------------
+# Authentication
+# ---------------------------------------------------------
+
+AUTH_USER_MODEL = "accounts.User"
