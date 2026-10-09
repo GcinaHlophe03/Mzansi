@@ -71,6 +71,7 @@ LOCAL_APPS = [
     "apps.vendor_onboarding.apps.VendorOnboardingConfig",
     "apps.catalog.apps.CatalogConfig",
     "apps.offerings.apps.OfferingsConfig",
+    "apps.products.apps.ProductsConfig",
 ]
 
 
