@@ -1,6 +1,10 @@
 from django.db import transaction
+from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.stores.exceptions import (
+    StorePublicationBlocked,
+)
 from apps.stores.models import Store
 from apps.subscriptions.constants import (
     LimitKeys,
@@ -23,13 +27,9 @@ def create_store(
     is_primary=False,
 ):
     """
-    Create a Store while enforcing the vendor's
-    subscription limit.
+    Create a Store while enforcing the Vendor's
+    subscription limits.
     """
-
-    # Lock this vendor while counting/creating stores
-    # to prevent simultaneous requests from bypassing
-    # the subscription limit.
 
     vendor = (
         Vendor.objects
@@ -63,7 +63,6 @@ def create_store(
     while Store.objects.filter(
         slug=slug,
     ).exists():
-
         slug = (
             f"{base_slug}-{counter}"
         )
@@ -83,3 +82,62 @@ def create_store(
         is_primary=is_primary,
         created_by=created_by,
     )
+
+
+@transaction.atomic
+def activate_store(
+    *,
+    store,
+):
+    """
+    Publish and activate a marketplace Store.
+
+    A Store may only become active when its owning
+    Vendor is active and verified.
+    """
+
+    store = (
+        Store.objects
+        .select_for_update()
+        .select_related(
+            "vendor"
+        )
+        .get(
+            pk=store.pk,
+        )
+    )
+
+    vendor = store.vendor
+
+    if vendor.status != (
+        Vendor.Status.ACTIVE
+    ):
+        raise StorePublicationBlocked(
+            "Vendor is not active."
+        )
+
+    if vendor.verification_status != (
+        Vendor.VerificationStatus.VERIFIED
+    ):
+        raise StorePublicationBlocked(
+            "Vendor has not completed verification."
+        )
+
+    store.status = (
+        Store.Status.ACTIVE
+    )
+
+    if not store.published_at:
+        store.published_at = (
+            timezone.now()
+        )
+
+    store.save(
+        update_fields=[
+            "status",
+            "published_at",
+            "updated_at",
+        ]
+    )
+
+    return store

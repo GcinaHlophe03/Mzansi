@@ -68,6 +68,7 @@ LOCAL_APPS = [
     "apps.vendors.apps.VendorsConfig",
     "apps.stores.apps.StoresConfig",
     "apps.subscriptions.apps.SubscriptionsConfig",
+    "apps.vendor_onboarding.apps.VendorOnboardingConfig",
 ]
 
 
