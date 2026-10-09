@@ -91,6 +91,11 @@ class Offering(models.Model):
             "Free",
         )
 
+        PACKAGE = (
+           "PACKAGE",
+           "Package",
+        )
+
     class Status(models.TextChoices):
         DRAFT = (
             "DRAFT",

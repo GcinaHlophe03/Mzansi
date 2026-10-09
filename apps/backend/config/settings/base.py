@@ -72,6 +72,12 @@ LOCAL_APPS = [
     "apps.catalog.apps.CatalogConfig",
     "apps.offerings.apps.OfferingsConfig",
     "apps.products.apps.ProductsConfig",
+    "apps.inventory.apps.InventoryConfig",
+    "apps.service_offerings.apps.ServiceOfferingsConfig",
+    "apps.bookings.apps.BookingsConfig",
+    "apps.quotes.apps.QuotesConfig",
+    "apps.rentals.apps.RentalsConfig",
+    "apps.digital_goods.apps.DigitalGoodsConfig",
 ]
 
 
