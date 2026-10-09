@@ -78,6 +78,13 @@ LOCAL_APPS = [
     "apps.quotes.apps.QuotesConfig",
     "apps.rentals.apps.RentalsConfig",
     "apps.digital_goods.apps.DigitalGoodsConfig",
+    "apps.carts.apps.CartsConfig",
+    "apps.promotions.apps.PromotionsConfig",
+    "apps.checkout.apps.CheckoutConfig",
+    "apps.orders.apps.OrdersConfig",
+    "apps.payments.apps.PaymentsConfig",
+    "apps.finance.apps.FinanceConfig",
+    "apps.shipping.apps.ShippingConfig",
 ]
 
 

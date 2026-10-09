@@ -1,0 +1,245 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.carts.models import (
+    Cart,
+    CartItem,
+)
+from apps.carts.services.pricing_service import (
+    refresh_cart_prices,
+)
+from apps.checkout.models import (
+    CheckoutSession,
+)
+from apps.inventory.services.inventory_service import (
+    reserve_stock,
+)
+from apps.orders.services.order_service import (
+    create_order_from_cart,
+)
+from apps.payments.services.payment_service import (
+    create_payment,
+)
+from apps.promotions.services.promotion_service import (
+    price_with_promotions,
+)
+from apps.shipping.services.shipping_service import (
+    calculate_cart_shipping,
+)
+
+
+def _serializable_pricing(
+    pricing,
+):
+    return {
+        "subtotal": str(
+            pricing["subtotal"]
+        ),
+        "discount": str(
+            pricing["discount"]
+        ),
+        "shipping": str(
+            pricing["shipping"]
+        ),
+        "tax": str(
+            pricing["tax"]
+        ),
+        "total": str(
+            pricing["total"]
+        ),
+    }
+
+
+@transaction.atomic
+def begin_checkout(
+    *,
+    cart,
+    idempotency_key,
+    shipping_address_snapshot,
+    billing_address_snapshot,
+    coupon_code="",
+    payment_provider="FAKE",
+):
+    existing = (
+        CheckoutSession.objects
+        .select_related(
+            "order"
+        )
+        .filter(
+            idempotency_key=(
+                idempotency_key
+            )
+        )
+        .first()
+    )
+
+    if existing:
+        return existing
+
+    cart = (
+        Cart.objects
+        .select_for_update()
+        .get(pk=cart.pk)
+    )
+
+    if cart.status != (
+        Cart.Status.ACTIVE
+    ):
+        raise ValueError(
+            "Cart is not active."
+        )
+
+    if not cart.items.exists():
+        raise ValueError(
+            "Cannot checkout an empty cart."
+        )
+
+    session = (
+        CheckoutSession.objects.create(
+            cart=cart,
+            user=cart.user,
+            idempotency_key=(
+                idempotency_key
+            ),
+            coupon_code=coupon_code,
+            shipping_address_snapshot=(
+                shipping_address_snapshot
+            ),
+            billing_address_snapshot=(
+                billing_address_snapshot
+            ),
+            status=(
+                CheckoutSession
+                .Status
+                .RESERVING
+            ),
+            expires_at=(
+                timezone.now()
+                + timedelta(minutes=30)
+            ),
+        )
+    )
+
+    pricing = refresh_cart_prices(
+        cart=cart
+    )
+
+    shipping = calculate_cart_shipping(
+        cart=cart
+    )
+
+    pricing["shipping"] = (
+        shipping["total"]
+    )
+
+    pricing["total"] = (
+        pricing["subtotal"]
+        + pricing["shipping"]
+        + pricing["tax"]
+    )
+
+    pricing = price_with_promotions(
+        user=cart.user,
+        pricing=pricing,
+        coupon_code=(
+            coupon_code or None
+        ),
+    )
+
+    if pricing.get(
+        "free_shipping"
+    ):
+        pricing["shipping"] = (
+            Decimal("0.00")
+        )
+
+        pricing["total"] = (
+            pricing["subtotal"]
+            - pricing["discount"]
+            + pricing["tax"]
+        )
+
+        shipping["breakdown"] = {
+            key: Decimal("0.00")
+            for key
+            in shipping["breakdown"]
+        }
+
+    reservation_map = {}
+
+    items = (
+        cart.items
+        .select_related(
+            "inventory_level",
+        )
+        .all()
+    )
+
+    for item in items:
+        if item.item_type != (
+            CartItem.ItemType
+            .PHYSICAL_PRODUCT
+        ):
+            continue
+
+        reservation = reserve_stock(
+            inventory_level=(
+                item.inventory_level
+            ),
+            quantity=item.quantity,
+            actor=cart.user,
+            reference_type=(
+                "CHECKOUT"
+            ),
+            reference_id=str(
+                session.id
+            ),
+            expires_in_minutes=30,
+        )
+
+        reservation_map[
+            str(item.id)
+        ] = reservation
+
+    order = create_order_from_cart(
+        cart=cart,
+        pricing=pricing,
+        shipping_breakdown=(
+            shipping["breakdown"]
+        ),
+        shipping_address_snapshot=(
+            shipping_address_snapshot
+        ),
+        billing_address_snapshot=(
+            billing_address_snapshot
+        ),
+        reservation_map=(
+            reservation_map
+        ),
+    )
+
+    payment = create_payment(
+        order=order,
+        provider=payment_provider,
+    )
+
+    session.order = order
+
+    session.pricing_snapshot = (
+        _serializable_pricing(
+            pricing
+        )
+    )
+
+    session.status = (
+        CheckoutSession
+        .Status
+        .AWAITING_PAYMENT
+    )
+
+    session.save()
+
+    return session
