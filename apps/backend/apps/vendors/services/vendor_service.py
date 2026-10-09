@@ -6,6 +6,10 @@ from apps.vendors.models import (
     VendorMembership,
 )
 
+from apps.subscriptions.services.subscription_service import (
+    assign_default_subscription,
+)
+
 
 @transaction.atomic
 def create_vendor(
@@ -38,11 +42,15 @@ def create_vendor(
     )
 
     VendorMembership.objects.create(
-        vendor=vendor,
-        user=owner,
-        role=VendorMembership.Role.OWNER,
-        status=VendorMembership.Status.ACTIVE,
-        joined_at=timezone.now(),
-    )
+    vendor=vendor,
+    user=owner,
+    role=VendorMembership.Role.OWNER,
+    status=VendorMembership.Status.ACTIVE,
+    joined_at=timezone.now(),
+)
+
+    assign_default_subscription(
+    vendor=vendor,
+)
 
     return vendor

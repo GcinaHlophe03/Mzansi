@@ -8,6 +8,10 @@ from apps.vendors.services.vendor_service import (
     create_vendor,
 )
 
+from apps.subscriptions.exceptions import (
+    PlanLimitExceeded,
+)
+
 
 class StoreServiceTests(TestCase):
 
@@ -33,29 +37,22 @@ class StoreServiceTests(TestCase):
 
         self.assertTrue(
             store.is_primary,
-        )
+        )       
 
-    def test_duplicate_store_name_gets_unique_slug(
+    def test_free_plan_blocks_second_store(
         self,
+   ):
+      create_store(
+        vendor=self.vendor,
+        created_by=self.user,
+        name="First Store",
+    )
+
+      with self.assertRaises(
+        PlanLimitExceeded
     ):
-        first = create_store(
+        create_store(
             vendor=self.vendor,
             created_by=self.user,
-            name="Tech Store",
-        )
-
-        second = create_store(
-            vendor=self.vendor,
-            created_by=self.user,
-            name="Tech Store",
-        )
-
-        self.assertEqual(
-            first.slug,
-            "tech-store",
-        )
-
-        self.assertEqual(
-            second.slug,
-            "tech-store-2",
+            name="Second Store",
         )
