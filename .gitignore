@@ -139,4 +139,5 @@ docker-data/
 
 tmp/
 temp/
-*.tmp
+*.tmpcelerybeat-schedule
+celerybeat-schedule.*

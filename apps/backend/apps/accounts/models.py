@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from .managers import UserManager
 
@@ -21,7 +22,7 @@ class User(AbstractUser):
     - work for another vendor,
     - or become marketplace staff.
 
-    Those capabilities will be represented through
+    Those capabilities are represented through
     relationships and permissions.
     """
 
@@ -70,7 +71,6 @@ class User(AbstractUser):
     objects = UserManager()
 
     USERNAME_FIELD = "email"
-
     REQUIRED_FIELDS = []
 
     class Meta:
@@ -97,8 +97,8 @@ class Address(models.Model):
     """
     Reusable address belonging to a Mzansi user.
 
-    Historical orders will eventually store address
-    snapshots rather than depending directly on this model.
+    Historical orders store address snapshots rather than
+    depending directly on this model.
     """
 
     class AddressType(models.TextChoices):
@@ -215,7 +215,6 @@ class Address(models.Model):
                 ),
                 name="unique_default_shipping_address_per_user",
             ),
-
             models.UniqueConstraint(
                 fields=["user"],
                 condition=Q(
@@ -261,4 +260,367 @@ class Address(models.Model):
         super().save(
             *args,
             **kwargs,
+        )
+
+
+class RefreshTokenRecord(models.Model):
+    """
+    Server-side record for issued refresh JWTs.
+
+    Access tokens are short-lived and are not persisted.
+    Refresh tokens are recorded so they can be rotated,
+    revoked and invalidated.
+    """
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    jti = models.UUIDField(
+        unique=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="refresh_tokens",
+    )
+
+    expires_at = models.DateTimeField()
+
+    revoked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    last_used_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    user_agent = models.CharField(
+        max_length=500,
+        blank=True,
+    )
+
+    ip_address = models.GenericIPAddressField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_refresh_token"
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "user",
+                    "revoked_at",
+                ],
+                name="account_refresh_user_idx",
+            ),
+        ]
+
+    @property
+    def is_valid(self):
+        return (
+            self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    def __str__(self):
+        return (
+            f"{self.user.email} - "
+            f"{self.jti}"
+        )
+
+
+class AccountActionToken(models.Model):
+    """
+    One-use account security token.
+
+    Used for actions such as:
+    - email verification
+    - password reset
+
+    The raw token is never stored in the database.
+    Only its hash is persisted.
+    """
+
+    class TokenType(models.TextChoices):
+        VERIFY_EMAIL = (
+            "VERIFY_EMAIL",
+            "Verify Email",
+        )
+
+        PASSWORD_RESET = (
+            "PASSWORD_RESET",
+            "Password Reset",
+        )
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="account_action_tokens",
+    )
+
+    token_type = models.CharField(
+        max_length=30,
+        choices=TokenType.choices,
+    )
+
+    token_hash = models.CharField(
+        max_length=64,
+        unique=True,
+    )
+
+    expires_at = models.DateTimeField()
+
+    used_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_action_token"
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "user",
+                    "token_type",
+                    "used_at",
+                ],
+                name="account_action_user_idx",
+            ),
+        ]
+
+    @property
+    def is_valid(self):
+        return (
+            self.used_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    def __str__(self):
+        return (
+            f"{self.user.email} - "
+            f"{self.token_type}"
+        )
+
+
+class PhoneOTPChallenge(models.Model):
+    """
+    Short-lived OTP challenge used to verify a user's
+    phone number.
+    """
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="phone_otp_challenges",
+    )
+
+    phone_number = models.CharField(
+        max_length=32,
+    )
+
+    code_hash = models.CharField(
+        max_length=64,
+    )
+
+    attempts = models.PositiveIntegerField(
+        default=0,
+    )
+
+    max_attempts = models.PositiveIntegerField(
+        default=5,
+    )
+
+    expires_at = models.DateTimeField()
+
+    verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_phone_otp"
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "user",
+                    "expires_at",
+                ],
+                name="account_phone_otp_user_idx",
+            ),
+        ]
+
+    @property
+    def is_expired(self):
+        return (
+            self.expires_at
+            <= timezone.now()
+        )
+
+    @property
+    def is_verified(self):
+        return (
+            self.verified_at
+            is not None
+        )
+
+    def __str__(self):
+        return (
+            f"{self.user.email} - "
+            f"{self.phone_number}"
+        )
+
+
+class SecurityEvent(models.Model):
+    """
+    Immutable-ish security audit trail for important
+    account actions.
+    """
+
+    class EventType(models.TextChoices):
+        REGISTERED = (
+            "REGISTERED",
+            "Registered",
+        )
+
+        LOGIN_SUCCESS = (
+            "LOGIN_SUCCESS",
+            "Login Success",
+        )
+
+        LOGIN_FAILED = (
+            "LOGIN_FAILED",
+            "Login Failed",
+        )
+
+        LOGOUT = (
+            "LOGOUT",
+            "Logout",
+        )
+
+        TOKEN_REFRESHED = (
+            "TOKEN_REFRESHED",
+            "Token Refreshed",
+        )
+
+        EMAIL_VERIFIED = (
+            "EMAIL_VERIFIED",
+            "Email Verified",
+        )
+
+        PHONE_VERIFIED = (
+            "PHONE_VERIFIED",
+            "Phone Verified",
+        )
+
+        PASSWORD_RESET_REQUESTED = (
+            "PASSWORD_RESET_REQUESTED",
+            "Password Reset Requested",
+        )
+
+        PASSWORD_RESET = (
+            "PASSWORD_RESET",
+            "Password Reset",
+        )
+
+        PASSWORD_CHANGED = (
+            "PASSWORD_CHANGED",
+            "Password Changed",
+        )
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="security_events",
+    )
+
+    event_type = models.CharField(
+        max_length=50,
+        choices=EventType.choices,
+    )
+
+    ip_address = models.GenericIPAddressField(
+        null=True,
+        blank=True,
+    )
+
+    user_agent = models.CharField(
+        max_length=500,
+        blank=True,
+    )
+
+    metadata = models.JSONField(
+        default=dict,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_security_event"
+
+        ordering = [
+            "-created_at",
+        ]
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "user",
+                    "event_type",
+                    "created_at",
+                ],
+                name="account_security_user_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.event_type} - "
+            f"{self.created_at}"
         )

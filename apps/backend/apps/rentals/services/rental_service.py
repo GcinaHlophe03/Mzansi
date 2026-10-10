@@ -230,3 +230,42 @@ def confirm_rental_hold(
     )
 
     return reservation
+
+@transaction.atomic
+def expire_rental_hold(
+    *,
+    hold,
+):
+    """
+    Expire one rental hold safely.
+
+    Returns True only when this call actually changes
+    an ACTIVE expired hold to EXPIRED.
+    """
+
+    hold = (
+        RentalHold.objects
+        .select_for_update()
+        .get(pk=hold.pk)
+    )
+
+    if (
+        hold.status
+        != RentalHold.Status.ACTIVE
+    ):
+        return False
+
+    if hold.expires_at > timezone.now():
+        return False
+
+    hold.status = (
+        RentalHold.Status.EXPIRED
+    )
+
+    hold.save(
+        update_fields=[
+            "status",
+        ]
+    )
+
+    return True

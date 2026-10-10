@@ -1,0 +1,83 @@
+from rest_framework.test import (
+    APITestCase,
+)
+
+
+class AuthenticationAPITests(
+    APITestCase
+):
+
+    def test_register_login_and_me(
+        self,
+    ):
+        register = self.client.post(
+            "/api/v1/auth/register/",
+            {
+                "email": (
+                    "api@mzansi.co.za"
+                ),
+                "password": (
+                    "SecurePassword123!"
+                ),
+                "first_name": "API",
+                "last_name": "User",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            register.status_code,
+            201,
+        )
+
+        login = self.client.post(
+            "/api/v1/auth/login/",
+            {
+                "email": (
+                    "api@mzansi.co.za"
+                ),
+                "password": (
+                    "SecurePassword123!"
+                ),
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            login.status_code,
+            200,
+        )
+
+        self.assertIn(
+            "access",
+            login.data,
+        )
+
+        self.assertIn(
+            "refresh",
+            login.data,
+        )
+
+        access = login.data[
+            "access"
+        ]
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=(
+                f"Bearer {access}"
+            )
+        )
+
+        me = self.client.get(
+            "/api/v1/auth/me/"
+        )
+
+        self.assertEqual(
+            me.status_code,
+            200,
+        )
+
+        self.assertEqual(
+            me.data["email"],
+            "api@mzansi.co.za",
+        )

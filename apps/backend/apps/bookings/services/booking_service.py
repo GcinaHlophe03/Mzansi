@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from apps.bookings.models import BookingHold
 
 from apps.bookings.exceptions import (
     BookingConflict,
@@ -302,3 +303,42 @@ def confirm_booking_hold(
     )
 
     return booking
+
+@transaction.atomic
+def expire_booking_hold(
+    *,
+    hold,
+):
+    """
+    Expire one booking hold safely.
+
+    Returns True only when this call changes
+    an ACTIVE expired hold to EXPIRED.
+    """
+
+    hold = (
+        BookingHold.objects
+        .select_for_update()
+        .get(pk=hold.pk)
+    )
+
+    if (
+        hold.status
+        != BookingHold.Status.ACTIVE
+    ):
+        return False
+
+    if hold.expires_at > timezone.now():
+        return False
+
+    hold.status = (
+        BookingHold.Status.EXPIRED
+    )
+
+    hold.save(
+        update_fields=[
+            "status",
+        ]
+    )
+
+    return True

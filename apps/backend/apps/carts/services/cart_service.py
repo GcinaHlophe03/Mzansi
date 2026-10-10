@@ -255,3 +255,86 @@ def add_quote(
         unit_price=quote.total_amount,
         currency=quote.currency,
     )
+
+@transaction.atomic
+def set_cart_item_quantity(
+    *,
+    cart,
+    item,
+    quantity,
+):
+    if quantity < 1:
+        raise ValueError(
+            "Quantity must be at least 1."
+        )
+
+    item = (
+        CartItem.objects
+        .select_for_update()
+        .select_related(
+            "product_variant"
+        )
+        .get(
+            pk=item.pk,
+            cart=cart,
+        )
+    )
+
+    if item.item_type != (
+        CartItem.ItemType
+        .PHYSICAL_PRODUCT
+    ):
+        if quantity != 1:
+            raise ValueError(
+                "This item type must "
+                "have quantity 1."
+            )
+
+    else:
+        inventory_level = (
+            find_inventory_level(
+                variant=(
+                    item.product_variant
+                ),
+                quantity=quantity,
+            )
+        )
+
+        if not inventory_level:
+            raise InsufficientStock(
+                "Not enough stock."
+            )
+
+        item.inventory_level = (
+            inventory_level
+        )
+
+    item.quantity = quantity
+
+    item.save(
+        update_fields=[
+            "quantity",
+            "inventory_level",
+            "updated_at",
+        ]
+    )
+
+    return item
+
+
+@transaction.atomic
+def remove_cart_item(
+    *,
+    cart,
+    item,
+):
+    item = (
+        CartItem.objects
+        .select_for_update()
+        .get(
+            pk=item.pk,
+            cart=cart,
+        )
+    )
+
+    item.delete()

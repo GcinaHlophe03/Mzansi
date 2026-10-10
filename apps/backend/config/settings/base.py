@@ -1,4 +1,7 @@
 from pathlib import Path
+from datetime import timedelta
+from celery.schedules import crontab
+
 
 import environ
 
@@ -85,6 +88,13 @@ LOCAL_APPS = [
     "apps.payments.apps.PaymentsConfig",
     "apps.finance.apps.FinanceConfig",
     "apps.shipping.apps.ShippingConfig",
+    "apps.reviews.apps.ReviewsConfig",
+    "apps.saved_items.apps.SavedItemsConfig",
+    "apps.messaging.apps.MessagingConfig",
+    "apps.notifications.apps.NotificationsConfig",
+    "apps.search.apps.SearchConfig",
+    "apps.analytics.apps.AnalyticsConfig",
+    "apps.api.apps.APIConfig",
 ]
 
 
@@ -238,18 +248,42 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---------------------------------------------------------
 
 REST_FRAMEWORK = {
-
-    "DEFAULT_SCHEMA_CLASS":
-        "drf_spectacular.openapi.AutoSchema",
-
-    "DEFAULT_FILTER_BACKENDS": [
-        "django_filters.rest_framework.DjangoFilterBackend",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        (
+            "apps.accounts.authentication."
+            "MzansiJWTAuthentication"
+        ),
     ],
 
-    "DEFAULT_PAGINATION_CLASS":
-        "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PERMISSION_CLASSES": [
+        (
+            "rest_framework.permissions."
+            "IsAuthenticated"
+        ),
+    ],
+
+    "DEFAULT_SCHEMA_CLASS": (
+        "drf_spectacular.openapi.AutoSchema"
+    ),
+
+    "DEFAULT_FILTER_BACKENDS": [
+        (
+            "django_filters.rest_framework."
+            "DjangoFilterBackend"
+        ),
+    ],
+
+    "DEFAULT_PAGINATION_CLASS": (
+        "rest_framework.pagination."
+        "PageNumberPagination"
+    ),
 
     "PAGE_SIZE": 20,
+
+    "EXCEPTION_HANDLER": (
+        "apps.api.exceptions."
+        "mzansi_exception_handler"
+    ),
 }
 
 
@@ -285,3 +319,135 @@ CORS_ALLOWED_ORIGINS = env.list(
 # ---------------------------------------------------------
 
 AUTH_USER_MODEL = "accounts.User"
+
+
+JWT_ACCESS_SECRET = env(
+    "JWT_ACCESS_SECRET",
+    default=SECRET_KEY,
+)
+
+JWT_REFRESH_SECRET = env(
+    "JWT_REFRESH_SECRET",
+    default=SECRET_KEY,
+)
+
+JWT_ALGORITHM = "HS256"
+
+JWT_ACCESS_LIFETIME = timedelta(
+    minutes=15,
+)
+
+JWT_REFRESH_LIFETIME = timedelta(
+    days=30,
+)
+
+
+CELERY_BROKER_URL = env(
+    "CELERY_BROKER_URL",
+    default="redis://127.0.0.1:6379/0",
+)
+
+CELERY_RESULT_BACKEND = env(
+    "CELERY_RESULT_BACKEND",
+    default="redis://127.0.0.1:6379/1",
+)
+
+CELERY_ACCEPT_CONTENT = [
+    "json",
+]
+
+CELERY_TASK_SERIALIZER = "json"
+
+CELERY_RESULT_SERIALIZER = "json"
+
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_ENABLE_UTC = True
+
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+CELERY_TASK_TRACK_STARTED = True
+
+CELERY_RESULT_EXPIRES = 3600
+
+CELERY_TASK_ALWAYS_EAGER = env.bool(
+    "CELERY_TASK_ALWAYS_EAGER",
+    default=False,
+)
+
+WEB_URL = env(
+    "WEB_URL",
+    default="http://localhost:3000",
+)
+
+DEFAULT_FROM_EMAIL = env(
+    "DEFAULT_FROM_EMAIL",
+    default=(
+        "Mzansi Marketplace "
+        "<no-reply@mzansi.local>"
+    ),
+)
+
+CELERY_BEAT_SCHEDULE = {
+    "notification-delivery-recovery": {
+        "task": (
+            "apps.notifications.tasks."
+            "dispatch_pending_notification_deliveries"
+        ),
+        "schedule": 60.0,
+    },
+
+    "expire-stock-reservations": {
+        "task": (
+            "apps.inventory.tasks."
+            "expire_stock_reservations"
+        ),
+        "schedule": 60.0,
+    },
+
+    "expire-booking-holds": {
+        "task": (
+            "apps.bookings.tasks."
+            "expire_booking_holds"
+        ),
+        "schedule": 60.0,
+    },
+
+    "expire-rental-holds": {
+        "task": (
+            "apps.rentals.tasks."
+            "expire_rental_holds"
+        ),
+        "schedule": 60.0,
+    },
+
+    "process-offering-alerts": {
+        "task": (
+            "apps.saved_items.tasks."
+            "process_offering_alerts"
+        ),
+        "schedule": 900.0,
+    },
+
+    "rebuild-daily-vendor-analytics": {
+        "task": (
+            "apps.analytics.tasks."
+            "rebuild_daily_vendor_analytics"
+        ),
+        "schedule": crontab(
+            hour=1,
+            minute=15,
+        ),
+    },
+
+    "cleanup-expired-security-tokens": {
+        "task": (
+            "apps.accounts.tasks."
+            "cleanup_expired_security_tokens"
+        ),
+        "schedule": crontab(
+            hour=2,
+            minute=30,
+        ),
+    },
+}
