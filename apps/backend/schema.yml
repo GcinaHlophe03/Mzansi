@@ -576,6 +576,87 @@ paths:
               schema:
                 $ref: '#/components/schemas/CheckoutSession'
           description: ''
+  /api/v1/digital/entitlements/:
+    get:
+      operationId: v1_digital_entitlements_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDigitalEntitlementList'
+          description: ''
+  /api/v1/digital/entitlements/{entitlement_id}/assets/:
+    get:
+      operationId: v1_digital_entitlements_assets_retrieve
+      parameters:
+      - in: path
+        name: entitlement_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalAsset'
+          description: ''
+  /api/v1/digital/entitlements/{entitlement_id}/assets/{asset_id}/download/:
+    post:
+      operationId: v1_digital_entitlements_assets_download_create
+      parameters:
+      - in: path
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: entitlement_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DigitalDownload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DigitalDownload'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DigitalDownload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalDownload'
+          description: ''
   /api/v1/disputes/{dispute_id}/evidence/:
     get:
       operationId: v1_disputes_evidence_retrieve
@@ -1184,6 +1265,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedVendorDailyMetricList'
+          description: ''
+  /api/v1/seller/digital-products/{digital_product_id}/assets/:
+    get:
+      operationId: v1_seller_digital_products_assets_retrieve
+      parameters:
+      - in: path
+        name: digital_product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalAssetUpload'
+          description: ''
+    post:
+      operationId: v1_seller_digital_products_assets_create
+      parameters:
+      - in: path
+        name: digital_product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DigitalAssetUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DigitalAssetUpload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalAssetUpload'
+          description: ''
+  /api/v1/seller/digital-products/{digital_product_id}/assets/{asset_id}/deactivate/:
+    post:
+      operationId: v1_seller_digital_products_assets_deactivate_create
+      parameters:
+      - in: path
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: digital_product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DigitalAsset'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DigitalAsset'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DigitalAsset'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalAsset'
           description: ''
   /api/v1/seller/disputes/{dispute_id}/evidence/:
     get:
@@ -2473,6 +2642,135 @@ components:
         * `COMPLETED` - Completed
         * `FAILED` - Failed
         * `EXPIRED` - Expired
+    DigitalAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        file_size_bytes:
+          type: integer
+          readOnly: true
+          nullable: true
+        sort_order:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+      required:
+      - file_size_bytes
+      - id
+      - is_active
+      - mime_type
+      - name
+      - original_filename
+      - sort_order
+    DigitalAssetUpload:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        file:
+          type: string
+          format: uri
+        sort_order:
+          type: integer
+          minimum: 0
+          default: 0
+      required:
+      - file
+      - name
+    DigitalDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_in:
+          type: integer
+        download_event_id:
+          type: string
+          format: uuid
+        downloads_used:
+          type: integer
+        downloads_remaining:
+          type: integer
+          nullable: true
+      required:
+      - download_event_id
+      - downloads_remaining
+      - downloads_used
+      - expires_in
+      - url
+    DigitalEntitlement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        offering_id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        delivery_type:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DigitalEntitlementStatusEnum'
+          readOnly: true
+        granted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        max_downloads:
+          type: integer
+          readOnly: true
+          nullable: true
+        downloads_used:
+          type: integer
+          readOnly: true
+      required:
+      - delivery_type
+      - downloads_used
+      - expires_at
+      - granted_at
+      - id
+      - max_downloads
+      - offering_id
+      - status
+      - title
+    DigitalEntitlementStatusEnum:
+      enum:
+      - ACTIVE
+      - REVOKED
+      - EXPIRED
+      type: string
+      description: |-
+        * `ACTIVE` - Active
+        * `REVOKED` - Revoked
+        * `EXPIRED` - Expired
     DocumentTypeEnum:
       enum:
       - OWNER_ID
@@ -2780,6 +3078,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Category'
+    PaginatedDigitalEntitlementList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigitalEntitlement'
     PaginatedNotificationList:
       type: object
       required:

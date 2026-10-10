@@ -3,6 +3,8 @@ from django.core.files.storage import (
     storages,
 )
 
+from pathlib import PurePosixPath
+
 
 MAX_SIGNED_URL_SECONDS = 3600
 
@@ -115,5 +117,52 @@ def private_download_url(
 
     return file_storage.url(
         file.name,
+        expire=lifetime,
+    )
+
+def private_storage_key_url(
+    *,
+    storage_key,
+    expires=None,
+):
+    """
+    Generate a signed URL for a trusted storage key
+    already persisted by the application.
+
+    Never pass raw request/user input here.
+    """
+
+    if not storage_key:
+        raise ValueError(
+            "Private storage key is required."
+        )
+
+    normalized = (
+        str(storage_key)
+        .replace("\\", "/")
+        .lstrip("/")
+    )
+
+    parts = PurePosixPath(
+        normalized
+    ).parts
+
+    if (
+        not parts
+        or ".." in parts
+        or "." in parts
+    ):
+        raise ValueError(
+            "Invalid private storage key."
+        )
+
+    lifetime = (
+        _signed_url_lifetime(
+            expires
+        )
+    )
+
+    return _private_storage().url(
+        normalized,
         expire=lifetime,
     )

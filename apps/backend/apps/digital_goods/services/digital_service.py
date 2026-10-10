@@ -25,6 +25,7 @@ def grant_entitlement(
     digital_product,
     customer,
     source_reference="",
+    issue_license=True,
 ):
     expires_at = None
 
@@ -58,7 +59,10 @@ def grant_entitlement(
 
     raw_license_key = None
 
-    if digital_product.requires_license_key:
+    if (
+    digital_product.requires_license_key
+    and issue_license
+):
         raw_license_key = generate_license_key()
 
         DigitalLicense.objects.create(
@@ -91,75 +95,105 @@ def verify_license_key(
     )
 
 
-@transaction.atomic
+
 def record_download(
     *,
     entitlement,
     asset,
 ):
-    entitlement = (
-        DigitalEntitlement.objects
-        .select_for_update()
-        .get(pk=entitlement.pk)
-    )
+    error_message = None
+    event = None
 
-    if entitlement.status != (
-        DigitalEntitlement.Status.ACTIVE
-    ):
+    with transaction.atomic():
+        entitlement = (
+            DigitalEntitlement.objects
+            .select_for_update()
+            .get(
+                pk=entitlement.pk
+            )
+        )
+
+        if entitlement.status != (
+            DigitalEntitlement
+            .Status
+            .ACTIVE
+        ):
+            error_message = (
+                "Entitlement is not active."
+            )
+
+        elif (
+            entitlement.expires_at
+            and entitlement.expires_at
+            <= timezone.now()
+        ):
+            entitlement.status = (
+                DigitalEntitlement
+                .Status
+                .EXPIRED
+            )
+
+            entitlement.save(
+                update_fields=[
+                    "status",
+                ]
+            )
+
+            error_message = (
+                "Entitlement has expired."
+            )
+
+        elif (
+            entitlement.max_downloads
+            is not None
+            and entitlement.downloads_used
+            >= entitlement.max_downloads
+        ):
+            error_message = (
+                "Download limit has "
+                "been reached."
+            )
+
+        elif (
+            asset.digital_product_id
+            != entitlement
+            .digital_product_id
+        ):
+            error_message = (
+                "Asset does not belong "
+                "to this digital product."
+            )
+
+        elif not asset.is_active:
+            error_message = (
+                "Asset is unavailable."
+            )
+
+        else:
+            entitlement.downloads_used += 1
+
+            entitlement.save(
+                update_fields=[
+                    "downloads_used",
+                ]
+            )
+
+            event = (
+                DigitalDownloadEvent
+                .objects
+                .create(
+                    entitlement=(
+                        entitlement
+                    ),
+                    asset=asset,
+                )
+            )
+
+    # Raise only AFTER the transaction has exited,
+    # allowing EXPIRED status to commit.
+    if error_message:
         raise ValueError(
-            "Entitlement is not active."
+            error_message
         )
 
-    if (
-        entitlement.expires_at
-        and entitlement.expires_at
-        <= timezone.now()
-    ):
-        entitlement.status = (
-            DigitalEntitlement.Status.EXPIRED
-        )
-
-        entitlement.save(
-            update_fields=["status"]
-        )
-
-        raise ValueError(
-            "Entitlement has expired."
-        )
-
-    if (
-        entitlement.max_downloads
-        is not None
-        and entitlement.downloads_used
-        >= entitlement.max_downloads
-    ):
-        raise ValueError(
-            "Download limit has been reached."
-        )
-
-    if (
-        asset.digital_product_id
-        != entitlement.digital_product_id
-    ):
-        raise ValueError(
-            "Asset does not belong to this "
-            "digital product."
-        )
-
-    if not asset.is_active:
-        raise ValueError(
-            "Asset is unavailable."
-        )
-
-    entitlement.downloads_used += 1
-
-    entitlement.save(
-        update_fields=[
-            "downloads_used",
-        ]
-    )
-
-    return DigitalDownloadEvent.objects.create(
-        entitlement=entitlement,
-        asset=asset,
-    )
+    return event

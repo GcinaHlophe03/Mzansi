@@ -7,12 +7,11 @@ from apps.carts.models import (
     Cart,
     CartItem,
 )
-from apps.digital_goods.models import (
-    DigitalProduct,
+
+from apps.digital_goods.services.fulfillment_service import (
+    grant_paid_order_entitlements,
 )
-from apps.digital_goods.services.digital_service import (
-    grant_entitlement,
-)
+
 from apps.bookings.services.booking_service import (
     confirm_booking_hold,
 )
@@ -343,41 +342,7 @@ def finalize_paid_order(
                 ]
             )
 
-        if item.item_type == (
-            OrderItem.ItemType
-            .DIGITAL_PRODUCT
-        ):
-            digital_product = (
-                DigitalProduct.objects
-                .get(
-                    offering=item.offering
-                )
-            )
-
-            entitlement, _ = (
-                grant_entitlement(
-                    digital_product=(
-                        digital_product
-                    ),
-                    customer=(
-                        order.customer
-                    ),
-                    source_reference=(
-                        f"order-item:"
-                        f"{item.id}"
-                    ),
-                )
-            )
-
-            item.digital_entitlement = (
-                entitlement
-            )
-
-            item.save(
-                update_fields=[
-                    "digital_entitlement"
-                ]
-            )
+       
 
     order.payment_status = (
         Order.PaymentStatus.PAID
@@ -394,5 +359,9 @@ def finalize_paid_order(
             SellerOrder.Status.CONFIRMED
         )
     )
+
+    grant_paid_order_entitlements(
+    order=order
+)
 
     return order

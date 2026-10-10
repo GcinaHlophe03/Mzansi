@@ -196,3 +196,22 @@ def report_evidence_upload_path(
         owner_id=instance.report_id,
         filename=filename,
     )
+
+def digital_asset_storage_key(
+    *,
+    digital_product_id,
+    filename,
+):
+    if not digital_product_id:
+        raise ValueError(
+            (
+                "Digital product ID "
+                "is required."
+            )
+        )
+
+    return private_file_upload_path(
+        namespace="digital-assets",
+        owner_id=digital_product_id,
+        filename=filename,
+    )    

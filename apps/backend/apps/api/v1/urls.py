@@ -14,6 +14,14 @@ from apps.rentals.api.views import (
     SellerRentalEvidenceView,
 )
 
+from apps.digital_goods.api.views import (
+    CustomerDigitalAssetListView,
+    CustomerDigitalDownloadView,
+    CustomerDigitalEntitlementListView,
+    SellerDigitalAssetDeactivateView,
+    SellerDigitalAssetView,
+)
+
 from apps.moderation.api.views import (
     CustomerDisputeEvidenceDownloadView,
     CustomerDisputeEvidenceView,
@@ -363,6 +371,64 @@ path(
     name=(
         "moderation-report-evidence-download"
     ),
+),
+
+path(
+    (
+        "seller/digital-products/"
+        "<uuid:digital_product_id>/"
+        "assets/"
+    ),
+    SellerDigitalAssetView.as_view(),
+    name="seller-digital-assets",
+),
+
+path(
+    (
+        "seller/digital-products/"
+        "<uuid:digital_product_id>/"
+        "assets/"
+        "<uuid:asset_id>/"
+        "deactivate/"
+    ),
+    (
+        SellerDigitalAssetDeactivateView
+        .as_view()
+    ),
+    name=(
+        "seller-digital-asset-deactivate"
+    ),
+),
+
+path(
+    "digital/entitlements/",
+    (
+        CustomerDigitalEntitlementListView
+        .as_view()
+    ),
+    name="digital-entitlements",
+),
+
+path(
+    (
+        "digital/entitlements/"
+        "<uuid:entitlement_id>/"
+        "assets/"
+    ),
+    CustomerDigitalAssetListView.as_view(),
+    name="digital-entitlement-assets",
+),
+
+path(
+    (
+        "digital/entitlements/"
+        "<uuid:entitlement_id>/"
+        "assets/"
+        "<uuid:asset_id>/"
+        "download/"
+    ),
+    CustomerDigitalDownloadView.as_view(),
+    name="digital-asset-download",
 ),
 
     path(
