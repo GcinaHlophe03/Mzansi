@@ -141,3 +141,7 @@ tmp/
 temp/
 *.tmpcelerybeat-schedule
 celerybeat-schedule.*
+
+
+
+stage33_*_test.py
