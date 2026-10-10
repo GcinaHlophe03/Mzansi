@@ -4,7 +4,41 @@ from drf_spectacular.utils import (
 
 from rest_framework import serializers
 
-from apps.offerings.models import Offering
+from apps.offerings.models import (
+    Offering,
+    OfferingMedia,
+)
+
+
+class PublicOfferingMediaSerializer(
+    serializers.ModelSerializer
+):
+    """
+    Public representation of media attached to
+    a marketplace offering.
+
+    The underlying object is stored in public
+    object storage, so the API returns its public URL.
+    """
+
+    url = serializers.FileField(
+        source="file",
+        read_only=True,
+    )
+
+    class Meta:
+        model = OfferingMedia
+
+        fields = [
+            "id",
+            "media_type",
+            "url",
+            "alt_text",
+            "sort_order",
+            "is_primary",
+        ]
+
+        read_only_fields = fields
 
 
 class PublicOfferingSerializer(
@@ -37,6 +71,15 @@ class PublicOfferingSerializer(
         read_only=True,
     )
 
+    media = PublicOfferingMediaSerializer(
+        many=True,
+        read_only=True,
+    )
+
+    primary_media = (
+        serializers.SerializerMethodField()
+    )
+
     average_rating = (
         serializers.SerializerMethodField()
     )
@@ -53,6 +96,36 @@ class PublicOfferingSerializer(
             return obj.rating_summary
         except Exception:
             return None
+
+    @extend_schema_field(
+        PublicOfferingMediaSerializer
+    )
+    def get_primary_media(
+        self,
+        obj,
+    ):
+        media_items = list(
+            obj.media.all()
+        )
+
+        primary = next(
+            (
+                media
+                for media in media_items
+                if media.is_primary
+            ),
+            None,
+        )
+
+        if primary is None:
+            return None
+
+        return (
+            PublicOfferingMediaSerializer(
+                primary,
+                context=self.context,
+            ).data
+        )
 
     @extend_schema_field(
         serializers.DecimalField(
@@ -107,7 +180,11 @@ class PublicOfferingSerializer(
             "vendor_name",
             "category_name",
             "category_slug",
+            "media",
+            "primary_media",
             "average_rating",
             "review_count",
             "published_at",
         ]
+
+        read_only_fields = fields

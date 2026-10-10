@@ -6,7 +6,9 @@ from rest_framework import (
 from apps.offerings.api.serializers import (
     PublicOfferingSerializer,
 )
-from apps.offerings.models import Offering
+from apps.offerings.models import (
+    Offering,
+)
 
 
 class PublicOfferingViewSet(
@@ -37,7 +39,9 @@ class PublicOfferingViewSet(
                 store__vendor__status=(
                     "ACTIVE"
                 ),
-                store__vendor__verification_status="VERIFIED",
+                store__vendor__verification_status=(
+                    "VERIFIED"
+                ),
                 category__is_active=True,
                 moderation_status__in=[
                     "NOT_REQUIRED",
@@ -49,5 +53,7 @@ class PublicOfferingViewSet(
                 "store__vendor",
                 "category",
             )
+            .prefetch_related(
+                "media"
+            )
         )
-    

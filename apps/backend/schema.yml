@@ -576,6 +576,158 @@ paths:
               schema:
                 $ref: '#/components/schemas/CheckoutSession'
           description: ''
+  /api/v1/disputes/{dispute_id}/evidence/:
+    get:
+      operationId: v1_disputes_evidence_retrieve
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+    post:
+      operationId: v1_disputes_evidence_create
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+  /api/v1/disputes/{dispute_id}/evidence/{evidence_id}/download/:
+    get:
+      operationId: v1_disputes_evidence_download_retrieve
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDownload'
+          description: ''
+  /api/v1/moderation/reports/{report_id}/evidence/:
+    get:
+      operationId: v1_moderation_reports_evidence_retrieve
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+    post:
+      operationId: v1_moderation_reports_evidence_create
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+  /api/v1/moderation/reports/{report_id}/evidence/{evidence_id}/download/:
+    get:
+      operationId: v1_moderation_reports_evidence_download_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDownload'
+          description: ''
   /api/v1/notifications/:
     get:
       operationId: v1_notifications_list
@@ -793,6 +945,166 @@ paths:
               schema:
                 $ref: '#/components/schemas/Order'
           description: ''
+  /api/v1/quotes/requests/{quote_request_id}/attachments/:
+    get:
+      operationId: v1_quotes_requests_attachments_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: quote_request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedQuoteRequestAttachmentList'
+          description: ''
+    post:
+      operationId: v1_quotes_requests_attachments_create
+      parameters:
+      - in: path
+        name: quote_request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuoteAttachmentUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuoteAttachmentUpload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteRequestAttachment'
+          description: ''
+  /api/v1/quotes/requests/{quote_request_id}/attachments/{attachment_id}/download/:
+    get:
+      operationId: v1_quotes_requests_attachments_download_retrieve
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: quote_request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteAttachmentDownload'
+          description: ''
+  /api/v1/rentals/reservations/{reservation_id}/evidence/:
+    get:
+      operationId: v1_rentals_reservations_evidence_retrieve
+      parameters:
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceUpload'
+          description: ''
+    post:
+      operationId: v1_rentals_reservations_evidence_create
+      parameters:
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceUpload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceUpload'
+          description: ''
+  /api/v1/rentals/reservations/{reservation_id}/evidence/{evidence_id}/download/:
+    get:
+      operationId: v1_rentals_reservations_evidence_download_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceDownload'
+          description: ''
   /api/v1/search/:
     get:
       operationId: v1_search_list
@@ -872,6 +1184,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedVendorDailyMetricList'
+          description: ''
+  /api/v1/seller/disputes/{dispute_id}/evidence/:
+    get:
+      operationId: v1_seller_disputes_evidence_retrieve
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+    post:
+      operationId: v1_seller_disputes_evidence_create
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceUpload'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUpload'
+          description: ''
+  /api/v1/seller/disputes/{dispute_id}/evidence/{evidence_id}/download/:
+    get:
+      operationId: v1_seller_disputes_evidence_download_retrieve
+      parameters:
+      - in: path
+        name: dispute_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDownload'
           description: ''
   /api/v1/seller/inventory/:
     get:
@@ -1033,6 +1421,337 @@ paths:
               schema:
                 $ref: '#/components/schemas/SellerOffering'
           description: ''
+  /api/v1/seller/offerings/{id}/media/:
+    get:
+      operationId: v1_seller_offerings_media_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this offering.
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOffering'
+          description: ''
+    post:
+      operationId: v1_seller_offerings_media_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this offering.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SellerOffering'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SellerOffering'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOffering'
+          description: ''
+  /api/v1/seller/offerings/{id}/media-order/:
+    patch:
+      operationId: v1_seller_offerings_media_order_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this offering.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSellerOffering'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSellerOffering'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSellerOffering'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOffering'
+          description: ''
+  /api/v1/seller/offerings/{id}/media/{media_id}/:
+    delete:
+      operationId: v1_seller_offerings_media_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this offering.
+        required: true
+      - in: path
+        name: media_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/seller/offerings/{id}/media/{media_id}/primary/:
+    post:
+      operationId: v1_seller_offerings_media_primary_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this offering.
+        required: true
+      - in: path
+        name: media_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellerOffering'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SellerOffering'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SellerOffering'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOffering'
+          description: ''
+  /api/v1/seller/onboarding/:
+    get:
+      operationId: v1_seller_onboarding_list
+      parameters:
+      - in: query
+        name: is_current
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - ACTION_REQUIRED
+          - APPROVED
+          - DRAFT
+          - REJECTED
+          - SUBMITTED
+          - UNDER_REVIEW
+          - WITHDRAWN
+        description: |-
+          * `DRAFT` - Draft
+          * `ACTION_REQUIRED` - Action Required
+          * `SUBMITTED` - Submitted
+          * `UNDER_REVIEW` - Under Review
+          * `APPROVED` - Approved
+          * `REJECTED` - Rejected
+          * `WITHDRAWN` - Withdrawn
+      - in: query
+        name: vendor
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSellerOnboardingApplicationList'
+          description: ''
+  /api/v1/seller/onboarding/{id}/:
+    get:
+      operationId: v1_seller_onboarding_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vendor onboarding application.
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOnboardingApplication'
+          description: ''
+  /api/v1/seller/onboarding/{id}/documents/:
+    get:
+      operationId: v1_seller_onboarding_documents_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vendor onboarding application.
+        required: true
+      - in: query
+        name: is_current
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - ACTION_REQUIRED
+          - APPROVED
+          - DRAFT
+          - REJECTED
+          - SUBMITTED
+          - UNDER_REVIEW
+          - WITHDRAWN
+        description: |-
+          * `DRAFT` - Draft
+          * `ACTION_REQUIRED` - Action Required
+          * `SUBMITTED` - Submitted
+          * `UNDER_REVIEW` - Under Review
+          * `APPROVED` - Approved
+          * `REJECTED` - Rejected
+          * `WITHDRAWN` - Withdrawn
+      - in: query
+        name: vendor
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSellerVerificationDocumentList'
+          description: ''
+    post:
+      operationId: v1_seller_onboarding_documents_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vendor onboarding application.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerificationDocumentUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerificationDocumentUpload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerVerificationDocument'
+          description: ''
+  /api/v1/seller/onboarding/{id}/documents/{document_id}/download/:
+    get:
+      operationId: v1_seller_onboarding_documents_download_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vendor onboarding application.
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationDocumentDownload'
+          description: ''
   /api/v1/seller/orders/:
     get:
       operationId: v1_seller_orders_list
@@ -1106,6 +1825,165 @@ paths:
               schema:
                 $ref: '#/components/schemas/SellerPortalOrder'
           description: ''
+  /api/v1/seller/quotes/requests/{quote_request_id}/attachments/:
+    get:
+      operationId: v1_seller_quotes_requests_attachments_retrieve
+      parameters:
+      - in: path
+        name: quote_request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteRequestAttachment'
+          description: ''
+  /api/v1/seller/quotes/requests/{quote_request_id}/attachments/{attachment_id}/download/:
+    get:
+      operationId: v1_seller_quotes_requests_attachments_download_retrieve
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: quote_request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteAttachmentDownload'
+          description: ''
+  /api/v1/seller/rentals/reservations/{reservation_id}/evidence/:
+    get:
+      operationId: v1_seller_rentals_reservations_evidence_retrieve
+      parameters:
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceUpload'
+          description: ''
+    post:
+      operationId: v1_seller_rentals_reservations_evidence_create
+      parameters:
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceUpload'
+        required: true
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceUpload'
+          description: ''
+  /api/v1/seller/rentals/reservations/{reservation_id}/evidence/{evidence_id}/download/:
+    get:
+      operationId: v1_seller_rentals_reservations_evidence_download_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceDownload'
+          description: ''
+    post:
+      operationId: v1_seller_rentals_reservations_evidence_download_create
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: reservation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceDownload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RentalEvidenceDownload'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEvidenceDownload'
+          description: ''
   /api/v1/seller/stores/:
     get:
       operationId: v1_seller_stores_list
@@ -1149,6 +2027,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/SellerStore'
           description: ''
+  /api/v1/seller/stores/{id}/banner/:
+    post:
+      operationId: v1_seller_stores_banner_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SellerStore'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SellerStore'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerStore'
+          description: ''
+    delete:
+      operationId: v1_seller_stores_banner_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/seller/stores/{id}/logo/:
+    post:
+      operationId: v1_seller_stores_logo_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SellerStore'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SellerStore'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerStore'
+          description: ''
+    delete:
+      operationId: v1_seller_stores_logo_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - v1
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/seller/vendors/:
     get:
       operationId: v1_seller_vendors_list
@@ -1501,6 +2473,57 @@ components:
         * `COMPLETED` - Completed
         * `FAILED` - Failed
         * `EXPIRED` - Expired
+    DocumentTypeEnum:
+      enum:
+      - OWNER_ID
+      - COMPANY_REGISTRATION
+      - PROOF_OF_ADDRESS
+      - TAX_DOCUMENT
+      - BANK_CONFIRMATION
+      - OTHER
+      type: string
+      description: |-
+        * `OWNER_ID` - Owner / Representative ID
+        * `COMPANY_REGISTRATION` - Company Registration Document
+        * `PROOF_OF_ADDRESS` - Proof of Address
+        * `TAX_DOCUMENT` - Tax Document
+        * `BANK_CONFIRMATION` - Bank Confirmation
+        * `OTHER` - Other
+    EvidenceDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
+    EvidenceTypeEnum:
+      enum:
+      - PRE_RENTAL
+      - POST_RENTAL
+      - DAMAGE
+      - OTHER
+      type: string
+      description: |-
+        * `PRE_RENTAL` - Pre-rental Condition
+        * `POST_RENTAL` - Post-rental Condition
+        * `DAMAGE` - Damage Evidence
+        * `OTHER` - Other Evidence
+    EvidenceUpload:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 5000
+        file:
+          type: string
+          format: uri
+          nullable: true
     Login:
       type: object
       properties:
@@ -1537,6 +2560,16 @@ components:
           type: string
       required:
       - refresh
+    MediaTypeEnum:
+      enum:
+      - IMAGE
+      - VIDEO
+      - OTHER
+      type: string
+      description: |-
+        * `IMAGE` - Image
+        * `VIDEO` - Video
+        * `OTHER` - Other
     ModerationStatusEnum:
       enum:
       - NOT_REQUIRED
@@ -1839,6 +2872,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicStore'
+    PaginatedQuoteRequestAttachmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteRequestAttachment'
     PaginatedSellerInventoryList:
       type: object
       required:
@@ -1885,6 +2941,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SellerOffering'
+    PaginatedSellerOnboardingApplicationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerOnboardingApplication'
     PaginatedSellerPortalOrderList:
       type: object
       required:
@@ -1954,6 +3033,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SellerVendor'
+    PaginatedSellerVerificationDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerVerificationDocument'
     PaginatedVendorDailyMetricList:
       type: object
       required:
@@ -2065,6 +3167,80 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedSellerOffering:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        store:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          format: uuid
+          readOnly: true
+        offering_type:
+          allOf:
+          - $ref: '#/components/schemas/OfferingTypeEnum'
+          readOnly: true
+        pricing_type:
+          allOf:
+          - $ref: '#/components/schemas/PricingTypeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SellerOfferingStatusEnum'
+          readOnly: true
+        moderation_status:
+          allOf:
+          - $ref: '#/components/schemas/ModerationStatusEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        short_description:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        base_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        currency:
+          type: string
+          readOnly: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerOfferingMedia'
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PaymentStatusEnum:
       enum:
       - UNPAID
@@ -2108,28 +3284,34 @@ components:
           readOnly: true
         title:
           type: string
-          maxLength: 255
+          readOnly: true
         slug:
           type: string
-          maxLength: 255
+          readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
         offering_type:
-          $ref: '#/components/schemas/OfferingTypeEnum'
+          allOf:
+          - $ref: '#/components/schemas/OfferingTypeEnum'
+          readOnly: true
         pricing_type:
-          $ref: '#/components/schemas/PricingTypeEnum'
+          allOf:
+          - $ref: '#/components/schemas/PricingTypeEnum'
+          readOnly: true
         short_description:
           type: string
-          maxLength: 500
+          readOnly: true
         description:
           type: string
+          readOnly: true
         base_price:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
           nullable: true
         currency:
           type: string
-          maxLength: 3
+          readOnly: true
         store_name:
           type: string
           readOnly: true
@@ -2145,6 +3327,15 @@ components:
         category_slug:
           type: string
           readOnly: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfferingMedia'
+          readOnly: true
+        primary_media:
+          allOf:
+          - $ref: '#/components/schemas/PublicOfferingMedia'
+          readOnly: true
         average_rating:
           type: string
           format: decimal
@@ -2156,19 +3347,66 @@ components:
         published_at:
           type: string
           format: date-time
+          readOnly: true
           nullable: true
       required:
       - average_rating
+      - base_price
       - category_name
       - category_slug
+      - currency
+      - description
       - id
+      - media
       - offering_type
+      - pricing_type
+      - primary_media
+      - published_at
       - review_count
+      - short_description
       - slug
       - store_name
       - store_slug
       - title
       - vendor_name
+    PublicOfferingMedia:
+      type: object
+      description: |-
+        Public representation of media attached to
+        a marketplace offering.
+
+        The underlying object is stored in public
+        object storage, so the API returns its public URL.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        media_type:
+          allOf:
+          - $ref: '#/components/schemas/MediaTypeEnum'
+          readOnly: true
+        url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        alt_text:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        is_primary:
+          type: boolean
+          readOnly: true
+      required:
+      - alt_text
+      - id
+      - is_primary
+      - media_type
+      - sort_order
+      - url
     PublicStore:
       type: object
       properties:
@@ -2214,6 +3452,45 @@ components:
       - name
       - slug
       - vendor_name
+    QuoteAttachmentDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
+    QuoteAttachmentUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
+    QuoteRequestAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - original_filename
     Refresh:
       type: object
       properties:
@@ -2250,6 +3527,33 @@ components:
       required:
       - message
       - user
+    RentalEvidenceDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
+    RentalEvidenceUpload:
+      type: object
+      properties:
+        evidence_type:
+          $ref: '#/components/schemas/EvidenceTypeEnum'
+        file:
+          type: string
+          format: uri
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - evidence_type
+      - file
     SellerInventory:
       type: object
       properties:
@@ -2310,43 +3614,61 @@ components:
         store:
           type: string
           format: uuid
+          readOnly: true
         store_name:
           type: string
           readOnly: true
         category:
           type: string
           format: uuid
+          readOnly: true
         offering_type:
-          $ref: '#/components/schemas/OfferingTypeEnum'
+          allOf:
+          - $ref: '#/components/schemas/OfferingTypeEnum'
+          readOnly: true
         pricing_type:
-          $ref: '#/components/schemas/PricingTypeEnum'
+          allOf:
+          - $ref: '#/components/schemas/PricingTypeEnum'
+          readOnly: true
         status:
-          $ref: '#/components/schemas/SellerOfferingStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/SellerOfferingStatusEnum'
+          readOnly: true
         moderation_status:
-          $ref: '#/components/schemas/ModerationStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/ModerationStatusEnum'
+          readOnly: true
         title:
           type: string
-          maxLength: 255
+          readOnly: true
         slug:
           type: string
-          maxLength: 255
+          readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
         short_description:
           type: string
-          maxLength: 500
+          readOnly: true
         description:
           type: string
+          readOnly: true
         base_price:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
           nullable: true
         currency:
           type: string
-          maxLength: 3
+          readOnly: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerOfferingMedia'
+          readOnly: true
         published_at:
           type: string
           format: date-time
+          readOnly: true
           nullable: true
         created_at:
           type: string
@@ -2357,15 +3679,61 @@ components:
           format: date-time
           readOnly: true
       required:
+      - base_price
       - category
       - created_at
+      - currency
+      - description
       - id
+      - media
+      - moderation_status
       - offering_type
+      - pricing_type
+      - published_at
+      - short_description
       - slug
+      - status
       - store
       - store_name
       - title
       - updated_at
+    SellerOfferingMedia:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        media_type:
+          allOf:
+          - $ref: '#/components/schemas/MediaTypeEnum'
+          readOnly: true
+        file:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        alt_text:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        is_primary:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - alt_text
+      - created_at
+      - file
+      - id
+      - is_primary
+      - media_type
+      - sort_order
     SellerOfferingStatusEnum:
       enum:
       - DRAFT
@@ -2378,6 +3746,92 @@ components:
         * `ACTIVE` - Active
         * `PAUSED` - Paused
         * `ARCHIVED` - Archived
+    SellerOnboardingApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vendor:
+          type: string
+          format: uuid
+          readOnly: true
+        vendor_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SellerOnboardingApplicationStatusEnum'
+          readOnly: true
+        is_current:
+          type: boolean
+          readOnly: true
+        business_description:
+          type: string
+          readOnly: true
+        website_url:
+          type: string
+          format: uri
+          readOnly: true
+        industry:
+          type: string
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        review_started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - business_description
+      - completed_at
+      - created_at
+      - id
+      - industry
+      - is_current
+      - review_started_at
+      - status
+      - submitted_at
+      - updated_at
+      - vendor
+      - vendor_name
+      - website_url
+    SellerOnboardingApplicationStatusEnum:
+      enum:
+      - DRAFT
+      - ACTION_REQUIRED
+      - SUBMITTED
+      - UNDER_REVIEW
+      - APPROVED
+      - REJECTED
+      - WITHDRAWN
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `ACTION_REQUIRED` - Action Required
+        * `SUBMITTED` - Submitted
+        * `UNDER_REVIEW` - Under Review
+        * `APPROVED` - Approved
+        * `REJECTED` - Rejected
+        * `WITHDRAWN` - Withdrawn
     SellerOrder:
       type: object
       properties:
@@ -2510,35 +3964,48 @@ components:
         vendor:
           type: string
           format: uuid
+          readOnly: true
         name:
           type: string
-          maxLength: 255
+          readOnly: true
         slug:
           type: string
-          maxLength: 255
+          readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
         short_description:
           type: string
-          maxLength: 300
+          readOnly: true
         description:
           type: string
+          readOnly: true
+        logo:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        banner:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
         status:
-          $ref: '#/components/schemas/SellerStoreStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/SellerStoreStatusEnum'
+          readOnly: true
         is_primary:
           type: boolean
+          readOnly: true
         support_email:
-          oneOf:
-          - type: string
-            format: email
-            maxLength: 254
-          - type: string
-            maxLength: 0
+          type: string
+          format: email
+          readOnly: true
         support_phone:
           type: string
-          maxLength: 32
+          readOnly: true
         published_at:
           type: string
           format: date-time
+          readOnly: true
           nullable: true
         created_at:
           type: string
@@ -2549,10 +4016,19 @@ components:
           format: date-time
           readOnly: true
       required:
+      - banner
       - created_at
+      - description
       - id
+      - is_primary
+      - logo
       - name
+      - published_at
+      - short_description
       - slug
+      - status
+      - support_email
+      - support_phone
       - updated_at
       - vendor
     SellerStoreStatusEnum:
@@ -2625,6 +4101,91 @@ components:
         * `RESTRICTED` - Restricted
         * `SUSPENDED` - Suspended
         * `CLOSED` - Closed
+    SellerVerificationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application:
+          type: string
+          format: uuid
+          readOnly: true
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/DocumentTypeEnum'
+          readOnly: true
+        document_type_display:
+          type: string
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        file_size_bytes:
+          type: integer
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SellerVerificationDocumentStatusEnum'
+          readOnly: true
+        is_current:
+          type: boolean
+          readOnly: true
+        expiry_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        review_note:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - application
+      - created_at
+      - document_type
+      - document_type_display
+      - expiry_date
+      - file_size_bytes
+      - id
+      - is_current
+      - mime_type
+      - original_filename
+      - review_note
+      - reviewed_at
+      - status
+      - updated_at
+    SellerVerificationDocumentStatusEnum:
+      enum:
+      - UPLOADED
+      - PENDING_REVIEW
+      - ACCEPTED
+      - REJECTED
+      - EXPIRED
+      type: string
+      description: |-
+        * `UPLOADED` - Uploaded
+        * `PENDING_REVIEW` - Pending Review
+        * `ACCEPTED` - Accepted
+        * `REJECTED` - Rejected
+        * `EXPIRED` - Expired
     Status52cEnum:
       enum:
       - PENDING
@@ -2750,6 +4311,34 @@ components:
           pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
       required:
       - date
+    VerificationDocumentDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
+    VerificationDocumentUpload:
+      type: object
+      properties:
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        file:
+          type: string
+          format: uri
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - document_type
+      - file
     VerificationStatusEnum:
       enum:
       - NOT_SUBMITTED

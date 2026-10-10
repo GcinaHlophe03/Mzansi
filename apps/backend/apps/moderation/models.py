@@ -3,6 +3,17 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from apps.common.files.paths import (
+    dispute_evidence_upload_path,
+    report_evidence_upload_path,
+)
+from apps.common.files.storage import (
+    private_storage,
+)
+from apps.common.files.validators import (
+    validate_private_attachment,
+)
+
 
 class Report(models.Model):
     class TargetType(models.TextChoices):
@@ -82,6 +93,106 @@ class Report(models.Model):
         db_table = "moderation_report"
         ordering = ["-created_at"]
 
+class ReportEvidence(models.Model):
+    """
+    Private evidence supplied with an abuse/moderation report.
+
+    The reported user/vendor does not automatically gain
+    access to this material.
+    """
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    report = models.ForeignKey(
+        Report,
+        on_delete=models.PROTECT,
+        related_name="evidence",
+    )
+
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name=(
+            "moderation_report_evidence"
+        ),
+    )
+
+    description = models.TextField(
+        blank=True,
+    )
+
+    file = models.FileField(
+        upload_to=(
+            report_evidence_upload_path
+        ),
+        storage=private_storage,
+        validators=[
+            validate_private_attachment,
+        ],
+        null=True,
+        blank=True,
+    )
+
+    original_filename = models.CharField(
+        max_length=255,
+        blank=True,
+    )
+
+    mime_type = models.CharField(
+        max_length=150,
+        blank=True,
+    )
+
+    file_size_bytes = (
+        models.PositiveBigIntegerField(
+            null=True,
+            blank=True,
+        )
+    )
+
+    checksum_sha256 = models.CharField(
+        max_length=64,
+        blank=True,
+    )
+
+    retention_until = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    legal_hold = models.BooleanField(
+        default=False,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = (
+            "moderation_report_evidence"
+        )
+
+        ordering = [
+            "created_at",
+        ]
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "report",
+                    "created_at",
+                ],
+                name=(
+                    "mod_report_evidence_idx"
+                ),
+            ),
+        ]
 
 class ModerationCase(models.Model):
     class Status(models.TextChoices):
@@ -320,6 +431,17 @@ class Dispute(models.Model):
 
 
 class DisputeEvidence(models.Model):
+    class Visibility(models.TextChoices):
+        PARTIES = (
+            "PARTIES",
+            "Dispute Parties",
+        )
+
+        OPS_ONLY = (
+            "OPS_ONLY",
+            "Marketplace Operations Only",
+        )
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -328,7 +450,7 @@ class DisputeEvidence(models.Model):
 
     dispute = models.ForeignKey(
         Dispute,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="evidence",
     )
 
@@ -343,9 +465,52 @@ class DisputeEvidence(models.Model):
     )
 
     file = models.FileField(
-        upload_to="disputes/evidence/",
+        upload_to=(
+            dispute_evidence_upload_path
+        ),
+        storage=private_storage,
+        validators=[
+            validate_private_attachment,
+        ],
         null=True,
         blank=True,
+    )
+
+    original_filename = models.CharField(
+        max_length=255,
+        blank=True,
+    )
+
+    mime_type = models.CharField(
+        max_length=150,
+        blank=True,
+    )
+
+    file_size_bytes = (
+        models.PositiveBigIntegerField(
+            null=True,
+            blank=True,
+        )
+    )
+
+    checksum_sha256 = models.CharField(
+        max_length=64,
+        blank=True,
+    )
+
+    visibility = models.CharField(
+        max_length=20,
+        choices=Visibility.choices,
+        default=Visibility.PARTIES,
+    )
+
+    retention_until = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    legal_hold = models.BooleanField(
+        default=False,
     )
 
     created_at = models.DateTimeField(
@@ -353,4 +518,22 @@ class DisputeEvidence(models.Model):
     )
 
     class Meta:
-        db_table = "moderation_dispute_evidence"
+        db_table = (
+            "moderation_dispute_evidence"
+        )
+
+        ordering = [
+            "created_at",
+        ]
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "dispute",
+                    "created_at",
+                ],
+                name=(
+                    "dispute_evidence_idx"
+                ),
+            ),
+        ]

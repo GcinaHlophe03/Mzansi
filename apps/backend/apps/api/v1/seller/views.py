@@ -10,8 +10,10 @@ from drf_spectacular.utils import (
 
 from rest_framework import (
     decorators,
+    parsers,
     permissions,
     response,
+    status,
     viewsets,
 )
 from rest_framework.exceptions import (
@@ -29,11 +31,15 @@ from apps.api.permissions import (
 )
 from apps.api.v1.seller.serializers import (
     InventoryAdjustmentSerializer,
+    OfferingMediaReorderSerializer,
+    OfferingMediaUploadSerializer,
     SellerInventorySerializer,
+    SellerOfferingMediaSerializer,
     SellerOfferingSerializer,
     SellerPortalOrderSerializer,
     SellerStoreSerializer,
     SellerVendorSerializer,
+    StoreImageUploadSerializer,
     VendorDailyMetricSerializer,
 )
 from apps.inventory.models import (
@@ -43,10 +49,61 @@ from apps.inventory.models import (
 from apps.inventory.services.inventory_service import (
     adjust_stock,
 )
-from apps.offerings.models import Offering
-from apps.orders.models import SellerOrder
-from apps.stores.models import Store
-from apps.vendors.models import Vendor
+from apps.offerings.models import (
+    Offering,
+    OfferingMedia,
+)
+from apps.offerings.services.media_service import (
+    create_offering_media,
+    delete_offering_media,
+    reorder_offering_media,
+    set_primary_offering_media,
+)
+from apps.orders.models import (
+    SellerOrder,
+)
+from apps.stores.models import (
+    Store,
+)
+from apps.stores.services.media_service import (
+    delete_store_image,
+    replace_store_image,
+)
+from apps.vendors.models import (
+    Vendor,
+    VendorMembership,
+)
+
+
+CATALOG_MANAGEMENT_ROLES = (
+    VendorMembership.Role.OWNER,
+    VendorMembership.Role.ADMIN,
+    VendorMembership.Role.MANAGER,
+    VendorMembership.Role.CATALOG_MANAGER,
+)
+
+
+def require_catalog_permission(
+    *,
+    user,
+    vendor_id,
+):
+    """
+    Require an active vendor membership with permission
+    to manage catalog/store media.
+    """
+
+    if not user_has_vendor_role(
+        user=user,
+        vendor_id=vendor_id,
+        roles=CATALOG_MANAGEMENT_ROLES,
+    ):
+        raise PermissionDenied(
+            (
+                "You cannot manage catalog "
+                "media for this vendor."
+            )
+        )
 
 
 class SellerVendorViewSet(
@@ -123,6 +180,152 @@ class SellerStoreViewSet(
 
         return queryset
 
+    def _require_media_permission(
+        self,
+        *,
+        store,
+    ):
+        require_catalog_permission(
+            user=self.request.user,
+            vendor_id=store.vendor_id,
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "post",
+            "delete",
+        ],
+        url_path="logo",
+        parser_classes=[
+            parsers.MultiPartParser,
+            parsers.FormParser,
+        ],
+    )
+    def logo(
+        self,
+        request,
+        pk=None,
+    ):
+        store = self.get_object()
+
+        self._require_media_permission(
+            store=store
+        )
+
+        if request.method == "DELETE":
+            store = delete_store_image(
+                store=store,
+                field_name="logo",
+            )
+
+            return response.Response(
+                SellerStoreSerializer(
+                    store,
+                    context={
+                        "request": request,
+                    },
+                ).data
+            )
+
+        serializer = (
+            StoreImageUploadSerializer(
+                data=request.data
+            )
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        store = replace_store_image(
+            store=store,
+            field_name="logo",
+            file=(
+                serializer
+                .validated_data[
+                    "file"
+                ]
+            ),
+        )
+
+        return response.Response(
+            SellerStoreSerializer(
+                store,
+                context={
+                    "request": request,
+                },
+            ).data
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "post",
+            "delete",
+        ],
+        url_path="banner",
+        parser_classes=[
+            parsers.MultiPartParser,
+            parsers.FormParser,
+        ],
+    )
+    def banner(
+        self,
+        request,
+        pk=None,
+    ):
+        store = self.get_object()
+
+        self._require_media_permission(
+            store=store
+        )
+
+        if request.method == "DELETE":
+            store = delete_store_image(
+                store=store,
+                field_name="banner",
+            )
+
+            return response.Response(
+                SellerStoreSerializer(
+                    store,
+                    context={
+                        "request": request,
+                    },
+                ).data
+            )
+
+        serializer = (
+            StoreImageUploadSerializer(
+                data=request.data
+            )
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        store = replace_store_image(
+            store=store,
+            field_name="banner",
+            file=(
+                serializer
+                .validated_data[
+                    "file"
+                ]
+            ),
+        )
+
+        return response.Response(
+            SellerStoreSerializer(
+                store,
+                context={
+                    "request": request,
+                },
+            ).data
+        )
+
 
 class SellerOfferingViewSet(
     viewsets.ReadOnlyModelViewSet
@@ -161,9 +364,262 @@ class SellerOfferingViewSet(
                 "store__vendor",
                 "category",
             )
+            .prefetch_related(
+                "media"
+            )
             .order_by(
                 "-created_at"
             )
+        )
+
+    def _require_media_permission(
+        self,
+        *,
+        offering,
+    ):
+        require_catalog_permission(
+            user=self.request.user,
+            vendor_id=(
+                offering
+                .store
+                .vendor_id
+            ),
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "get",
+            "post",
+        ],
+        url_path="media",
+        parser_classes=[
+            parsers.MultiPartParser,
+            parsers.FormParser,
+        ],
+    )
+    def media(
+        self,
+        request,
+        pk=None,
+    ):
+        offering = self.get_object()
+
+        if request.method == "GET":
+            media_items = (
+                offering.media
+                .all()
+                .order_by(
+                    "sort_order",
+                    "created_at",
+                )
+            )
+
+            return response.Response(
+                SellerOfferingMediaSerializer(
+                    media_items,
+                    many=True,
+                    context={
+                        "request": request,
+                    },
+                ).data
+            )
+
+        self._require_media_permission(
+            offering=offering
+        )
+
+        serializer = (
+            OfferingMediaUploadSerializer(
+                data=request.data
+            )
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        data = serializer.validated_data
+
+        try:
+            media = create_offering_media(
+                offering=offering,
+                file=data["file"],
+                media_type=(
+                    data["media_type"]
+                ),
+                alt_text=data.get(
+                    "alt_text",
+                    "",
+                ),
+                sort_order=data.get(
+                    "sort_order",
+                    0,
+                ),
+                is_primary=data.get(
+                    "is_primary",
+                    False,
+                ),
+            )
+
+        except ValueError as exc:
+            raise ValidationError(
+                {
+                    "file": str(exc),
+                }
+            ) from exc
+
+        return response.Response(
+            SellerOfferingMediaSerializer(
+                media,
+                context={
+                    "request": request,
+                },
+            ).data,
+            status=(
+                status.HTTP_201_CREATED
+            ),
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "delete",
+        ],
+        url_path=(
+            r"media/"
+            r"(?P<media_id>[^/.]+)"
+        ),
+    )
+    def delete_media(
+        self,
+        request,
+        pk=None,
+        media_id=None,
+    ):
+        offering = self.get_object()
+
+        self._require_media_permission(
+            offering=offering
+        )
+
+        media = get_object_or_404(
+            OfferingMedia,
+            pk=media_id,
+            offering=offering,
+        )
+
+        delete_offering_media(
+            media=media
+        )
+
+        return response.Response(
+            status=(
+                status
+                .HTTP_204_NO_CONTENT
+            )
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "post",
+        ],
+        url_path=(
+            r"media/"
+            r"(?P<media_id>[^/.]+)/"
+            r"primary"
+        ),
+    )
+    def primary_media(
+        self,
+        request,
+        pk=None,
+        media_id=None,
+    ):
+        offering = self.get_object()
+
+        self._require_media_permission(
+            offering=offering
+        )
+
+        media = get_object_or_404(
+            OfferingMedia,
+            pk=media_id,
+            offering=offering,
+        )
+
+        media = (
+            set_primary_offering_media(
+                media=media
+            )
+        )
+
+        return response.Response(
+            SellerOfferingMediaSerializer(
+                media,
+                context={
+                    "request": request,
+                },
+            ).data
+        )
+
+    @decorators.action(
+        detail=True,
+        methods=[
+            "patch",
+        ],
+        url_path="media-order",
+    )
+    def reorder_media(
+        self,
+        request,
+        pk=None,
+    ):
+        offering = self.get_object()
+
+        self._require_media_permission(
+            offering=offering
+        )
+
+        serializer = (
+            OfferingMediaReorderSerializer(
+                data=request.data
+            )
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        try:
+            media_items = (
+                reorder_offering_media(
+                    offering=offering,
+                    items=(
+                        serializer
+                        .validated_data[
+                            "items"
+                        ]
+                    ),
+                )
+            )
+
+        except ValueError as exc:
+            raise ValidationError(
+                {
+                    "items": str(exc),
+                }
+            ) from exc
+
+        return response.Response(
+            SellerOfferingMediaSerializer(
+                media_items,
+                many=True,
+                context={
+                    "request": request,
+                },
+            ).data
         )
 
 
@@ -223,7 +679,9 @@ class SellerInventoryViewSet(
 
     @decorators.action(
         detail=True,
-        methods=["post"],
+        methods=[
+            "post",
+        ],
         url_path="adjust",
     )
     def adjust(
@@ -305,7 +763,9 @@ class SellerInventoryViewSet(
 class SellerOrderViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
-    queryset = SellerOrder.objects.none()
+    queryset = (
+        SellerOrder.objects.none()
+    )
 
     permission_classes = [
         permissions.IsAuthenticated,
@@ -395,7 +855,9 @@ class SellerAnalyticsViewSet(
     )
     @decorators.action(
         detail=False,
-        methods=["get"],
+        methods=[
+            "get",
+        ],
         url_path=(
             r"vendor/"
             r"(?P<vendor_id>[^/.]+)"
@@ -445,13 +907,17 @@ class SellerAnalyticsViewSet(
         )
 
         if start_date:
-            queryset = queryset.filter(
-                date__gte=start_date
+            queryset = (
+                queryset.filter(
+                    date__gte=start_date
+                )
             )
 
         if end_date:
-            queryset = queryset.filter(
-                date__lte=end_date
+            queryset = (
+                queryset.filter(
+                    date__lte=end_date
+                )
             )
 
         return response.Response(

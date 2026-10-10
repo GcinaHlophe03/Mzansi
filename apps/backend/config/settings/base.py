@@ -95,6 +95,8 @@ LOCAL_APPS = [
     "apps.search.apps.SearchConfig",
     "apps.analytics.apps.AnalyticsConfig",
     "apps.api.apps.APIConfig",
+    "apps.moderation.apps.ModerationConfig",
+    "storages",
 ]
 
 

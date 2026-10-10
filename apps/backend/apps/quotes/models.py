@@ -3,7 +3,18 @@ import uuid
 from django.conf import settings
 from django.db import models
 
-from apps.service_offerings.models import Service
+from apps.common.files.paths import (
+    quote_attachment_upload_path,
+)
+from apps.common.files.storage import (
+    private_storage,
+)
+from apps.common.files.validators import (
+    validate_private_attachment,
+)
+from apps.service_offerings.models import (
+    Service,
+)
 
 
 class QuoteRequest(models.Model):
@@ -96,7 +107,13 @@ class QuoteRequestAttachment(models.Model):
     )
 
     file = models.FileField(
-        upload_to="quotes/attachments/",
+        upload_to=(
+            quote_attachment_upload_path
+        ),
+        storage=private_storage,
+        validators=[
+            validate_private_attachment,
+        ],
     )
 
     original_filename = models.CharField(

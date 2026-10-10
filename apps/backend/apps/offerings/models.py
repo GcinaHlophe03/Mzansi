@@ -8,6 +8,16 @@ from django.db.models import Q
 from apps.catalog.models import Category
 from apps.stores.models import Store
 
+from apps.common.files.paths import (
+    offering_media_upload_path,
+)
+from apps.common.files.storage import (
+    public_storage,
+)
+from apps.common.files.validators import (
+    validate_public_media,
+)
+
 
 class Offering(models.Model):
     """
@@ -360,7 +370,13 @@ class OfferingMedia(models.Model):
     )
 
     file = models.FileField(
-        upload_to="offerings/media/",
+    upload_to=(
+        offering_media_upload_path
+    ),
+    storage=public_storage,
+    validators=[
+        validate_public_media,
+    ],
     )
 
     alt_text = models.CharField(

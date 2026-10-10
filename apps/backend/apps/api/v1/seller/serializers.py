@@ -10,9 +10,16 @@ from apps.analytics.models import (
 from apps.inventory.models import (
     InventoryLevel,
 )
-from apps.offerings.models import Offering
-from apps.orders.models import SellerOrder
-from apps.stores.models import Store
+from apps.offerings.models import (
+    Offering,
+    OfferingMedia,
+)
+from apps.orders.models import (
+    SellerOrder,
+)
+from apps.stores.models import (
+    Store,
+)
 from apps.vendors.models import (
     Vendor,
     VendorMembership,
@@ -51,7 +58,11 @@ class SellerVendorSerializer(
             .filter(
                 vendor=obj,
                 user=request.user,
-                status="ACTIVE",
+                status=(
+                    VendorMembership
+                    .Status
+                    .ACTIVE
+                ),
             )
             .first()
         )
@@ -78,6 +89,115 @@ class SellerVendorSerializer(
         ]
 
 
+class StoreImageUploadSerializer(
+    serializers.Serializer
+):
+    file = serializers.ImageField()
+
+
+class SellerOfferingMediaSerializer(
+    serializers.ModelSerializer
+):
+    class Meta:
+        model = OfferingMedia
+
+        fields = [
+            "id",
+            "media_type",
+            "file",
+            "alt_text",
+            "sort_order",
+            "is_primary",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "media_type",
+            "file",
+            "alt_text",
+            "sort_order",
+            "is_primary",
+            "created_at",
+        ]
+
+
+class OfferingMediaUploadSerializer(
+    serializers.Serializer
+):
+    file = serializers.FileField()
+
+    media_type = serializers.ChoiceField(
+        choices=(
+            OfferingMedia
+            .MediaType
+            .choices
+        ),
+        default=(
+            OfferingMedia
+            .MediaType
+            .IMAGE
+        ),
+    )
+
+    alt_text = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        default="",
+    )
+
+    sort_order = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        default=0,
+    )
+
+    is_primary = serializers.BooleanField(
+        required=False,
+        default=False,
+    )
+
+
+class OfferingMediaOrderItemSerializer(
+    serializers.Serializer
+):
+    id = serializers.UUIDField()
+
+    sort_order = serializers.IntegerField(
+        min_value=0,
+    )
+
+
+class OfferingMediaReorderSerializer(
+    serializers.Serializer
+):
+    items = (
+        OfferingMediaOrderItemSerializer(
+            many=True
+        )
+    )
+
+    def validate_items(
+        self,
+        value,
+    ):
+        ids = [
+            str(item["id"])
+            for item in value
+        ]
+
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError(
+                (
+                    "Duplicate media IDs "
+                    "are not allowed."
+                )
+            )
+
+        return value
+
+
 class SellerStoreSerializer(
     serializers.ModelSerializer
 ):
@@ -91,6 +211,26 @@ class SellerStoreSerializer(
             "slug",
             "short_description",
             "description",
+            "logo",
+            "banner",
+            "status",
+            "is_primary",
+            "support_email",
+            "support_phone",
+            "published_at",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "vendor",
+            "name",
+            "slug",
+            "short_description",
+            "description",
+            "logo",
+            "banner",
             "status",
             "is_primary",
             "support_email",
@@ -106,6 +246,11 @@ class SellerOfferingSerializer(
 ):
     store_name = serializers.CharField(
         source="store.name",
+        read_only=True,
+    )
+
+    media = SellerOfferingMediaSerializer(
+        many=True,
         read_only=True,
     )
 
@@ -127,6 +272,28 @@ class SellerOfferingSerializer(
             "description",
             "base_price",
             "currency",
+            "media",
+            "published_at",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "store",
+            "store_name",
+            "category",
+            "offering_type",
+            "pricing_type",
+            "status",
+            "moderation_status",
+            "title",
+            "slug",
+            "short_description",
+            "description",
+            "base_price",
+            "currency",
+            "media",
             "published_at",
             "created_at",
             "updated_at",

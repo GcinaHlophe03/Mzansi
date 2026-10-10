@@ -7,6 +7,29 @@ from rest_framework.routers import (
     DefaultRouter,
 )
 
+from apps.rentals.api.views import (
+    CustomerRentalEvidenceDownloadView,
+    CustomerRentalEvidenceView,
+    SellerRentalEvidenceDownloadView,
+    SellerRentalEvidenceView,
+)
+
+from apps.moderation.api.views import (
+    CustomerDisputeEvidenceDownloadView,
+    CustomerDisputeEvidenceView,
+    ReporterEvidenceDownloadView,
+    ReporterEvidenceView,
+    SellerDisputeEvidenceDownloadView,
+    SellerDisputeEvidenceView,
+)
+
+from apps.quotes.api.views import (
+    CustomerQuoteAttachmentDownloadView,
+    CustomerQuoteAttachmentListCreateView,
+    SellerQuoteAttachmentDownloadView,
+    SellerQuoteAttachmentListView,
+)
+
 from apps.api.v1.seller.views import (
     SellerAnalyticsViewSet,
     SellerInventoryViewSet,
@@ -39,12 +62,16 @@ from apps.search.api.views import (
 from apps.stores.api.views import (
     PublicStoreViewSet,
 )
+from apps.vendor_onboarding.api.views import (
+    SellerOnboardingApplicationViewSet,
+)
 
 
 router = DefaultRouter()
 
 
 # Public marketplace
+
 router.register(
     "categories",
     PublicCategoryViewSet,
@@ -65,6 +92,7 @@ router.register(
 
 
 # Customer
+
 router.register(
     "cart",
     CartViewSet,
@@ -91,6 +119,7 @@ router.register(
 
 
 # Seller
+
 router.register(
     "seller/vendors",
     SellerVendorViewSet,
@@ -127,6 +156,12 @@ router.register(
     basename="seller-analytics",
 )
 
+router.register(
+    "seller/onboarding",
+    SellerOnboardingApplicationViewSet,
+    basename="seller-onboarding",
+)
+
 
 urlpatterns = [
     path(
@@ -141,6 +176,194 @@ urlpatterns = [
         OfferingSearchView.as_view(),
         name="search",
     ),
+
+    path(
+    (
+        "quotes/requests/"
+        "<uuid:quote_request_id>/"
+        "attachments/"
+    ),
+    (
+        CustomerQuoteAttachmentListCreateView
+        .as_view()
+    ),
+    name="quote-request-attachments",
+),
+
+path(
+    (
+        "quotes/requests/"
+        "<uuid:quote_request_id>/"
+        "attachments/"
+        "<uuid:attachment_id>/"
+        "download/"
+    ),
+    (
+        CustomerQuoteAttachmentDownloadView
+        .as_view()
+    ),
+    name="quote-attachment-download",
+),
+
+path(
+    (
+        "seller/quotes/requests/"
+        "<uuid:quote_request_id>/"
+        "attachments/"
+    ),
+    (
+        SellerQuoteAttachmentListView
+        .as_view()
+    ),
+    name=(
+        "seller-quote-request-attachments"
+    ),
+),
+
+path(
+    (
+        "seller/quotes/requests/"
+        "<uuid:quote_request_id>/"
+        "attachments/"
+        "<uuid:attachment_id>/"
+        "download/"
+    ),
+    (
+        SellerQuoteAttachmentDownloadView
+        .as_view()
+    ),
+    name=(
+        "seller-quote-attachment-download"
+    ),
+),
+
+path(
+    (
+        "rentals/reservations/"
+        "<uuid:reservation_id>/"
+        "evidence/"
+    ),
+    CustomerRentalEvidenceView.as_view(),
+    name="rental-evidence",
+),
+
+path(
+    (
+        "rentals/reservations/"
+        "<uuid:reservation_id>/"
+        "evidence/"
+        "<uuid:evidence_id>/"
+        "download/"
+    ),
+    (
+        CustomerRentalEvidenceDownloadView
+        .as_view()
+    ),
+    name="rental-evidence-download",
+),
+
+path(
+    (
+        "seller/rentals/reservations/"
+        "<uuid:reservation_id>/"
+        "evidence/"
+    ),
+    SellerRentalEvidenceView.as_view(),
+    name="seller-rental-evidence",
+),
+
+path(
+    (
+        "seller/rentals/reservations/"
+        "<uuid:reservation_id>/"
+        "evidence/"
+        "<uuid:evidence_id>/"
+        "download/"
+    ),
+    (
+        SellerRentalEvidenceDownloadView
+        .as_view()
+    ),
+    name=(
+        "seller-rental-evidence-download"
+    ),
+),
+
+path(
+    (
+        "disputes/"
+        "<uuid:dispute_id>/"
+        "evidence/"
+    ),
+    CustomerDisputeEvidenceView.as_view(),
+    name="dispute-evidence",
+),
+
+path(
+    (
+        "disputes/"
+        "<uuid:dispute_id>/"
+        "evidence/"
+        "<uuid:evidence_id>/"
+        "download/"
+    ),
+    (
+        CustomerDisputeEvidenceDownloadView
+        .as_view()
+    ),
+    name="dispute-evidence-download",
+),
+
+path(
+    (
+        "seller/disputes/"
+        "<uuid:dispute_id>/"
+        "evidence/"
+    ),
+    SellerDisputeEvidenceView.as_view(),
+    name="seller-dispute-evidence",
+),
+
+path(
+    (
+        "seller/disputes/"
+        "<uuid:dispute_id>/"
+        "evidence/"
+        "<uuid:evidence_id>/"
+        "download/"
+    ),
+    (
+        SellerDisputeEvidenceDownloadView
+        .as_view()
+    ),
+    name=(
+        "seller-dispute-evidence-download"
+    ),
+),
+
+path(
+    (
+        "moderation/reports/"
+        "<uuid:report_id>/"
+        "evidence/"
+    ),
+    ReporterEvidenceView.as_view(),
+    name="moderation-report-evidence",
+),
+
+path(
+    (
+        "moderation/reports/"
+        "<uuid:report_id>/"
+        "evidence/"
+        "<uuid:evidence_id>/"
+        "download/"
+    ),
+    ReporterEvidenceDownloadView.as_view(),
+    name=(
+        "moderation-report-evidence-download"
+    ),
+),
 
     path(
         "",

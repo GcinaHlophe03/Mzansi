@@ -6,6 +6,17 @@ from django.db.models import Q
 
 from apps.vendors.models import Vendor
 
+from apps.common.files.paths import (
+    store_banner_upload_path,
+    store_logo_upload_path,
+)
+from apps.common.files.storage import (
+    public_storage,
+)
+from apps.common.files.validators import (
+    validate_public_image,
+)
+
 
 class Store(models.Model):
     """
@@ -81,15 +92,27 @@ class Store(models.Model):
     )
 
     logo = models.ImageField(
-        upload_to="stores/logos/",
-        null=True,
-        blank=True,
-    )
+    upload_to=(
+        store_logo_upload_path
+    ),
+    storage=public_storage,
+    validators=[
+        validate_public_image,
+    ],
+    null=True,
+    blank=True,
+)
 
     banner = models.ImageField(
-        upload_to="stores/banners/",
-        null=True,
-        blank=True,
+    upload_to=(
+        store_banner_upload_path
+    ),
+    storage=public_storage,
+    validators=[
+        validate_public_image,
+    ],
+    null=True,
+    blank=True,
     )
 
     status = models.CharField(

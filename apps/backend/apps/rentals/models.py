@@ -6,6 +6,16 @@ from django.db import models
 
 from apps.offerings.models import Offering
 
+from apps.common.files.paths import (
+    rental_evidence_upload_path,
+)
+from apps.common.files.storage import (
+    private_storage,
+)
+from apps.common.files.validators import (
+    validate_private_image,
+)
+
 
 class RentalOffering(models.Model):
     class PricingUnit(models.TextChoices):
@@ -299,3 +309,119 @@ class RentalReservation(models.Model):
 
     class Meta:
         db_table = "rentals_reservation"
+
+class RentalConditionEvidence(
+    models.Model
+):
+    class EvidenceType(
+        models.TextChoices
+    ):
+        PRE_RENTAL = (
+            "PRE_RENTAL",
+            "Pre-rental Condition",
+        )
+
+        POST_RENTAL = (
+            "POST_RENTAL",
+            "Post-rental Condition",
+        )
+
+        DAMAGE = (
+            "DAMAGE",
+            "Damage Evidence",
+        )
+
+        OTHER = (
+            "OTHER",
+            "Other Evidence",
+        )
+
+    class UploadedAs(
+        models.TextChoices
+    ):
+        CUSTOMER = (
+            "CUSTOMER",
+            "Customer",
+        )
+
+        VENDOR = (
+            "VENDOR",
+            "Vendor",
+        )
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    reservation = models.ForeignKey(
+        RentalReservation,
+        on_delete=models.CASCADE,
+        related_name=(
+            "condition_evidence"
+        ),
+    )
+
+    evidence_type = models.CharField(
+        max_length=30,
+        choices=EvidenceType.choices,
+    )
+
+    file = models.ImageField(
+        upload_to=(
+            rental_evidence_upload_path
+        ),
+        storage=private_storage,
+        validators=[
+            validate_private_image,
+        ],
+    )
+
+    original_filename = models.CharField(
+        max_length=255,
+        blank=True,
+    )
+
+    note = models.TextField(
+        blank=True,
+    )
+
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name=(
+            "rental_condition_evidence"
+        ),
+    )
+
+    uploaded_as = models.CharField(
+        max_length=20,
+        choices=UploadedAs.choices,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = (
+            "rentals_condition_evidence"
+        )
+
+        ordering = [
+            "created_at",
+        ]
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "reservation",
+                    "evidence_type",
+                ],
+                name=(
+                    "rental_evidence_type_idx"
+                ),
+            ),
+        ]        
