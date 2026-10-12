@@ -146,4 +146,22 @@ STORAGES = {
             "StaticFilesStorage"
         ),
     },
+    
+}
+
+# ---------------------------------------------------------------------------
+# Quarantine object storage
+# ---------------------------------------------------------------------------
+
+STORAGES["quarantine"] = {
+    "BACKEND": "apps.common.files.backends.QuarantineS3Storage",
+    "OPTIONS": {
+        **STORAGES["private"]["OPTIONS"],
+        "bucket_name": os.environ.get(
+            "S3_QUARANTINE_BUCKET",
+            "mzansi-quarantine",
+        ),
+        "querystring_auth": False,
+        "file_overwrite": False,
+    },
 }

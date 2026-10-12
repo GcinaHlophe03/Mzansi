@@ -2,7 +2,7 @@ from pathlib import Path
 from datetime import timedelta
 from celery.schedules import crontab
 
-
+import os
 import environ
 
 
@@ -96,6 +96,7 @@ LOCAL_APPS = [
     "apps.analytics.apps.AnalyticsConfig",
     "apps.api.apps.APIConfig",
     "apps.moderation.apps.ModerationConfig",
+    "apps.uploads.apps.UploadsConfig",
     "storages",
 ]
 
@@ -452,4 +453,66 @@ CELERY_BEAT_SCHEDULE = {
             minute=30,
         ),
     },
+
+        "purge-expired-moderation-evidence": {
+        "task": (
+            "apps.moderation.tasks."
+            "purge_expired_moderation_evidence"
+        ),
+        "schedule": 21600.0,
+    },
 }
+
+MALWARE_SCAN_ENABLED = (
+    os.environ.get(
+        "MALWARE_SCAN_ENABLED",
+        "0",
+    )
+    .strip()
+    .lower()
+    in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+)
+
+MALWARE_SCAN_REQUIRED = (
+    os.environ.get(
+        "MALWARE_SCAN_REQUIRED",
+        "0",
+    )
+    .strip()
+    .lower()
+    in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+)
+
+MALWARE_SCAN_HOST = os.environ.get(
+    "MALWARE_SCAN_HOST",
+    "127.0.0.1",
+)
+
+MALWARE_SCAN_PORT = int(
+    os.environ.get(
+        "MALWARE_SCAN_PORT",
+        "3310",
+    )
+)
+
+MALWARE_SCAN_TIMEOUT = float(
+    os.environ.get(
+        "MALWARE_SCAN_TIMEOUT",
+        "20",
+    )
+)
+
+S3_QUARANTINE_BUCKET = os.environ.get(
+    "S3_QUARANTINE_BUCKET",
+    "mzansi-quarantine",
+)

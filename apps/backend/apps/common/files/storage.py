@@ -5,20 +5,27 @@ def public_storage():
     """
     Return the configured public object-storage backend.
 
-    Kept as a callable so Django migrations can safely
-    serialize references to this storage configuration.
+    Used for assets intentionally accessible without authentication,
+    such as product images, offering media, store logos and banners.
     """
-
     return storages["public"]
 
 
 def private_storage():
     """
-    Return the configured private object-storage backend.
+    Return the configured trusted private object-storage backend.
 
-    Private objects must never be exposed by constructing
-    URLs manually. Access should go through the signed URL
-    helpers in this package after authorization.
+    Private objects may only be exposed after application-level
+    authorization, normally through short-lived signed URLs.
     """
-
     return storages["private"]
+
+
+def quarantine_storage():
+    """
+    Return the isolated storage backend for untrusted uploads.
+
+    Objects stored here have not yet passed malware scanning and must
+    never be exposed directly to users.
+    """
+    return storages["quarantine"]
