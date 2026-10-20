@@ -461,6 +461,13 @@ CELERY_BEAT_SCHEDULE = {
         ),
         "schedule": 21600.0,
     },
+    "reconcile-quarantined-uploads": {
+    "task": (
+        "apps.uploads.tasks."
+        "reconcile_quarantined_uploads"
+    ),
+    "schedule": 900.0,
+    },
 }
 
 MALWARE_SCAN_ENABLED = (

@@ -12,6 +12,9 @@ from apps.common.files.private import (
 from apps.common.files.storage import (
     private_storage,
 )
+from apps.common.files.malware import (
+    enforce_upload_malware_policy,
+)
 from apps.common.files.validators import (
     validate_private_attachment,
 )
@@ -97,8 +100,12 @@ def upload_digital_asset(
     """
 
     validate_private_attachment(
-        file
-    )
+    file
+)
+
+    enforce_upload_malware_policy(
+    file
+)
 
     original_filename = (
         _safe_filename(

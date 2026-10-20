@@ -7,3 +7,6 @@ class VendorOnboardingConfig(AppConfig):
     name = "apps.vendor_onboarding"
 
     verbose_name = "Vendor Onboarding & Compliance"
+
+    def ready(self):
+     from apps.vendor_onboarding import signals  # noqa: F401

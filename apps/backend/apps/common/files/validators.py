@@ -431,6 +431,72 @@ def validate_public_media(
         "Unsupported public media type."
     )
 
+def detect_public_media_kind(
+    file,
+):
+    """
+    Validate public media and return its canonical
+    marketplace media kind.
+
+    Returns one of:
+        IMAGE
+        VIDEO
+        OTHER
+    """
+
+    validate_public_media(
+        file
+    )
+
+    extension = _extension(
+        file
+    )
+
+    if (
+        extension
+        in PUBLIC_IMAGE_EXTENSIONS
+    ):
+        return "IMAGE"
+
+    if (
+        extension
+        in PUBLIC_VIDEO_EXTENSIONS
+    ):
+        return "VIDEO"
+
+    if (
+        extension
+        in PUBLIC_DOCUMENT_EXTENSIONS
+    ):
+        return "OTHER"
+
+    raise ValidationError(
+        "Unsupported public media type."
+    )
+
+
+def validate_public_media_kind(
+    *,
+    file,
+    media_type,
+):
+    detected_kind = (
+        detect_public_media_kind(
+            file
+        )
+    )
+
+    if media_type != detected_kind:
+        raise ValidationError(
+            (
+                "Declared media type does not "
+                "match the uploaded file. "
+                f"Expected {detected_kind}, "
+                f"received {media_type}."
+            )
+        )
+
+    return detected_kind
 
 def validate_private_document(
     file,

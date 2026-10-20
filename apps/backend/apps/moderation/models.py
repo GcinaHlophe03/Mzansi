@@ -134,9 +134,18 @@ class ReportEvidence(models.Model):
         validators=[
             validate_private_attachment,
         ],
+        max_length=1024,
         null=True,
         blank=True,
     )
+
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.PROTECT,
+    null=True,
+    blank=True,
+    related_name="moderation_report_evidence",
+)
 
     original_filename = models.CharField(
         max_length=255,
@@ -472,9 +481,18 @@ class DisputeEvidence(models.Model):
         validators=[
             validate_private_attachment,
         ],
+        max_length=1024,
         null=True,
         blank=True,
     )
+
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.PROTECT,
+    null=True,
+    blank=True,
+    related_name="moderation_dispute_evidence",
+)
 
     original_filename = models.CharField(
         max_length=255,

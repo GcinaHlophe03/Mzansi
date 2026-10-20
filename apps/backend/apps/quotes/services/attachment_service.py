@@ -9,6 +9,9 @@ from apps.api.permissions import (
 from apps.common.files.private import (
     private_download_url,
 )
+from apps.common.files.malware import (
+    enforce_upload_malware_policy,
+)
 from apps.common.files.validators import (
     validate_private_attachment,
 )
@@ -77,11 +80,14 @@ def upload_quote_attachment(
     """
 
     validate_private_attachment(
-        file
+    file
+    )
+
+    enforce_upload_malware_policy(
+    file
     )
 
     attachment = None
-
     try:
         with transaction.atomic():
             quote_request = (

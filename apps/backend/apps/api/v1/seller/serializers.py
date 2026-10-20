@@ -4,6 +4,14 @@ from drf_spectacular.utils import (
 
 from rest_framework import serializers
 
+from django.core.exceptions import (
+    ValidationError as DjangoValidationError,
+)
+
+from apps.common.files.validators import (
+    validate_public_media_kind,
+)
+
 from apps.analytics.models import (
     VendorDailyMetric,
 )
@@ -158,7 +166,42 @@ class OfferingMediaUploadSerializer(
         default=False,
     )
 
+    def validate(
+        self,
+        attrs,
+    ):
+        file = attrs["file"]
 
+        media_type = attrs[
+            "media_type"
+        ]
+
+        try:
+            validate_public_media_kind(
+                file=file,
+                media_type=media_type,
+            )
+
+        except DjangoValidationError as exc:
+            if hasattr(
+                exc,
+                "messages",
+            ):
+                message = " ".join(
+                    exc.messages
+                )
+            else:
+                message = str(exc)
+
+            raise serializers.ValidationError(
+                {
+                    "media_type": message,
+                }
+            ) from exc
+
+        return attrs
+
+    
 class OfferingMediaOrderItemSerializer(
     serializers.Serializer
 ):

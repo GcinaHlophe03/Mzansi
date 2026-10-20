@@ -1,6 +1,31 @@
-from django.db import (
-    transaction,
-)
+from django.db import transaction
+
+
+def delete_storage_name_after_commit(
+    *,
+    storage,
+    name,
+):
+    """
+    Delete an object only after the surrounding database
+    transaction commits successfully.
+
+    This prevents storage deletion when a DB transaction
+    later rolls back.
+    """
+
+    if (
+        storage is None
+        or not name
+    ):
+        return
+
+    transaction.on_commit(
+        lambda: storage.delete(
+            name
+        ),
+        robust=True,
+    )
 
 
 def delete_file_after_commit(
@@ -8,8 +33,10 @@ def delete_file_after_commit(
     file,
 ):
     """
-    Delete an object only after the database transaction
-    that removed/replaced its reference commits.
+    Schedule deletion of a Django FieldFile after commit.
+
+    Storage and name are copied now because the model
+    instance may no longer exist when the callback runs.
     """
 
     if (
@@ -22,11 +49,7 @@ def delete_file_after_commit(
     ):
         return
 
-    storage = file.storage
-    name = file.name
-
-    transaction.on_commit(
-        lambda: storage.delete(
-            name
-        )
+    delete_storage_name_after_commit(
+        storage=file.storage,
+        name=file.name,
     )

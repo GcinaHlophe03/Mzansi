@@ -7,3 +7,6 @@ class OfferingsConfig(AppConfig):
     name = "apps.offerings"
 
     verbose_name = "Marketplace Offerings"
+
+    def ready(self):
+     from apps.offerings import signals  # noqa: F401

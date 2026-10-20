@@ -7,3 +7,6 @@ class StoresConfig(AppConfig):
     name = "apps.stores"
 
     verbose_name = "Stores"
+
+    def ready(self):
+     from apps.stores import signals  # noqa: F401

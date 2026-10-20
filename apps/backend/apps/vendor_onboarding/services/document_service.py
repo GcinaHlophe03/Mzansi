@@ -1,4 +1,3 @@
-import hashlib
 from pathlib import Path
 
 from django.core.files.storage import (
@@ -6,12 +5,27 @@ from django.core.files.storage import (
 )
 from django.db import transaction
 from django.utils import timezone
-
+from celery import chain
+from apps.vendor_onboarding.tasks import (
+    finalize_verification_document_scan,
+)
+from apps.uploads.models import (
+    QuarantinedUpload,
+)
 from apps.common.files.paths import (
     private_file_upload_path,
 )
 from apps.common.files.validators import (
     validate_private_document,
+)
+from apps.common.files.storage import (
+    quarantine_storage,
+)
+from apps.uploads.services.quarantine_service import (
+    stage_quarantined_upload,
+)
+from apps.uploads.tasks import (
+    scan_quarantined_upload,
 )
 from apps.vendor_onboarding.exceptions import (
     VendorOnboardingPermissionDenied,
@@ -77,49 +91,6 @@ def _safe_original_filename(
     )
 
     return filename[:255]
-
-
-def _file_sha256(
-    file,
-):
-    """
-    Calculate SHA-256 without leaving the uploaded
-    file pointer at the end of the stream.
-    """
-
-    digest = hashlib.sha256()
-
-    try:
-        file.seek(0)
-
-        if hasattr(
-            file,
-            "chunks",
-        ):
-            for chunk in file.chunks():
-                digest.update(chunk)
-
-        else:
-            while True:
-                chunk = file.read(
-                    1024 * 1024
-                )
-
-                if not chunk:
-                    break
-
-                digest.update(chunk)
-
-    finally:
-        try:
-            file.seek(0)
-        except (
-            AttributeError,
-            OSError,
-        ):
-            pass
-
-    return digest.hexdigest()
 
 
 def _private_storage():
@@ -235,15 +206,13 @@ def upload_verification_document(
     expiry_date=None,
 ):
     """
-    Validate and upload a vendor verification document
-    into private object storage.
+    Validate and stage a vendor verification document
+    for asynchronous malware scanning.
 
-    The application row is locked so concurrent uploads
-    cannot create multiple current documents for the same
-    application/document type.
+    The uploaded object enters quarantine first.
 
-    Previous versions remain in private storage for
-    onboarding history and audit purposes.
+    It does not become the current reviewable KYC
+    document until malware scanning succeeds.
     """
 
     validate_private_document(
@@ -256,30 +225,7 @@ def upload_verification_document(
         )
     )
 
-    mime_type = (
-        getattr(
-            file,
-            "content_type",
-            "",
-        )
-        or ""
-    )
-
-    file_size_bytes = getattr(
-        file,
-        "size",
-        None,
-    )
-
-    checksum_sha256 = (
-        _file_sha256(
-            file
-        )
-    )
-
-    storage = _private_storage()
-
-    saved_name = None
+    staged_upload = None
 
     try:
         with transaction.atomic():
@@ -313,7 +259,7 @@ def upload_verification_document(
                     )
                 )
 
-            object_key = (
+            destination_key = (
                 private_file_upload_path(
                     namespace=(
                         "vendor-verification"
@@ -327,25 +273,17 @@ def upload_verification_document(
                 )
             )
 
-            file.seek(0)
-
-            saved_name = storage.save(
-                object_key,
-                file,
-            )
-
-            (
-                VendorVerificationDocument
-                .objects
-                .filter(
-                    application=application,
-                    document_type=(
-                        document_type
+            staged_upload = (
+                stage_quarantined_upload(
+                    file=file,
+                    purpose=(
+                        "vendor_verification_document"
                     ),
-                    is_current=True,
-                )
-                .update(
-                    is_current=False
+                    destination_key=(
+                        destination_key
+                    ),
+                    created_by=uploaded_by,
+                    enqueue_scan=False,
                 )
             )
 
@@ -354,44 +292,75 @@ def upload_verification_document(
                 .objects
                 .create(
                     application=application,
-                    document_type=(
-                        document_type
-                    ),
+                    document_type=document_type,
                     original_filename=(
-                        original_filename
+                        staged_upload
+                        .original_filename
                     ),
                     storage_key=(
-                        saved_name
+                        staged_upload
+                        .destination_key
                     ),
-                    mime_type=mime_type,
+                    mime_type=(
+                        staged_upload.mime_type
+                    ),
                     file_size_bytes=(
-                        file_size_bytes
+                        staged_upload.size_bytes
                     ),
                     checksum_sha256=(
-                        checksum_sha256
+                        staged_upload
+                        .checksum_sha256
                     ),
-                    expiry_date=(
-                        expiry_date
-                    ),
-                    uploaded_by=(
-                        uploaded_by
-                    ),
+                    expiry_date=expiry_date,
+                    uploaded_by=uploaded_by,
                     status=(
                         VendorVerificationDocument
                         .Status
-                        .PENDING_REVIEW
+                        .UPLOADED
                     ),
-                    is_current=True,
+
+                    # Do not supersede the currently
+                    # trusted KYC document yet.
+                    is_current=False,
+
+                    quarantined_upload=(
+                        staged_upload
+                    ),
                 )
             )
+
+            upload_id = str(
+                staged_upload.id
+            )
+
+            transaction.on_commit(
+    lambda upload_id=upload_id: (
+        chain(
+            scan_quarantined_upload.s(
+                upload_id
+            ),
+            (
+                finalize_verification_document_scan
+                .si(
+                    upload_id
+                )
+            ),
+        ).delay()
+    ),
+    robust=True,
+)
 
         return document
 
     except Exception:
-        if saved_name:
+        # stage_quarantined_upload() compensates its
+        # own failures. This handles a later failure
+        # in this outer domain transaction.
+        if staged_upload is not None:
             try:
-                storage.delete(
-                    saved_name
+                quarantine_storage().delete(
+                    staged_upload
+                    .quarantine_key
                 )
             except Exception:
                 pass
@@ -417,6 +386,7 @@ def verification_document_download_url(
         .select_related(
             "application",
             "application__vendor",
+            "quarantined_upload",
         )
         .get(
             pk=document.pk
@@ -431,6 +401,21 @@ def verification_document_download_url(
             .vendor
         ),
     )
+
+    # New quarantine security check goes HERE.
+    if (
+        document.quarantined_upload_id
+        and
+        document.quarantined_upload.status
+        != QuarantinedUpload.Status.CLEAN
+    ):
+        raise ValueError(
+            (
+                "This verification document "
+                "has not passed security "
+                "processing."
+            )
+        )
 
     if not document.storage_key:
         raise ValueError(
@@ -452,7 +437,6 @@ def verification_document_download_url(
         document.storage_key,
         expire=lifetime,
     )
-
 
 def accept_document(
     *,

@@ -12,34 +12,109 @@ from apps.uploads.models import QuarantinedUpload
 HASH_CHUNK_SIZE = 1024 * 1024
 
 
-def _validate_destination_key(destination_key: str) -> str:
+def _validate_destination_key(
+    destination_key,
+):
     """
-    Validate a trusted private-storage destination key.
+    Validate a server-generated private-storage key.
 
-    Prevent absolute paths and path traversal.
+    Keys must use one canonical relative POSIX path form.
+    Backslashes are forbidden so Windows-style traversal
+    cannot bypass PurePosixPath validation.
     """
 
-    destination_key = (destination_key or "").strip()
+    if not isinstance(
+        destination_key,
+        str,
+    ):
+        raise ValueError(
+            "Destination key must be a string."
+        )
 
     if not destination_key:
         raise ValueError(
-            "A private-storage destination key is required."
+            "Destination key cannot be empty."
         )
 
-    path = PurePosixPath(destination_key)
+    if len(destination_key) > 1024:
+        raise ValueError(
+            (
+                "Destination key exceeds the "
+                "maximum length."
+            )
+        )
+
+    if "\\" in destination_key:
+        raise ValueError(
+            (
+                "Destination key must use "
+                "POSIX '/' separators."
+            )
+        )
+
+    if any(
+        ord(character) < 32
+        or ord(character) == 127
+        for character in destination_key
+    ):
+        raise ValueError(
+            (
+                "Destination key contains "
+                "invalid control characters."
+            )
+        )
+
+    if (
+        destination_key.startswith("/")
+        or destination_key.endswith("/")
+    ):
+        raise ValueError(
+            (
+                "Destination key must be a "
+                "relative object key."
+            )
+        )
+
+    raw_parts = destination_key.split("/")
+
+    if any(
+        part in {
+            "",
+            ".",
+            "..",
+        }
+        for part in raw_parts
+    ):
+        raise ValueError(
+            (
+                "Destination key contains "
+                "an unsafe path segment."
+            )
+        )
+
+    path = PurePosixPath(
+        destination_key
+    )
 
     if path.is_absolute():
         raise ValueError(
-            "Storage destination keys must be relative."
+            (
+                "Destination key must be "
+                "relative."
+            )
         )
 
-    if ".." in path.parts:
+    canonical = str(path)
+
+    if canonical != destination_key:
         raise ValueError(
-            "Storage destination keys cannot contain '..'."
+            (
+                "Destination key is not in "
+                "canonical POSIX form."
+            )
         )
 
-    return destination_key
-
+    return canonical
 
 def _hash_and_measure(file) -> tuple[str, int]:
     """

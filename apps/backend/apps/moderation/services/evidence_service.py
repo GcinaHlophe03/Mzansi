@@ -1,7 +1,26 @@
-import hashlib
 from datetime import timedelta
 from pathlib import Path
 
+from celery import chain
+
+from apps.common.files.paths import (
+    private_file_upload_path,
+)
+from apps.common.files.storage import (
+    quarantine_storage,
+)
+from apps.uploads.models import (
+    QuarantinedUpload,
+)
+from apps.uploads.services.quarantine_service import (
+    stage_quarantined_upload,
+)
+from apps.uploads.tasks import (
+    scan_quarantined_upload,
+)
+from apps.moderation.tasks import (
+    finalize_moderation_evidence_scan,
+)
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -12,6 +31,9 @@ from apps.api.permissions import (
 )
 from apps.common.files.private import (
     private_download_url,
+)
+from apps.common.files.malware import (
+    enforce_upload_malware_policy,
 )
 from apps.common.files.validators import (
     validate_private_attachment,
@@ -175,7 +197,7 @@ def upload_dispute_evidence(
             file
         )
 
-    evidence = None
+    staged_upload = None
 
     try:
         with transaction.atomic():
@@ -227,81 +249,101 @@ def upload_dispute_evidence(
                     )
                 )
 
-            evidence = (
-                DisputeEvidence(
-                    dispute=dispute,
-                    submitted_by=user,
-                    description=description,
-                    visibility=visibility,
-                    retention_until=(
-                        _retention_until()
-                    ),
-                )
+            evidence = DisputeEvidence(
+                dispute=dispute,
+                submitted_by=user,
+                description=description,
+                visibility=visibility,
+                retention_until=(
+                    _retention_until()
+                ),
             )
 
             if file:
-                evidence.original_filename = (
+                original_filename = (
                     _safe_filename(
                         file.name
                     )
                 )
 
-                evidence.mime_type = (
-                    getattr(
-                        file,
-                        "content_type",
-                        "",
+                destination_key = (
+                    private_file_upload_path(
+                        namespace=(
+                            "moderation-dispute-evidence"
+                        ),
+                        owner_id=dispute.id,
+                        filename=original_filename,
                     )
-                    or ""
+                )
+
+                staged_upload = (
+                    stage_quarantined_upload(
+                        file=file,
+                        purpose=(
+                            "moderation_dispute_evidence"
+                        ),
+                        destination_key=(
+                            destination_key
+                        ),
+                        created_by=user,
+                        enqueue_scan=False,
+                    )
+                )
+
+                evidence.original_filename = (
+                    original_filename
+                )
+
+                evidence.mime_type = (
+                    staged_upload.mime_type
                 )
 
                 evidence.file_size_bytes = (
-                    getattr(
-                        file,
-                        "size",
-                        None,
-                    )
+                    staged_upload.size_bytes
                 )
 
                 evidence.checksum_sha256 = (
-                    _checksum(file)
+                    staged_upload
+                    .checksum_sha256
                 )
 
-                evidence.file = file
+                evidence.quarantined_upload = (
+                    staged_upload
+                )
 
             evidence.full_clean()
             evidence.save()
 
+            if staged_upload:
+                upload_id = str(
+                    staged_upload.id
+                )
+
+                transaction.on_commit(
+                    lambda upload_id=upload_id: (
+                        chain(
+                            scan_quarantined_upload
+                            .s(upload_id),
+                            finalize_moderation_evidence_scan
+                            .si(upload_id),
+                        ).delay()
+                    ),
+                    robust=True,
+                )
+
         return evidence
 
     except Exception:
-        if evidence is not None:
-            field_file = (
-                evidence.file
-            )
-
-            if (
-                field_file
-                and getattr(
-                    field_file,
-                    "_committed",
-                    False,
+        if staged_upload:
+            try:
+                quarantine_storage().delete(
+                    staged_upload
+                    .quarantine_key
                 )
-                and field_file.name
-            ):
-                try:
-                    (
-                        field_file
-                        .storage
-                        .delete(
-                            field_file.name
-                        )
-                    )
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
         raise
-
 
 def dispute_evidence_download_url(
     *,
@@ -313,6 +355,7 @@ def dispute_evidence_download_url(
         DisputeEvidence.objects
         .select_related(
             "dispute",
+            "quarantined_upload",
         )
         .get(
             pk=evidence.pk
@@ -344,6 +387,17 @@ def dispute_evidence_download_url(
                 "to marketplace operations."
             )
         )
+    if (
+    evidence.quarantined_upload_id
+    and evidence.quarantined_upload.status
+    != QuarantinedUpload.Status.CLEAN
+):
+     raise ValueError(
+        (
+            "This evidence file has not "
+            "passed security processing."
+        )
+    )
 
     if not evidence.file:
         raise ValueError(
@@ -382,7 +436,7 @@ def upload_report_evidence(
             file
         )
 
-    evidence = None
+    staged_upload = None
 
     try:
         with transaction.atomic():
@@ -421,78 +475,101 @@ def upload_report_evidence(
                     )
                 )
 
-            evidence = (
-                ReportEvidence(
-                    report=report,
-                    submitted_by=user,
-                    description=description,
-                    retention_until=(
-                        _retention_until()
-                    ),
-                )
+            evidence = ReportEvidence(
+                report=report,
+                submitted_by=user,
+                description=description,
+                retention_until=(
+                    _retention_until()
+                ),
             )
 
             if file:
-                evidence.original_filename = (
+                original_filename = (
                     _safe_filename(
                         file.name
                     )
                 )
 
-                evidence.mime_type = (
-                    getattr(
-                        file,
-                        "content_type",
-                        "",
+                destination_key = (
+                    private_file_upload_path(
+                        namespace=(
+                            "moderation-report-evidence"
+                        ),
+                        owner_id=report.id,
+                        filename=original_filename,
                     )
-                    or ""
+                )
+
+                staged_upload = (
+                    stage_quarantined_upload(
+                        file=file,
+                        purpose=(
+                            "moderation_report_evidence"
+                        ),
+                        destination_key=(
+                            destination_key
+                        ),
+                        created_by=user,
+                        enqueue_scan=False,
+                    )
+                )
+
+                evidence.original_filename = (
+                    original_filename
+                )
+
+                evidence.mime_type = (
+                    staged_upload.mime_type
                 )
 
                 evidence.file_size_bytes = (
-                    getattr(
-                        file,
-                        "size",
-                        None,
-                    )
+                    staged_upload.size_bytes
                 )
 
                 evidence.checksum_sha256 = (
-                    _checksum(file)
+                    staged_upload
+                    .checksum_sha256
                 )
 
-                evidence.file = file
+                evidence.quarantined_upload = (
+                    staged_upload
+                )
 
             evidence.full_clean()
             evidence.save()
 
+            if staged_upload:
+                upload_id = str(
+                    staged_upload.id
+                )
+
+                transaction.on_commit(
+                    lambda upload_id=upload_id: (
+                        chain(
+                            scan_quarantined_upload
+                            .s(upload_id),
+                            finalize_moderation_evidence_scan
+                            .si(upload_id),
+                        ).delay()
+                    ),
+                    robust=True,
+                )
+
         return evidence
+    
 
     except Exception:
-        if evidence is not None:
-            field_file = evidence.file
-
-            if (
-                field_file
-                and getattr(
-                    field_file,
-                    "_committed",
-                    False,
+        if staged_upload:
+            try:
+                quarantine_storage().delete(
+                    staged_upload
+                    .quarantine_key
                 )
-                and field_file.name
-            ):
-                try:
-                    (
-                        field_file
-                        .storage
-                        .delete(
-                            field_file.name
-                        )
-                    )
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
         raise
-
 
 def report_evidence_download_url(
     *,
@@ -504,6 +581,7 @@ def report_evidence_download_url(
         ReportEvidence.objects
         .select_related(
             "report",
+            "quarantined_upload",
         )
         .get(
             pk=evidence.pk
@@ -523,6 +601,18 @@ def report_evidence_download_url(
                 "to access this report evidence."
             )
         )
+
+    if (
+    evidence.quarantined_upload_id
+    and evidence.quarantined_upload.status
+    != QuarantinedUpload.Status.CLEAN
+):
+     raise ValueError(
+        (
+            "This evidence file has not "
+            "passed security processing."
+        )
+    )
 
     if not evidence.file:
         raise ValueError(

@@ -12,6 +12,10 @@ from apps.offerings.models import (
     OfferingMedia,
 )
 
+from apps.common.files.validators import (
+    validate_public_media_kind,
+)
+
 
 def validate_media_type(
     *,
@@ -65,6 +69,11 @@ def create_offering_media(
     sort_order=0,
     is_primary=False,
 ):
+    validate_public_media_kind(
+        file=file,
+        media_type=media_type,
+    )
+    
     offering = (
         Offering.objects
         .select_for_update()

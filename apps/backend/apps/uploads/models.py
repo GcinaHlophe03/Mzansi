@@ -101,6 +101,12 @@ class QuarantinedUpload(models.Model):
         blank=True,
     )
 
+    scan_token = models.UUIDField(
+    null=True,
+    blank=True,
+    editable=False,
+    )
+
     scanned_at = models.DateTimeField(
         null=True,
         blank=True,

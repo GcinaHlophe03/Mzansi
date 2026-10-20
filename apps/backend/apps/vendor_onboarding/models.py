@@ -358,6 +358,14 @@ class VendorVerificationDocument(models.Model):
         unique=True,
     )
 
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name="vendor_verification_document",
+    )
+
     mime_type = models.CharField(
         max_length=150,
         blank=True,
