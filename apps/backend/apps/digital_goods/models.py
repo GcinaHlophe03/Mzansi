@@ -106,9 +106,17 @@ class DigitalAsset(models.Model):
     )
 
     storage_key = models.CharField(
-        max_length=500,
-        unique=True,
+      max_length=1024,
+      unique=True,
     )
+
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.PROTECT,
+    null=True,
+    blank=True,
+    related_name="digital_asset",
+)
 
     original_filename = models.CharField(
         max_length=255,

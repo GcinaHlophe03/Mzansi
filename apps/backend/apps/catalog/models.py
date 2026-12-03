@@ -3,6 +3,12 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.common.files.storage import (
+    public_storage,
+)
+from apps.common.files.validators import (
+    validate_public_image,
+)
 
 class Category(models.Model):
     """
@@ -48,11 +54,14 @@ class Category(models.Model):
     )
 
     image = models.ImageField(
-        upload_to="categories/",
-        null=True,
-        blank=True,
-    )
-
+    upload_to="categories/",
+    storage=public_storage,
+    validators=[
+        validate_public_image,
+    ],
+    null=True,
+    blank=True,
+)
     is_active = models.BooleanField(
         default=True,
     )

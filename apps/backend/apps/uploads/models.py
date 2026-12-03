@@ -117,6 +117,12 @@ class QuarantinedUpload(models.Model):
         blank=True,
     )
 
+    workflow_finalized_at = models.DateTimeField(
+    null=True,
+    blank=True,
+    editable=False,
+   )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
     )

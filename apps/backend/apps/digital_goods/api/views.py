@@ -135,16 +135,16 @@ class SellerDigitalAssetView(
         data = serializer.validated_data
 
         try:
-            asset = upload_digital_asset(
-                digital_product=product,
-                file=data["file"],
-                name=data["name"],
-                sort_order=data.get(
-                    "sort_order",
-                    0,
-                ),
-            )
-
+           asset = upload_digital_asset(
+    digital_product=product,
+    file=data["file"],
+    name=data["name"],
+    sort_order=data.get(
+        "sort_order",
+        0,
+    ),
+    user=request.user,
+)
         except ValueError as exc:
             raise ValidationError(
                 str(exc)

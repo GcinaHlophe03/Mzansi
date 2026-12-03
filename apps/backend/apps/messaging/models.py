@@ -214,6 +214,24 @@ class Message(models.Model):
 
 
 class MessageAttachment(models.Model):
+    """
+    Metadata placeholder for message attachments.
+
+    File upload/storage is intentionally disabled.
+
+    Before messaging attachments are exposed through
+    an API, they must use the Stage 33 quarantine
+    workflow:
+
+        upload
+        -> quarantine
+        -> malware scan
+        -> private storage
+        -> authorized signed download
+
+    Do not add a direct FileField here.
+    """
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -226,10 +244,6 @@ class MessageAttachment(models.Model):
         related_name="attachments",
     )
 
-    file = models.FileField(
-        upload_to="messages/attachments/",
-    )
-
     original_filename = models.CharField(
         max_length=255,
     )
@@ -239,9 +253,11 @@ class MessageAttachment(models.Model):
         blank=True,
     )
 
-    file_size_bytes = models.PositiveBigIntegerField(
-        null=True,
-        blank=True,
+    file_size_bytes = (
+        models.PositiveBigIntegerField(
+            null=True,
+            blank=True,
+        )
     )
 
     created_at = models.DateTimeField(

@@ -5,9 +5,12 @@ from django.core.files.storage import (
 )
 from django.db import transaction
 from django.utils import timezone
-from celery import chain
+
 from apps.vendor_onboarding.tasks import (
     finalize_verification_document_scan,
+)
+from apps.uploads.tasks import (
+    enqueue_quarantined_upload_workflow,
 )
 from apps.uploads.models import (
     QuarantinedUpload,
@@ -335,17 +338,10 @@ def upload_verification_document(
 
             transaction.on_commit(
     lambda upload_id=upload_id: (
-        chain(
-            scan_quarantined_upload.s(
-                upload_id
-            ),
-            (
-                finalize_verification_document_scan
-                .si(
-                    upload_id
-                )
-            ),
-        ).delay()
+        enqueue_quarantined_upload_workflow(
+             upload_id=upload_id,
+             include_scan=True,
+        )
     ),
     robust=True,
 )

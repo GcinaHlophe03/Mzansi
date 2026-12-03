@@ -12,6 +12,9 @@ from apps.common.files.storage import (
 from apps.uploads.models import (
     QuarantinedUpload,
 )
+from apps.uploads.tasks import (
+    enqueue_quarantined_upload_workflow,
+)
 from apps.uploads.services.quarantine_service import (
     stage_quarantined_upload,
 )
@@ -321,12 +324,10 @@ def upload_dispute_evidence(
 
                 transaction.on_commit(
                     lambda upload_id=upload_id: (
-                        chain(
-                            scan_quarantined_upload
-                            .s(upload_id),
-                            finalize_moderation_evidence_scan
-                            .si(upload_id),
-                        ).delay()
+                        enqueue_quarantined_upload_workflow(
+    upload_id=upload_id,
+    include_scan=True,
+)
                     ),
                     robust=True,
                 )
@@ -546,12 +547,10 @@ def upload_report_evidence(
 
                 transaction.on_commit(
                     lambda upload_id=upload_id: (
-                        chain(
-                            scan_quarantined_upload
-                            .s(upload_id),
-                            finalize_moderation_evidence_scan
-                            .si(upload_id),
-                        ).delay()
+                        enqueue_quarantined_upload_workflow(
+    upload_id=upload_id,
+    include_scan=True,
+)
                     ),
                     robust=True,
                 )

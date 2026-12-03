@@ -2,6 +2,25 @@ from pathlib import Path
 
 from django.db import transaction
 
+
+from apps.common.files.paths import (
+    private_file_upload_path,
+)
+from apps.common.files.storage import (
+    quarantine_storage,
+)
+from apps.rentals.tasks import (
+    finalize_rental_evidence_scan,
+)
+from apps.uploads.models import (
+    QuarantinedUpload,
+)
+from apps.uploads.services.quarantine_service import (
+    stage_quarantined_upload,
+)
+from apps.uploads.tasks import (
+    scan_quarantined_upload,
+)
 from apps.api.permissions import (
     ORDER_MANAGEMENT_ROLES,
     user_has_vendor_role,
@@ -122,11 +141,24 @@ def upload_rental_evidence(
     user,
     note="",
 ):
+    """
+    Stage rental condition evidence in quarantine.
+
+    The evidence is only attached to trusted private
+    storage after asynchronous malware scanning.
+    """
+
     validate_private_image(
         file
     )
 
-    evidence = None
+    original_filename = (
+        _safe_filename(
+            file.name
+        )
+    )
+
+    quarantined_upload = None
 
     try:
         with transaction.atomic():
@@ -161,59 +193,86 @@ def upload_rental_evidence(
                     )
                 )
 
-            evidence = (
-                RentalConditionEvidence(
-                    reservation=reservation,
-                    evidence_type=(
-                        evidence_type
+            destination_key = (
+                private_file_upload_path(
+                    namespace="rental-evidence",
+                    owner_id=reservation.id,
+                    filename=original_filename,
+                )
+            )
+
+            quarantined_upload = (
+                stage_quarantined_upload(
+                    file=file,
+                    purpose=(
+                        "rental_condition_evidence"
                     ),
+                    destination_key=(
+                        destination_key
+                    ),
+                    created_by=user,
+                    enqueue_scan=False,
+                )
+            )
+
+            evidence = (
+                RentalConditionEvidence.objects
+                .create(
+                    reservation=reservation,
+                    evidence_type=evidence_type,
                     original_filename=(
-                        _safe_filename(
-                            file.name
-                        )
+                        original_filename
+                    ),
+                    mime_type=(
+                        quarantined_upload
+                        .mime_type
+                    ),
+                    file_size_bytes=(
+                        quarantined_upload
+                        .size_bytes
+                    ),
+                    checksum_sha256=(
+                        quarantined_upload
+                        .checksum_sha256
                     ),
                     note=note,
                     uploaded_by=user,
-                    uploaded_as=(
-                        actor_type
+                    uploaded_as=actor_type,
+                    quarantined_upload=(
+                        quarantined_upload
                     ),
                 )
             )
 
-            evidence.file = file
+            evidence_id = str(
+                evidence.id
+            )
 
-            evidence.full_clean()
+            upload_id = str(
+                quarantined_upload.id
+            )
 
-            evidence.save()
+            transaction.on_commit(
+                lambda: enqueue_quarantined_upload_workflow(
+                                      upload_id=upload_id,
+                                      include_scan=True,
+                             ),
+                robust=True,
+            )
 
         return evidence
 
     except Exception:
-        if evidence is not None:
-            field_file = evidence.file
-
-            if (
-                field_file
-                and getattr(
-                    field_file,
-                    "_committed",
-                    False,
+        if quarantined_upload is not None:
+            try:
+                quarantine_storage().delete(
+                    quarantined_upload
+                    .quarantine_key
                 )
-                and field_file.name
-            ):
-                try:
-                    (
-                        field_file
-                        .storage
-                        .delete(
-                            field_file.name
-                        )
-                    )
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
         raise
-
 
 def rental_evidence_download_url(
     *,
@@ -224,6 +283,7 @@ def rental_evidence_download_url(
     evidence = (
         RentalConditionEvidence.objects
         .select_related(
+            "quarantined_upload",
             "reservation",
             "reservation__customer",
             "reservation__rental",
@@ -255,6 +315,42 @@ def rental_evidence_download_url(
                 "to access this rental evidence."
             )
         )
+
+    if evidence.quarantined_upload_id:
+     upload = (
+        evidence.quarantined_upload
+    )
+
+    if (
+        upload.status
+        != QuarantinedUpload.Status.CLEAN
+    ):
+        if (
+            upload.status
+            == QuarantinedUpload.Status.INFECTED
+        ):
+            raise ValueError(
+                (
+                    "This rental evidence was "
+                    "rejected during security "
+                    "scanning."
+                )
+            )
+
+        raise ValueError(
+            (
+                "This rental evidence is still "
+                "being security-checked."
+            )
+        )
+
+    if not evidence.file:
+      raise ValueError(
+        (
+            "This rental evidence does not "
+            "have an available file."
+        )
+    )
 
     return private_download_url(
         file=evidence.file,

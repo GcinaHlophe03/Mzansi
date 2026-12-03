@@ -369,19 +369,49 @@ class RentalConditionEvidence(
     )
 
     file = models.ImageField(
-        upload_to=(
-            rental_evidence_upload_path
-        ),
-        storage=private_storage,
-        validators=[
-            validate_private_image,
-        ],
-    )
+    upload_to=(
+        rental_evidence_upload_path
+    ),
+    storage=private_storage,
+    validators=[
+        validate_private_image,
+    ],
+    max_length=1024,
+    null=True,
+    blank=True,
+)
+
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.PROTECT,
+    null=True,
+    blank=True,
+    related_name=(
+        "rental_condition_evidence"
+    ),
+)
 
     original_filename = models.CharField(
         max_length=255,
         blank=True,
     )
+
+    mime_type = models.CharField(
+    max_length=255,
+    blank=True,
+)
+
+    file_size_bytes = (
+    models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+    )
+)
+
+    checksum_sha256 = models.CharField(
+    max_length=64,
+    blank=True,
+)
 
     note = models.TextField(
         blank=True,

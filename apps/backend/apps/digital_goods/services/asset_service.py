@@ -1,4 +1,24 @@
-import hashlib
+
+
+from apps.common.files.storage import (
+    private_storage,
+    quarantine_storage,
+)
+from apps.digital_goods.tasks import (
+    finalize_digital_asset_scan,
+)
+from apps.uploads.tasks import (
+    enqueue_quarantined_upload_workflow,
+)
+from apps.uploads.models import (
+    QuarantinedUpload,
+)
+from apps.uploads.services.quarantine_service import (
+    stage_quarantined_upload,
+)
+from apps.uploads.tasks import (
+    scan_quarantined_upload,
+)
 from pathlib import Path
 
 from django.db import transaction
@@ -44,47 +64,6 @@ def _safe_filename(
     )
 
 
-def _sha256(
-    file,
-):
-    digest = hashlib.sha256()
-
-    try:
-        file.seek(0)
-
-        if hasattr(
-            file,
-            "chunks",
-        ):
-            for chunk in file.chunks():
-                digest.update(
-                    chunk
-                )
-
-        else:
-            while True:
-                chunk = file.read(
-                    1024 * 1024
-                )
-
-                if not chunk:
-                    break
-
-                digest.update(
-                    chunk
-                )
-
-    finally:
-        try:
-            file.seek(0)
-        except (
-            AttributeError,
-            OSError,
-        ):
-            pass
-
-    return digest.hexdigest()
-
 
 def upload_digital_asset(
     *,
@@ -92,20 +71,19 @@ def upload_digital_asset(
     file,
     name,
     sort_order=0,
+    user=None,
 ):
     """
-    Upload a vendor's paid digital asset.
+    Stage a paid digital asset in quarantine.
 
-    The object key is always generated server-side.
+    The asset remains inactive until the asynchronous
+    malware scanner promotes it into trusted private
+    storage.
     """
 
     validate_private_attachment(
-    file
-)
-
-    enforce_upload_malware_policy(
-    file
-)
+        file
+    )
 
     original_filename = (
         _safe_filename(
@@ -113,11 +91,7 @@ def upload_digital_asset(
         )
     )
 
-    checksum = _sha256(
-        file
-    )
-
-    requested_key = (
+    destination_key = (
         digital_asset_storage_key(
             digital_product_id=(
                 digital_product.id
@@ -128,58 +102,85 @@ def upload_digital_asset(
         )
     )
 
-    storage = private_storage()
-
-    saved_key = None
+    quarantined_upload = None
 
     try:
-        saved_key = storage.save(
-            requested_key,
-            file,
-        )
-
         with transaction.atomic():
+            quarantined_upload = (
+                stage_quarantined_upload(
+                    file=file,
+                    purpose="digital_asset",
+                    destination_key=(
+                        destination_key
+                    ),
+                    created_by=user,
+                    enqueue_scan=False,
+                )
+            )
+
             asset = (
-                DigitalAsset.objects
-                .create(
+                DigitalAsset.objects.create(
                     digital_product=(
                         digital_product
                     ),
                     name=name.strip(),
-                    storage_key=saved_key,
+                    storage_key=(
+                        quarantined_upload
+                        .destination_key
+                    ),
+                    quarantined_upload=(
+                        quarantined_upload
+                    ),
                     original_filename=(
                         original_filename
                     ),
                     mime_type=(
-                        getattr(
-                            file,
-                            "content_type",
-                            "",
+                        (
+                            quarantined_upload
+                            .mime_type
                         )
                         or ""
-                    ),
+                    )[:150],
                     file_size_bytes=(
-                        getattr(
-                            file,
-                            "size",
-                            None,
-                        )
+                        quarantined_upload
+                        .size_bytes
                     ),
                     checksum_sha256=(
-                        checksum
+                        quarantined_upload
+                        .checksum_sha256
                     ),
                     sort_order=sort_order,
-                    is_active=True,
+
+                    # A pending upload must never
+                    # appear to customers.
+                    is_active=False,
                 )
+            )
+
+            asset_id = str(
+                asset.id
+            )
+
+            upload_id = str(
+                quarantined_upload.id
+            )
+
+            transaction.on_commit(
+                lambda: enqueue_quarantined_upload_workflow(
+                    upload_id=upload_id,
+                    include_scan=True,
+                ),
+                robust=True,
             )
 
         return asset
 
     except Exception:
-        if saved_key:
+        if quarantined_upload is not None:
             try:
-                storage.delete(
-                    saved_key
+                quarantine_storage().delete(
+                    quarantined_upload
+                    .quarantine_key
                 )
             except Exception:
                 pass
@@ -243,14 +244,49 @@ def issue_digital_download(
     )
 
     asset = (
-        DigitalAsset.objects
-        .get(
+    DigitalAsset.objects
+    .select_related(
+        "quarantined_upload"
+    )
+    .get(
             pk=asset_id,
             digital_product_id=(
                 entitlement
                 .digital_product_id
             ),
         )
+    )
+
+    if asset.quarantined_upload_id:
+     upload = (
+        asset.quarantined_upload
+    )
+
+    if (
+        upload.status
+        != QuarantinedUpload.Status.CLEAN
+    ):
+        if (
+            upload.status
+            == QuarantinedUpload.Status.INFECTED
+        ):
+            raise ValueError(
+                (
+                    "Digital asset was rejected "
+                    "during security scanning."
+                )
+            )
+
+        raise ValueError(
+            (
+                "Digital asset is still being "
+                "security-checked."
+            )
+        )
+
+    if not asset.is_active:
+      raise ValueError(
+        "Asset is unavailable."
     )
 
     expected_prefix = (

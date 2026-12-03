@@ -2,7 +2,10 @@ import hashlib
 import uuid
 from datetime import timedelta
 
-from celery import shared_task
+from celery import (
+    chain,
+    shared_task,
+)
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -387,7 +390,12 @@ def _promote_to_private(upload):
 
     return True
 
-  
+
+# -------------------------------------------------
+# Terminal uploads whose malware scan finished but
+# whose domain finalizer/marker was lost.
+# -------------------------------------------------
+
 
 def _promote_and_mark_clean(
     *,
@@ -613,6 +621,440 @@ def scan_quarantined_upload(
         "destination_key": upload.destination_key,
     }
 
+WORKFLOW_FINALIZER_SUCCESS_STATUSES = {
+    "CLEAN",
+    "INFECTED",
+    "DELETED",
+    "DOMAIN_MISSING",
+}
+
+
+@shared_task(
+    name=(
+        "apps.uploads.tasks."
+        "mark_quarantined_upload_workflow_finalized"
+    )
+)
+def mark_quarantined_upload_workflow_finalized(
+    finalizer_result,
+    upload_id,
+):
+    """
+    Record completion only when the domain finalizer
+    itself reported a successful terminal result.
+    """
+
+    finalizer_status = None
+
+    if isinstance(
+        finalizer_result,
+        dict,
+    ):
+        finalizer_status = (
+            finalizer_result.get(
+                "status"
+            )
+        )
+
+    if (
+        finalizer_status
+        not in
+        WORKFLOW_FINALIZER_SUCCESS_STATUSES
+    ):
+        return {
+            "upload_id": str(
+                upload_id
+            ),
+            "status": "NOT_FINALIZED",
+            "finalizer_status": (
+                finalizer_status
+            ),
+        }
+
+    with transaction.atomic():
+        try:
+            upload = (
+                QuarantinedUpload.objects
+                .select_for_update()
+                .get(
+                    pk=upload_id
+                )
+            )
+
+        except QuarantinedUpload.DoesNotExist:
+            return {
+                "upload_id": str(
+                    upload_id
+                ),
+                "status": "MISSING",
+            }
+
+        if upload.status not in {
+            QuarantinedUpload.Status.CLEAN,
+            QuarantinedUpload.Status.INFECTED,
+        }:
+            return {
+                "upload_id": str(
+                    upload.id
+                ),
+                "status": "WAITING",
+            }
+
+        if (
+            upload.workflow_finalized_at
+            is None
+        ):
+            upload.workflow_finalized_at = (
+                timezone.now()
+            )
+
+            upload.save(
+                update_fields=[
+                    "workflow_finalized_at",
+                    "updated_at",
+                ]
+            )
+
+    return {
+        "upload_id": str(
+            upload_id
+        ),
+        "status": "FINALIZED",
+    }
+
+@shared_task(
+    name=(
+        "apps.uploads.tasks."
+        "cleanup_missing_upload_domain"
+    )
+)
+def cleanup_missing_upload_domain(
+    upload_id,
+):
+    """
+    Cleanup storage when the domain row disappeared
+    while the workflow was in flight.
+
+    The QuarantinedUpload metadata row is retained.
+    """
+
+    try:
+        upload = (
+            QuarantinedUpload.objects
+            .get(
+                pk=upload_id
+            )
+        )
+
+    except QuarantinedUpload.DoesNotExist:
+        return {
+            "upload_id": str(
+                upload_id
+            ),
+            "status": "MISSING",
+        }
+
+    errors = []
+
+    for (
+        storage,
+        object_key,
+    ) in (
+        (
+            quarantine_storage(),
+            upload.quarantine_key,
+        ),
+        (
+            private_storage(),
+            upload.destination_key,
+        ),
+    ):
+        try:
+            storage.delete(
+                object_key
+            )
+
+        except Exception as exc:
+            errors.append(
+                str(exc)
+            )
+
+    if errors:
+        return {
+            "upload_id": str(
+                upload.id
+            ),
+            "status": "CLEANUP_ERROR",
+            "error": "; ".join(
+                errors
+            )[:4000],
+        }
+
+    return {
+        "upload_id": str(
+            upload.id
+        ),
+        "status": "DOMAIN_MISSING",
+    }
+
+
+def _workflow_finalizer_signature(
+    upload,
+):
+    """
+    Resolve the domain finalizer belonging
+    to an upload.
+
+    Imports are local to avoid circular imports.
+    """
+
+    upload_id = str(
+        upload.id
+    )
+
+    if (
+        upload.purpose
+        == "vendor_verification_document"
+    ):
+        from apps.vendor_onboarding.tasks import (
+            finalize_verification_document_scan,
+        )
+
+        return (
+            finalize_verification_document_scan
+            .si(
+                upload_id
+            )
+        )
+
+    if upload.purpose in {
+        "moderation_report_evidence",
+        "moderation_dispute_evidence",
+    }:
+        from apps.moderation.tasks import (
+            finalize_moderation_evidence_scan,
+        )
+
+        return (
+            finalize_moderation_evidence_scan
+            .si(
+                upload_id
+            )
+        )
+
+    if (
+        upload.purpose
+        == "quote_request_attachment"
+    ):
+        from apps.quotes.models import (
+            QuoteRequestAttachment,
+        )
+
+        from apps.quotes.tasks import (
+            finalize_quote_attachment_scan,
+        )
+
+        attachment = (
+            QuoteRequestAttachment.objects
+            .filter(
+                quarantined_upload_id=(
+                    upload.id
+                )
+            )
+            .only(
+                "id"
+            )
+            .first()
+        )
+
+        if attachment is None:
+            return (
+                cleanup_missing_upload_domain
+                .si(
+                    upload_id
+                )
+            )
+
+        return (
+            finalize_quote_attachment_scan
+            .si(
+                str(
+                    attachment.id
+                ),
+                upload_id,
+            )
+        )
+
+    if (
+        upload.purpose
+        == "rental_condition_evidence"
+    ):
+        from apps.rentals.models import (
+            RentalConditionEvidence,
+        )
+
+        from apps.rentals.tasks import (
+            finalize_rental_evidence_scan,
+        )
+
+        evidence = (
+            RentalConditionEvidence.objects
+            .filter(
+                quarantined_upload_id=(
+                    upload.id
+                )
+            )
+            .only(
+                "id"
+            )
+            .first()
+        )
+
+        if evidence is None:
+            return (
+                cleanup_missing_upload_domain
+                .si(
+                    upload_id
+                )
+            )
+
+        return (
+            finalize_rental_evidence_scan
+            .si(
+                str(
+                    evidence.id
+                ),
+                upload_id,
+            )
+        )
+
+    if (
+        upload.purpose
+        == "digital_asset"
+    ):
+        from apps.digital_goods.models import (
+            DigitalAsset,
+        )
+
+        from apps.digital_goods.tasks import (
+            finalize_digital_asset_scan,
+        )
+
+        asset = (
+            DigitalAsset.objects
+            .filter(
+                quarantined_upload_id=(
+                    upload.id
+                )
+            )
+            .only(
+                "id"
+            )
+            .first()
+        )
+
+        if asset is None:
+            return (
+                cleanup_missing_upload_domain
+                .si(
+                    upload_id
+                )
+            )
+
+        return (
+            finalize_digital_asset_scan
+            .si(
+                str(
+                    asset.id
+                ),
+                upload_id,
+            )
+        )
+
+    return None
+
+
+def enqueue_quarantined_upload_workflow(
+    *,
+    upload_id,
+    include_scan,
+):
+    """
+    Rebuild and enqueue the complete upload workflow.
+
+    include_scan=True:
+        scan
+        -> domain finalizer
+        -> workflow marker
+
+    include_scan=False:
+        domain finalizer
+        -> workflow marker
+    """
+
+    try:
+        upload = (
+            QuarantinedUpload.objects
+            .get(
+                pk=upload_id
+            )
+        )
+
+    except QuarantinedUpload.DoesNotExist:
+        return False
+
+    # Never rerun a domain finalizer after the
+    # workflow has already completed.
+    #
+    # This is especially important for digital
+    # assets that may later have been intentionally
+    # deactivated.
+    if (
+        upload.workflow_finalized_at
+        is not None
+    ):
+        return False
+
+    finalizer = (
+        _workflow_finalizer_signature(
+            upload
+        )
+    )
+
+    if finalizer is None:
+        return False
+
+    upload_id = str(
+        upload.id
+    )
+
+    marker = (
+        mark_quarantined_upload_workflow_finalized
+        .s(
+            upload_id
+        )
+    )
+
+    if include_scan:
+        workflow = chain(
+            scan_quarantined_upload.s(
+                upload_id
+            ),
+            finalizer,
+            marker,
+        )
+
+    else:
+        workflow = chain(
+            finalizer,
+            marker,
+        )
+
+    workflow.delay()
+
+    return True
+
+
 @shared_task(
     name=(
         "apps.uploads.tasks."
@@ -625,51 +1067,83 @@ def reconcile_quarantined_uploads():
 
     Handles:
 
-    1. DB row exists but object is missing.
-    2. PENDING upload survived without a queued task.
-    3. Terminal upload still has a quarantine object.
-    4. Storage object exists with no DB owner.
+    1. DB row exists but quarantine object
+       disappeared.
 
-    QuarantinedUpload rows are intentionally retained.
-    They may form part of evidence/security provenance.
+    2. PENDING / ERROR / stale SCANNING upload
+       survived without a working task.
+
+    3. Malware scan completed but the domain
+       finalizer/marker was lost.
+
+    4. Terminal upload still has a quarantine
+       object.
+
+    5. Quarantine storage object exists without
+       a corresponding DB record.
+
+    QuarantinedUpload metadata is retained.
     """
-
-    storage = quarantine_storage()
 
     now = timezone.now()
 
-    grace_before = now - timedelta(
-        seconds=RECONCILE_GRACE_SECONDS
+    grace_before = (
+        now
+        - timedelta(
+            seconds=(
+                RECONCILE_GRACE_SECONDS
+            )
+        )
     )
 
-    stale_before = now - timedelta(
-        seconds=SCAN_LEASE_SECONDS
+    stale_scan_before = (
+        now
+        - timedelta(
+            seconds=(
+                SCAN_LEASE_SECONDS
+            )
+        )
+    )
+
+    quarantine = (
+        quarantine_storage()
     )
 
     result = {
         "missing_objects_marked_error": 0,
         "pending_scans_requeued": 0,
+        "terminal_workflows_requeued": 0,
         "terminal_objects_deleted": 0,
         "orphan_objects_deleted": 0,
     }
 
     # -------------------------------------------------
-    # DB rows whose storage objects should still exist.
+    # Recoverable non-terminal DB rows.
     # -------------------------------------------------
 
     candidate_ids = list(
         QuarantinedUpload.objects
         .filter(
             Q(
-                status__in=[
+                status=(
                     QuarantinedUpload
                     .Status
-                    .PENDING,
+                    .PENDING
+                ),
+                created_at__lte=(
+                    grace_before
+                ),
+            )
+            |
+            Q(
+                status=(
                     QuarantinedUpload
                     .Status
-                    .ERROR,
-                ],
-                created_at__lte=grace_before,
+                    .ERROR
+                ),
+                updated_at__lte=(
+                    grace_before
+                ),
             )
             |
             Q(
@@ -678,113 +1152,187 @@ def reconcile_quarantined_uploads():
                     .Status
                     .SCANNING
                 ),
+                scan_started_at__isnull=False,
                 scan_started_at__lte=(
-                    stale_before
+                    stale_scan_before
                 ),
             )
+        )
+        .order_by(
+            "created_at"
         )
         .values_list(
             "id",
             flat=True,
-        )[:RECONCILE_BATCH_SIZE]
+        )[
+            :RECONCILE_BATCH_SIZE
+        ]
     )
 
     for upload_id in candidate_ids:
-        if _mark_missing_quarantine_object(
-            upload_id=upload_id,
+        try:
+            upload = (
+                QuarantinedUpload.objects
+                .get(
+                    pk=upload_id
+                )
+            )
+
+        except QuarantinedUpload.DoesNotExist:
+            continue
+
+        if not quarantine.exists(
+            upload.quarantine_key
         ):
+            marked = (
+                _mark_missing_quarantine_object(
+                    upload_id=(
+                        upload.id
+                    )
+                )
+            )
+
+            if marked:
+                result[
+                    "missing_objects_marked_error"
+                ] += 1
+
+            continue
+
+        # Recognized domain workflows need the
+        # scanner AND their domain finalizer.
+        queued = (
+            enqueue_quarantined_upload_workflow(
+                upload_id=str(
+                    upload.id
+                ),
+                include_scan=True,
+            )
+        )
+
+        # Generic uploads with no registered domain
+        # finalizer still need their scanner recovered.
+        if not queued:
+            scan_quarantined_upload.delay(
+                str(
+                    upload.id
+                )
+            )
+
+            queued = True
+
+        if queued:
             result[
-                "missing_objects_marked_error"
+                "pending_scans_requeued"
             ] += 1
 
     # -------------------------------------------------
-    # Recover PENDING rows whose original on_commit
-    # dispatch may have failed.
-    #
-    # Duplicate dispatch is safe because _claim_upload
-    # provides exclusive scan ownership.
+    # Malware scan reached CLEAN / INFECTED, but the
+    # domain finalizer or completion marker was lost.
     # -------------------------------------------------
 
-    pending_uploads = list(
+    terminal_recovery_ids = list(
         QuarantinedUpload.objects
         .filter(
-            status=(
-                QuarantinedUpload
-                .Status
-                .PENDING
+            status__in=[
+                (
+                    QuarantinedUpload
+                    .Status
+                    .CLEAN
+                ),
+                (
+                    QuarantinedUpload
+                    .Status
+                    .INFECTED
+                ),
+            ],
+            workflow_finalized_at__isnull=True,
+            scanned_at__isnull=False,
+            scanned_at__lte=(
+                grace_before
             ),
-            created_at__lte=grace_before,
         )
-        .only(
+        .order_by(
+            "scanned_at"
+        )
+        .values_list(
             "id",
-            "quarantine_key",
-        )[:RECONCILE_BATCH_SIZE]
+            flat=True,
+        )[
+            :RECONCILE_BATCH_SIZE
+        ]
     )
 
-    for upload in pending_uploads:
-        if not storage.exists(
-            upload.quarantine_key
-        ):
-            continue
-
-        try:
-            scan_quarantined_upload.delay(
-                str(upload.id)
+    for upload_id in (
+        terminal_recovery_ids
+    ):
+        queued = (
+            enqueue_quarantined_upload_workflow(
+                upload_id=str(
+                    upload_id
+                ),
+                include_scan=False,
             )
-        except Exception:
-            continue
+        )
 
-        result[
-            "pending_scans_requeued"
-        ] += 1
+        if queued:
+            result[
+                "terminal_workflows_requeued"
+            ] += 1
 
     # -------------------------------------------------
-    # Terminal rows should no longer retain their
-    # quarantine object.
+    # Terminal rows should not retain quarantine data.
     #
-    # Keep the DB metadata itself for provenance.
+    # DB metadata is intentionally retained.
     # -------------------------------------------------
 
     terminal_uploads = (
         QuarantinedUpload.objects
         .filter(
             status__in=[
-                QuarantinedUpload
-                .Status
-                .CLEAN,
-                QuarantinedUpload
-                .Status
-                .INFECTED,
+                (
+                    QuarantinedUpload
+                    .Status
+                    .CLEAN
+                ),
+                (
+                    QuarantinedUpload
+                    .Status
+                    .INFECTED
+                ),
             ]
         )
         .only(
             "id",
             "quarantine_key",
-        )[:RECONCILE_BATCH_SIZE]
+        )
+        .order_by(
+            "created_at"
+        )[
+            :RECONCILE_BATCH_SIZE
+        ]
     )
 
     for upload in terminal_uploads:
-        if not storage.exists(
+        if not quarantine.exists(
             upload.quarantine_key
         ):
             continue
 
-        try:
-            storage.delete(
-                upload.quarantine_key
-            )
-        except Exception:
-            continue
+        quarantine.delete(
+            upload.quarantine_key
+        )
 
         result[
             "terminal_objects_deleted"
         ] += 1
 
     # -------------------------------------------------
-    # Find storage objects with no DB owner.
+    # Quarantine objects with no DB record.
     #
-    # This repairs the important outer-transaction
-    # rollback case.
+    # Only delete objects older than the grace window
+    # so we do not race a transaction that has saved
+    # storage but has not yet committed its DB row.
     # -------------------------------------------------
 
     known_keys = set(
@@ -795,39 +1343,41 @@ def reconcile_quarantined_uploads():
         )
     )
 
-    checked = 0
+    orphan_count = 0
 
-    for object_key in _iter_storage_keys(
-        storage
+    for object_key in (
+        _iter_storage_keys(
+            quarantine
+        )
     ):
-        if checked >= RECONCILE_BATCH_SIZE:
+        if (
+            orphan_count
+            >= RECONCILE_BATCH_SIZE
+        ):
             break
-
-        checked += 1
 
         if object_key in known_keys:
             continue
 
         try:
             modified_at = (
-                storage.get_modified_time(
+                quarantine
+                .get_modified_time(
                     object_key
                 )
             )
+
         except Exception:
-            # Fail closed: if age cannot be proven,
-            # do not delete the object.
             continue
 
         if modified_at > grace_before:
             continue
 
-        try:
-            storage.delete(
-                object_key
-            )
-        except Exception:
-            continue
+        quarantine.delete(
+            object_key
+        )
+
+        orphan_count += 1
 
         result[
             "orphan_objects_deleted"

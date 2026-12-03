@@ -107,19 +107,45 @@ class QuoteRequestAttachment(models.Model):
     )
 
     file = models.FileField(
-        upload_to=(
-            quote_attachment_upload_path
-        ),
-        storage=private_storage,
-        validators=[
-            validate_private_attachment,
-        ],
-    )
+    upload_to=(
+        quote_attachment_upload_path
+    ),
+    storage=private_storage,
+    validators=[
+        validate_private_attachment,
+    ],
+    max_length=1024,
+    null=True,
+    blank=True,
+)
+
+    quarantined_upload = models.OneToOneField(
+    "uploads.QuarantinedUpload",
+    on_delete=models.PROTECT,
+    null=True,
+    blank=True,
+    related_name="quote_request_attachment",
+)
 
     original_filename = models.CharField(
         max_length=255,
         blank=True,
     )
+
+    mime_type = models.CharField(
+    max_length=255,
+    blank=True,
+)
+
+    file_size_bytes = models.PositiveBigIntegerField(
+    null=True,
+    blank=True,
+)
+
+    checksum_sha256 = models.CharField(
+    max_length=64,
+    blank=True,
+)
 
     created_at = models.DateTimeField(
         auto_now_add=True,

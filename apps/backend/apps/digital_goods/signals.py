@@ -8,6 +8,7 @@ from apps.common.files.lifecycle import (
 )
 from apps.common.files.storage import (
     private_storage,
+    quarantine_storage,
 )
 from apps.digital_goods.models import (
     DigitalAsset,
@@ -23,7 +24,34 @@ def cleanup_digital_asset_file(
     instance,
     **kwargs,
 ):
+    """
+    Remove storage objects owned by a digital asset.
+
+    Covers:
+    - legacy/final private file
+    - pending quarantine file
+    - promoted private file before finalization
+
+    QuarantinedUpload metadata is retained.
+    """
+
+    if instance.storage_key:
+        delete_storage_name_after_commit(
+            storage=private_storage(),
+            name=instance.storage_key,
+        )
+
+    if not instance.quarantined_upload_id:
+        return
+
+    upload = instance.quarantined_upload
+
+    delete_storage_name_after_commit(
+        storage=quarantine_storage(),
+        name=upload.quarantine_key,
+    )
+
     delete_storage_name_after_commit(
         storage=private_storage(),
-        name=instance.storage_key,
+        name=upload.destination_key,
     )
