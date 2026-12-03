@@ -61,6 +61,7 @@ from apps.notifications.api.views import (
 from apps.offerings.api.views import (
     PublicOfferingViewSet,
 )
+from apps.payments.api.views import payfast_notify
 from apps.orders.api.views import (
     CustomerOrderViewSet,
 )
@@ -172,6 +173,7 @@ router.register(
 
 
 urlpatterns = [
+    path("payments/payfast/notify/", payfast_notify, name="payfast-notify"),
     path(
         "auth/",
         include(

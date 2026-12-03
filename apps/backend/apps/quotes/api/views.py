@@ -41,6 +41,7 @@ from apps.quotes.services.attachment_service import (
 class CustomerQuoteAttachmentListCreateView(
     generics.GenericAPIView
 ):
+    queryset = QuoteRequestAttachment.objects.none()
     permission_classes = [
         permissions.IsAuthenticated,
     ]

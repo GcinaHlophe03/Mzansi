@@ -304,6 +304,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
 
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "SellerOrderStatusEnum": "apps.orders.models.SellerOrder.Status",
+    },
 }
 
 
@@ -523,3 +526,12 @@ S3_QUARANTINE_BUCKET = os.environ.get(
     "S3_QUARANTINE_BUCKET",
     "mzansi-quarantine",
 )
+
+ALLOW_FAKE_PAYMENTS = False
+
+PUBLIC_API_URL = env("PUBLIC_API_URL", default="")
+PAYFAST_ENABLED = env.bool("PAYFAST_ENABLED", default=False)
+PAYFAST_SANDBOX = env.bool("PAYFAST_SANDBOX", default=True)
+PAYFAST_MERCHANT_ID = env("PAYFAST_MERCHANT_ID", default="").strip()
+PAYFAST_MERCHANT_KEY = env("PAYFAST_MERCHANT_KEY", default="").strip()
+PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()

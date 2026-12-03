@@ -481,6 +481,9 @@ class SellerOfferingViewSet(
             ),
         )
 
+    @extend_schema(
+        parameters=[OpenApiParameter("media_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @decorators.action(
         detail=True,
         methods=[
@@ -520,6 +523,9 @@ class SellerOfferingViewSet(
             )
         )
 
+    @extend_schema(
+        parameters=[OpenApiParameter("media_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @decorators.action(
         detail=True,
         methods=[
@@ -810,6 +816,7 @@ class SellerOrderViewSet(
 class SellerAnalyticsViewSet(
     viewsets.GenericViewSet
 ):
+    queryset = VendorDailyMetric.objects.none()
     permission_classes = [
         permissions.IsAuthenticated,
     ]

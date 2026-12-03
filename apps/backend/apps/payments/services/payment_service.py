@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 
 from apps.orders.models import Order
@@ -12,15 +13,26 @@ from apps.payments.providers.fake import (
     FakePaymentGateway,
 )
 
+from apps.payments.providers.payfast import PayfastGateway
+
 
 def get_gateway(
     provider,
 ):
-    if provider == "FAKE":
+    if provider == "FAKE" and settings.ALLOW_FAKE_PAYMENTS:
         return FakePaymentGateway()
+    if provider == "PAYFAST" and all((
+        settings.PAYFAST_ENABLED,
+        settings.PAYFAST_MERCHANT_ID,
+        settings.PAYFAST_MERCHANT_KEY,
+        settings.PAYFAST_PASSPHRASE,
+        settings.PUBLIC_API_URL.startswith("https://"),
+        settings.WEB_URL.startswith("https://"),
+    )):
+        return PayfastGateway()
 
     raise ValueError(
-        f"Unknown payment provider: "
+        f"Payment provider unavailable: "
         f"{provider}"
     )
 

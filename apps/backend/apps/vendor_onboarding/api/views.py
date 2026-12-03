@@ -3,6 +3,8 @@ from django.shortcuts import (
 )
 
 from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
     extend_schema,
 )
 
@@ -237,6 +239,7 @@ class SellerOnboardingApplicationViewSet(
         )
 
     @extend_schema(
+        parameters=[OpenApiParameter("document_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
         responses={
             200: (
                 VerificationDocumentDownloadSerializer

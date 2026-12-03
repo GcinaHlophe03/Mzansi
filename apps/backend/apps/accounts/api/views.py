@@ -78,6 +78,7 @@ def get_user_agent(
 
 
 class RegisterView(APIView):
+    throttle_scope = "register"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -159,6 +160,7 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
+    throttle_scope = "login"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -301,6 +303,7 @@ class LoginView(APIView):
 
 
 class RefreshView(APIView):
+    throttle_scope = "refresh"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -432,6 +435,7 @@ class MeView(APIView):
 
 
 class VerifyEmailView(APIView):
+    throttle_scope = "verify_email"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -514,6 +518,7 @@ class VerifyEmailView(APIView):
 
 
 class PasswordChangeView(APIView):
+    throttle_scope = "password_change"
     permission_classes = [
         permissions.IsAuthenticated,
     ]
@@ -625,6 +630,7 @@ class PasswordChangeView(APIView):
 
 
 class PasswordResetRequestView(APIView):
+    throttle_scope = "password_reset"
     """
     Request a password-reset email.
 
@@ -715,6 +721,7 @@ class PasswordResetRequestView(APIView):
 
 
 class PasswordResetConfirmView(APIView):
+    throttle_scope = "password_reset_confirm"
     permission_classes = [
         permissions.AllowAny,
     ]
