@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .dashboard import BusinessSummary, StaffPublish, StaffReviewList, StaffSummary
+
 from .views import (
     ConversationList, FavoriteDetail, FavoriteList, MessageList,
     OwnedBusinessDetail, OwnedBusinessList, DirectorySubmission,
@@ -7,6 +9,11 @@ from .views import (
 )
 
 urlpatterns = [
+    path("dashboard/business/", BusinessSummary.as_view(), name="directory-business-summary"),
+    path("dashboard/admin/", StaffSummary.as_view(), name="directory-staff-summary"),
+    path("dashboard/admin/reviews/", StaffReviewList.as_view(), name="directory-staff-reviews"),
+    path("dashboard/admin/reviews/<uuid:pk>/publish/", StaffPublish.as_view(), name="directory-staff-publish"),
+
     path("stores/<slug:slug>/listings/", PublicListingList.as_view(), name="directory-store-listings"),
     path("my-businesses/<uuid:pk>/submit/", DirectorySubmission.as_view(), name="directory-submit"),
     path("my-businesses/<uuid:store_id>/listings/", OwnedListingList.as_view(), name="directory-listings"),

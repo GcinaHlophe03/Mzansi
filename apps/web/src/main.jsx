@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ClerkProvider } from '@clerk/clerk-react'
-import { ClerkDialog, ClerkLinkDialog, useClerkSession } from './clerk'
+import { ClerkProvider } from '@clerk/react'
+import { ClerkDialog, ClerkLinkDialog, ClerkTasks, useClerkSession } from './clerk'
 import { LegalPage } from './legal'
+import { AdminDashboard, SummaryCards } from './dashboard'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -71,6 +72,7 @@ const legalPages = new Set(['privacy', 'terms', 'guidelines', 'contact'])
 function currentRoute() {
   if (window.location.hash) return window.location.hash.slice(1)
   const parts = window.location.pathname.split('/').filter(Boolean)
+  if (parts.join('/') === 'dashboard/business') return 'my-business'
   if (parts.length === 1 && legalPages.has(parts[0])) return parts[0]
   return parts.length >= 4 ? 'business/' + parts.at(-1) : 'discover'
 }
@@ -143,7 +145,7 @@ function App({ auth, AuthForm }) {
           <a href="#favorites" aria-current={active === 'favorites' ? 'page' : undefined}><Heart size={18}/> Favorites</a>
           <a href="#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
         </nav>
-        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="#my-business"><Store size={17}/> My business</a><button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
+        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a>{user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}<button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
           <button className="button dark account" onClick={() => showAuth()}><CircleUserRound size={17}/> Sign in</button>}
       </div>
     </header>
@@ -151,7 +153,7 @@ function App({ auth, AuthForm }) {
       {notice && <p role="status" className="notice">{notice}</p>}
       {emailAction ? <EmailAction/> : legalPages.has(active) ? <LegalPage page={active}/> :
         active === 'categories' ? <Categories page={categories}/> :
-        active === 'my-business' ? <section className="inner-page"><h1>My business</h1>{user ?
+        active === 'my-business' ? <section className="inner-page"><h1>Business dashboard</h1>{user ?
           <BusinessWorkspace client={authenticated} categories={categories}/> :
           <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} saved={favorites.data?.results || []}/> :
         active === 'favorites' ? <section className="inner-page"><h1>Your favorites</h1>{user ?
@@ -164,7 +166,16 @@ function App({ auth, AuthForm }) {
     </main>
     <footer><div className="container footer-inner"><a className="brand small" href="#discover">mzansi<span className="brand-dot">.</span></a><div className="footer-links"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/guidelines/">Listing rules</a><a href="/contact/">Contact</a></div></div></footer>
     {authMode && <AuthForm mode={authMode} setMode={setAuthMode} close={() => setAuthMode('')}
-      onLogin={(value, business) => { if (save) save(value); setAuthMode(''); if (business || returnTo) window.location.hash = business ? '#my-business' : returnTo }}/>}
+      onLogin={(value, business, decorateUrl) => {
+        if (save) save(value)
+        setAuthMode('')
+        const destination = business ? '/dashboard/business/' : returnTo
+        if (decorateUrl) {
+          const target = new URL(destination || window.location.href, window.location.href)
+          window.location.assign(decorateUrl(target.href))
+        } else if (destination.startsWith('/')) window.location.assign(destination)
+        else if (destination) window.location.hash = destination
+      }}/>}
     {problem && <ClerkLinkDialog error={problem} connect={auth.connect} logout={auth.logout}/>}
   </>
 }
@@ -197,7 +208,7 @@ function Discover({ onFavorite, saved, browse, category, categories }) {
           <Search size={20}/><input aria-label="Search businesses" placeholder="Try a business name or service" value={input} onChange={event => setInput(event.target.value)}/>
           <button className="button coral">Search <ArrowRight size={17}/></button>
         </form>
-        <a className="list-business-link" href="#my-business">List your business <ArrowRight size={16}/></a>
+        <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a>
       </section>
       <Categories page={categories} compact/>
     </>}
@@ -256,6 +267,7 @@ function Categories({ page, compact = false }) {
 
 function BusinessWorkspace({ client, categories }) {
   const businesses = usePage('/directory/my-businesses/', client)
+  const summary = usePage('/directory/dashboard/business/', client)
   const [editing, setEditing] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [editorVersion, setEditorVersion] = useState(0)
@@ -266,14 +278,19 @@ function BusinessWorkspace({ client, categories }) {
     setSubmitting(store.id); setMessage('')
     try {
       await client('/directory/my-businesses/' + store.id + '/submit/', { method: 'POST' })
-      businesses.retry()
+      businesses.retry(); summary.retry()
       setMessage('Business submitted for directory review.')
     } catch (error) { setMessage(error.message) } finally { setSubmitting(null) }
   }
   function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
   return <div className="business-workspace">
+    <SummaryCards cards={[
+      ['Live stores', summary.data?.live], ['Drafts', summary.data?.drafts],
+      ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
+    ]}/>
+    {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
-      <button className="button dark" onClick={() => open(null)}>Add business</button>
+      <div className="workspace-actions"><a className="button outline" href="#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
     {businesses.error && <p className="notice" role="alert">{businesses.error} <button className="text-link" onClick={businesses.retry}>Try again</button></p>}
@@ -289,9 +306,9 @@ function BusinessWorkspace({ client, categories }) {
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
-      onSave={(store, created) => { setEditing(store); businesses.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
+      onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
       onClose={() => setShowForm(false)}/>}
-    {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => setListingStore(null)}/>}
+    {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setListingStore(null); summary.retry() }}/>}
   </div>
 }
 
@@ -711,6 +728,8 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
 }
 
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
-createRoot(document.getElementById('root')).render(
-  clerkKey ? <ClerkProvider publishableKey={clerkKey}><ClerkApp/></ClerkProvider> : <LegacyApp/>,
-)
+const appPath = window.location.pathname.replace(/\/$/, '')
+const entry = appPath === '/dashboard/admin' ? <AdminDashboard/>
+  : clerkKey ? <ClerkProvider publishableKey={clerkKey}>{appPath === '/account/tasks' ? <ClerkTasks/> : <ClerkApp/>}</ClerkProvider>
+  : <LegacyApp/>
+createRoot(document.getElementById('root')).render(entry)

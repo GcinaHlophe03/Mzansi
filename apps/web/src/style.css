@@ -223,3 +223,13 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .location-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-bottom: 18px; }
 .location-filters label { display: grid; gap: 4px; }
 .location-filters select, .location-filters input { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 9px 10px; }
+
+.dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 12px; margin: 4px 0 24px; }
+.dashboard-stats > div { display: grid; border: 1px solid var(--line); border-radius: 13px; padding: 15px; gap: 6px; background: #fffefa; }
+.dashboard-stats span { color: var(--subtle); font-size: .88rem; }
+.dashboard-stats strong { font-size: 1.8rem; line-height: 1; }
+.dashboard-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.staff-form { max-width: 430px; display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fffefa; }
+.staff-form label { display: grid; gap: 5px; font-weight: 600; }
+.staff-form input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.review-row { align-items: flex-start; flex-wrap: wrap; }

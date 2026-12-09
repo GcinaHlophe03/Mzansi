@@ -59,3 +59,10 @@ The site uses its own email/password and verification-code forms on top of Clerk
 ### Adding items through Django admin
 
 Use **Stores → Directory listings** for products and services that should appear on the public business profile. The separate **Offerings → Offerings** area manages marketplace catalog records. Staff can save photos in either area using the default database-backed photo storage. Offering videos and PDFs still need working object storage. Photos that exceed the supported dimensions are rejected in the admin form.
+
+## Dashboards
+
+- **Business owners** open `/dashboard/business/` with their business account. The dashboard shows counts for live stores, drafts, submissions, and catalog listings. Owners can manage their own profiles, photos, listings, and inbox.
+- **Staff** open `/dashboard/admin/` with their existing Django staff credentials. The dashboard checks staff status and store permissions on the server. It shows submitted directory businesses and can publish a store only when its vendor is active and verified. Use the linked Django admin page for the underlying store record and vendor verification. Use a separate business account for the public Clerk flow.
+
+The web app uses Clerk Core 3 via `@clerk/react`. For an existing deployment, leave the same Clerk keys and URLs in place, deploy the backend first, and rebuild the Cloudflare Pages site with the new lockfile. Verify custom sign-in and email confirmation against that Clerk instance.

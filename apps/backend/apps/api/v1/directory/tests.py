@@ -149,3 +149,33 @@ class DirectoryTests(TestCase):
         result = self.client.patch(private + str(result.data["id"]) + "/", {"is_visible": False}, format="json")
         self.assertEqual(result.status_code, 200, result.data)
         self.assertEqual(self.client.get(public).data["count"], 0)
+
+    def test_dashboards_are_scoped_and_staff_cannot_publish_unverified_store(self):
+        from django.utils import timezone
+
+        staff = User.objects.create_superuser(email="directory-staff@example.test", password="Staff-test-123!")
+        self.store.status = Store.Status.DRAFT
+        self.store.directory_submitted_at = timezone.now()
+        self.store.save()
+        self.store.vendor.verification_status = Vendor.VerificationStatus.PENDING
+        self.store.vendor.save()
+        base = "/api/v1/directory/dashboard/"
+        publish = f"{base}admin/reviews/{self.store.pk}/publish/"
+
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get(base + "business/").data["stores"], 0)
+        self.assertEqual(self.client.get(base + "admin/").status_code, 403)
+        self.assertEqual(self.client.post(publish).status_code, 403)
+
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(base + "business/").data["submitted"], 1)
+
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.get(base + "admin/reviews/").data["count"], 1)
+        self.assertEqual(self.client.post(publish).status_code, 400)
+        self.store.vendor.verification_status = Vendor.VerificationStatus.VERIFIED
+        self.store.vendor.save()
+        published = self.client.post(publish)
+        self.assertEqual(published.status_code, 200, published.data)
+        self.assertEqual(self.client.get(base + "admin/reviews/").data["count"], 0)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)

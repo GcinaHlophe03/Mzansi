@@ -23,6 +23,7 @@ class UserSerializer(
             "phone_verified",
             "account_status",
             "date_joined",
+            "is_staff",
         ]
 
         read_only_fields = [
@@ -32,6 +33,7 @@ class UserSerializer(
             "phone_verified",
             "account_status",
             "date_joined",
+            "is_staff",
         ]
 
 

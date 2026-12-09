@@ -1,9 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { request } from './api'
 
-const key = 'mzansi-session'
-
-export function useSession() {
+export function useSession(key = 'mzansi-session') {
   const [session, setSession] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(key)) } catch { return null }
   })
@@ -15,7 +13,7 @@ export function useSession() {
     setSession(value)
     if (value) sessionStorage.setItem(key, JSON.stringify(value))
     else sessionStorage.removeItem(key)
-  }, [])
+  }, [key])
 
   const authenticated = useCallback(async (path, options = {}) => {
     const active = current.current
