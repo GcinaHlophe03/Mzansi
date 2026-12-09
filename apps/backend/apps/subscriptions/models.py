@@ -763,3 +763,24 @@ class SubscriptionEvent(models.Model):
             f"{self.subscription} - "
             f"{self.event_type}"
         )
+
+class PayfastMandate(models.Model):
+    """Commercial terms frozen before sending an owner to Payfast."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.PROTECT)
+    subscription = models.OneToOneField(VendorSubscription, on_delete=models.PROTECT, null=True, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    first_renewal = models.DateField()
+    sandbox = models.BooleanField()
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vendor"], condition=Q(cancelled_at__isnull=True),
+                name="one_open_payfast_mandate_per_vendor",
+            ),
+        ]

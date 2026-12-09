@@ -1,0 +1,101 @@
+from datetime import timedelta
+from urllib.parse import urlencode
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.payments.models import PaymentWebhookEvent
+from apps.payments.providers.payfast import encode_fields, signature
+from apps.stores.models import Store
+from apps.stores.services.store_service import create_store
+from apps.subscriptions.models import PayfastMandate, SubscriptionPlan
+from apps.subscriptions.selectors.subscription_selectors import get_current_subscription
+from apps.subscriptions.services.entitlement_service import _entitlement_plan
+from apps.vendors.models import Vendor
+from apps.vendors.services.vendor_service import create_vendor
+
+
+@override_settings(
+    PAYFAST_ENABLED=True, PAYFAST_BUSINESS_BILLING_ENABLED=True, PAYFAST_BUSINESS_PLAN_CODE="DIRECTORY",
+    PAYFAST_MERCHANT_ID="10000100", PAYFAST_MERCHANT_KEY="sandbox-key", PAYFAST_PASSPHRASE="fixture-secret",
+    PAYFAST_SANDBOX=True, WEB_URL="https://web.example.test", PUBLIC_API_URL="https://api.example.test",
+)
+class PayfastBusinessBillingTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(email="billing-owner@example.test")
+        self.vendor = create_vendor(owner=self.owner, legal_name="Billing Example")
+        self.vendor.status = Vendor.Status.ACTIVE
+        self.vendor.verification_status = Vendor.VerificationStatus.VERIFIED
+        self.vendor.save()
+        store = create_store(vendor=self.vendor, name="Billing Example", created_by=self.owner)
+        store.status = Store.Status.ACTIVE
+        store.save()
+        self.plan = SubscriptionPlan.objects.create(
+            code="DIRECTORY", name="Directory Monthly", monthly_price="99.00",
+            billing_model=SubscriptionPlan.BillingModel.FLAT, currency="ZAR",
+        )
+        self.client = APIClient()
+        self.billing_url = f"/api/v1/directory/my-businesses/{store.pk}/billing/"
+        self.callback_url = "/api/v1/directory/billing/payfast/notify/"
+        self.token = str(uuid4())
+
+    def notify(self, mandate, ref, amount="99.00", **extra):
+        fields = {
+            "m_payment_id": str(mandate.pk), "pf_payment_id": ref, "amount_gross": amount,
+            "merchant_id": "10000100", "payment_status": "COMPLETE", "token": self.token, **extra,
+        }
+        fields["signature"] = signature(encode_fields(fields.items()))
+        return self.client.post(self.callback_url, urlencode(fields), content_type="application/x-www-form-urlencoded")
+
+    @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
+    def test_signup_renewal_replay_cancellation_and_expiration(self, validate):
+        stranger = User.objects.create_user(email="billing-stranger@example.test")
+        self.client.force_authenticate(stranger)
+        self.assertEqual(self.client.get(self.billing_url).status_code, 404)
+        self.client.force_authenticate(self.owner)
+        with override_settings(PAYFAST_BUSINESS_BILLING_ENABLED=False):
+            self.assertIsNone(self.client.get(self.billing_url).data["offer"])
+        self.assertEqual(self.client.get(self.billing_url).data["offer"]["monthly_price"], "99.00")
+        order = {"action": "ENROL", "plan_code": "DIRECTORY", "amount": "99.00"}
+        self.assertEqual(self.client.post(self.billing_url, {**order, "amount": "1.00"}).status_code, 400)
+        started = self.client.post(self.billing_url, order)
+        self.assertEqual(started.status_code, 200, started.data)
+        fields = started.data["checkout_form"]["fields"]
+        self.assertEqual([fields[k] for k in ("frequency", "cycles", "recurring_amount")], ["3", "0", "99.00"])
+        self.assertNotIn("fixture-secret", str(fields))
+        mandate = PayfastMandate.objects.get()
+        self.assertEqual(fields["m_payment_id"], str(mandate.pk))
+        self.assertEqual(self.client.get(self.billing_url).data["status"], "PENDING")
+        self.assertEqual(self.client.post(self.billing_url, order).status_code, 400)
+        self.assertNotEqual(get_current_subscription(self.vendor).plan, self.plan)
+
+        self.assertEqual(self.notify(mandate, "111", amount="98.00").status_code, 400)
+        validate.return_value = False
+        self.assertEqual(self.notify(mandate, "111").status_code, 400)
+        validate.return_value = True
+        self.assertEqual(self.notify(mandate, "111").status_code, 200)
+        self.assertEqual(self.notify(mandate, "111").status_code, 200)
+        self.assertEqual(PaymentWebhookEvent.objects.count(), 1)
+        subscription = get_current_subscription(self.vendor)
+        self.assertEqual(subscription.plan, self.plan)
+        self.assertEqual(self.notify(mandate, "112", token=str(uuid4())).status_code, 409)
+        self.assertEqual(self.notify(mandate, "112").status_code, 409)
+
+        first_end = subscription.current_period_end
+        with patch("apps.subscriptions.services.payfast_billing.timezone.now", return_value=first_end):
+            self.assertEqual(self.notify(mandate, "112").status_code, 200)
+        subscription.refresh_from_db()
+        self.assertGreater(subscription.current_period_end, first_end)
+        with patch("apps.api.v1.directory.billing.cancel_at_payfast", return_value=False):
+            self.assertEqual(self.client.post(self.billing_url, {"action": "CANCEL_RENEWAL"}).status_code, 503)
+        with patch("apps.api.v1.directory.billing.cancel_at_payfast", return_value=True):
+            result = self.client.post(self.billing_url, {"action": "CANCEL_RENEWAL"})
+        self.assertEqual(result.data["billing"]["status"], "CANCELLED")
+        self.assertEqual(_entitlement_plan(self.vendor), self.plan)
+        with patch("apps.subscriptions.services.entitlement_service.timezone.now",
+                   return_value=subscription.current_period_end + timedelta(days=1)):
+            self.assertNotEqual(_entitlement_plan(self.vendor), self.plan)

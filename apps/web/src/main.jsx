@@ -7,6 +7,7 @@ import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
+import { BusinessBilling } from './billing'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -84,7 +85,7 @@ function browseLink({ category, search, province, city } = {}) {
   return '#browse' + (category ? '/' + encodeURIComponent(category) : '') + (params.size ? '?' + params : '')
 }
 
-const legalPages = new Set(['privacy', 'terms', 'guidelines', 'contact'])
+const legalPages = new Set(['privacy', 'terms', 'guidelines', 'contact', 'subscription-terms'])
 function currentRoute() {
   if (window.location.hash) return window.location.hash.slice(1)
   const parts = window.location.pathname.split('/').filter(Boolean)
@@ -292,6 +293,8 @@ function BusinessWorkspace({ client, categories }) {
   const [message, setMessage] = useState('')
   const [listingStore, setListingStore] = useState(null)
   const [hoursStore, setHoursStore] = useState(null)
+  const [billingStore, setBillingStore] = useState(null)
+  const billingReturn = new URLSearchParams(window.location.search).get('billing')
   const [submitting, setSubmitting] = useState(null)
   async function submit(store) {
     setSubmitting(store.id); setMessage('')
@@ -308,6 +311,7 @@ function BusinessWorkspace({ client, categories }) {
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
     ]}/>
     <ActivityPanel client={client}/>
+    {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from Payfast. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
       <div className="workspace-actions"><a className="button outline" href="#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
@@ -326,8 +330,9 @@ function BusinessWorkspace({ client, categories }) {
           <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
       <div className="workspace-actions">
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
-        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null) }}>Opening hours</button>
-        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null) }}>Manage listings</button>
+        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null) }}>Opening hours</button>
+        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null) }}>Manage listings</button>
+        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => { setBillingStore(billingStore?.id === store.id ? null : store); setHoursStore(null); setListingStore(null) }}>Billing</button>
         {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
       </div>
     </div>)}
@@ -335,9 +340,15 @@ function BusinessWorkspace({ client, categories }) {
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
       onClose={() => setShowForm(false)}/>}
+    {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setBillingStore(null)}/>}
     {hoursStore && <OwnerHours key={hoursStore.id} store={hoursStore} client={client} close={() => setHoursStore(null)}/>}
     {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setListingStore(null); summary.retry() }}/>}
   </div>
+}
+
+function OwnerBilling({ store, client, close }) {
+  const page = usePage('/directory/my-businesses/' + store.id + '/billing/', client)
+  return <BusinessBilling store={store} page={page} client={client} close={close}/>
 }
 
 function OwnerHours({ store, client, close }) {

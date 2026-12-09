@@ -1210,6 +1210,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/OwnedBusiness'
           description: ''
+  /api/v1/directory/my-businesses/{id}/billing/:
+    get:
+      operationId: v1_directory_my_businesses_billing_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingSummary'
+          description: ''
+    post:
+      operationId: v1_directory_my_businesses_billing_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillingRequest'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingResult'
+          description: ''
   /api/v1/directory/my-businesses/{id}/hours/:
     get:
       operationId: v1_directory_my_businesses_hours_retrieve
@@ -3355,18 +3410,6 @@ components:
         * `RESTRICTED` - Restricted
         * `SUSPENDED` - Suspended
         * `CLOSED` - Closed
-    ActionEnum:
-      enum:
-      - INVESTIGATE
-      - DISMISS
-      - RESOLVE
-      - HIDE
-      type: string
-      description: |-
-        * `INVESTIGATE` - INVESTIGATE
-        * `DISMISS` - DISMISS
-        * `RESOLVE` - RESOLVE
-        * `HIDE` - HIDE
     ActivityResponse:
       type: object
       properties:
@@ -3382,6 +3425,76 @@ components:
       required:
       - daily
       - totals
+    BillingRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/BillingRequestActionEnum'
+        plan_code:
+          type: string
+          maxLength: 100
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - action
+    BillingRequestActionEnum:
+      enum:
+      - ENROL
+      - CANCEL_RENEWAL
+      type: string
+      description: |-
+        * `ENROL` - ENROL
+        * `CANCEL_RENEWAL` - CANCEL_RENEWAL
+    BillingResult:
+      type: object
+      properties:
+        checkout_form:
+          $ref: '#/components/schemas/HostedBillingForm'
+        billing:
+          $ref: '#/components/schemas/BillingSummary'
+    BillingSummary:
+      type: object
+      properties:
+        active_plan:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/BillingSummaryStatusEnum'
+        paid_through:
+          type: string
+          format: date-time
+          nullable: true
+        can_cancel:
+          type: boolean
+        offer:
+          allOf:
+          - $ref: '#/components/schemas/PlanSummary'
+          nullable: true
+        sandbox:
+          type: boolean
+      required:
+      - active_plan
+      - can_cancel
+      - offer
+      - paid_through
+      - sandbox
+      - status
+    BillingSummaryStatusEnum:
+      enum:
+      - FREE
+      - PENDING
+      - ACTIVE
+      - CANCELLED
+      - EXPIRED
+      type: string
+      description: |-
+        * `FREE` - FREE
+        * `PENDING` - PENDING
+        * `ACTIVE` - ACTIVE
+        * `CANCELLED` - CANCELLED
+        * `EXPIRED` - EXPIRED
     BlankEnum:
       enum:
       - ''
@@ -3947,6 +4060,22 @@ components:
           type: string
           format: uri
           nullable: true
+    HostedBillingForm:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        method:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - fields
+      - method
+      - url
     HostedPaymentForm:
       type: object
       properties:
@@ -5213,6 +5342,27 @@ components:
         * `FAILED` - Failed
         * `PARTIALLY_REFUNDED` - Partially Refunded
         * `REFUNDED` - Refunded
+    PlanSummary:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          type: string
+      required:
+      - code
+      - currency
+      - description
+      - monthly_price
+      - name
     PriceTypeEnum:
       enum:
       - FIXED
@@ -6391,12 +6541,24 @@ components:
       type: object
       properties:
         action:
-          $ref: '#/components/schemas/ActionEnum'
+          $ref: '#/components/schemas/StaffReportDecisionActionEnum'
         note:
           type: string
           maxLength: 2000
       required:
       - action
+    StaffReportDecisionActionEnum:
+      enum:
+      - INVESTIGATE
+      - DISMISS
+      - RESOLVE
+      - HIDE
+      type: string
+      description: |-
+        * `INVESTIGATE` - INVESTIGATE
+        * `DISMISS` - DISMISS
+        * `RESOLVE` - RESOLVE
+        * `HIDE` - HIDE
     StaffReview:
       type: object
       properties:

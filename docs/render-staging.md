@@ -57,6 +57,8 @@ For an API and checkout smoke test, set the required bucket names and Redis URL 
 
 ## 4. Test Payfast Sandbox
 
+For business memberships and recurring charges, use the [business launch guide](business-launch.md). The flow below tests buyer orders.
+
 1. In Payfast Sandbox, confirm the merchant details and configured passphrase match the three variables in Render. Make sure Render has `PAYFAST_SANDBOX=True`, `PAYFAST_ENABLED=True`, and the correct HTTPS `PUBLIC_API_URL`.
 2. The API supplies the Payfast notification URL in each checkout form. The URL should be `https://YOUR-RENDER-HOST/api/v1/payments/payfast/notify/`. If Payfast's sandbox dashboard asks for a notification URL, enter that exact address. The frontend return URL is a separate field.
 3. Sign in as the staging customer, add a product to the cart, and start checkout. The API response contains `payment.checkout_form`. Submit those fields unchanged as an HTML form POST to the URL in the response. Its host should be `sandbox.payfast.co.za`.

@@ -1,0 +1,78 @@
+import React, { useState } from 'react'
+
+const labels = { FREE: 'Free plan', PENDING: 'Awaiting payment confirmation', ACTIVE: 'Monthly membership active',
+  CANCELLED: 'Automatic renewal cancelled', EXPIRED: 'Paid period ended' }
+
+function postToPayfast(checkout) {
+  const action = new URL(checkout.url)
+  if (checkout.method !== 'POST' || action.protocol !== 'https:' ||
+      !['www.payfast.co.za', 'sandbox.payfast.co.za'].includes(action.host) ||
+      action.pathname !== '/eng/process') {
+    throw new Error('The Payfast payment page is unavailable.')
+  }
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = action.href
+  for (const [name, value] of Object.entries(checkout.fields)) {
+    const field = document.createElement('input')
+    Object.assign(field, { type: 'hidden', name, value })
+    form.append(field)
+  }
+  document.body.append(form)
+  form.submit()
+}
+
+export function BusinessBilling({ store, page, client, close }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const data = page.data
+  async function submit(action) {
+    setBusy(true)
+    setError('')
+    try {
+      const body = { action }
+      if (action === 'ENROL') Object.assign(body, { plan_code: data.offer.code, amount: data.offer.monthly_price })
+      const result = await client('/directory/my-businesses/' + store.id + '/billing/', { method: 'POST', body })
+      if (result.checkout_form) postToPayfast(result.checkout_form)
+      else page.retry()
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const price = data?.offer && new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(data.offer.monthly_price)
+  return <section className="business-editor">
+    <div className="section-heading"><h2>Billing for {store.name}</h2>
+      <button type="button" className="button outline" disabled={busy} onClick={close}>Close billing</button>
+    </div>
+    {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
+    {!data && !page.error && <p role="status">Loading billing…</p>}
+    {data && <>
+      <p><strong>{labels[data.status]}</strong>{data.active_plan && data.status !== 'FREE' && ' · ' + data.active_plan}</p>
+      {data.paid_through && <p>Paid period ends {new Date(data.paid_through).toLocaleDateString('en-ZA', {
+        timeZone: 'Africa/Johannesburg', dateStyle: 'long',
+      })}</p>}
+      {data.sandbox && data.offer && <p className="notice">Payfast sandbox checkout uses test payments.</p>}
+      {data.status === 'PENDING' && <p>Check this status after completing Payfast checkout. Contact Mzansi support if you closed checkout or the payment remains pending.</p>}
+      {!data.offer && data.status === 'FREE' && <p>{store.status === 'ACTIVE' ? 'No paid plan is available for this business yet.' : 'Paid plans appear here when your business is published and billing is available.'}</p>}
+      {data.offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit('ENROL') }}>
+        <h3>{data.offer.name} · {price} per month</h3>
+        {data.offer.description && <p>{data.offer.description}</p>}
+        <p>Payfast charges {price} today and monthly until you cancel renewal. You can cancel future charges here and keep access through your paid period.</p>
+        <label className="report-confirm"><input type="checkbox" required checked={confirmed}
+          onChange={event => setConfirmed(event.target.checked)}/> I agree to the monthly renewal and the <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a></label>
+        <button className="button dark" disabled={busy}>{busy ? 'Starting checkout…' : 'Continue to Payfast'}</button>
+      </form>}
+      {data.can_cancel && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmCancel) submit('CANCEL_RENEWAL') }}>
+        <label className="report-confirm"><input type="checkbox" required checked={confirmCancel}
+          onChange={event => setConfirmCancel(event.target.checked)}/> Stop future monthly charges</label>
+        <button className="button outline" disabled={busy}>{busy ? 'Confirming with Payfast…' : 'Cancel automatic renewal'}</button>
+      </form>}
+      <button type="button" className="text-link" disabled={busy} onClick={page.retry}>Refresh billing status</button>
+    </>}
+    {error && <p className="notice" role="alert">{error}</p>}
+  </section>
+}

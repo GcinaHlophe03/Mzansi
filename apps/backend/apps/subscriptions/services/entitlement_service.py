@@ -1,3 +1,5 @@
+from django.utils import timezone
+
 from apps.subscriptions.exceptions import (
     FeatureNotAvailable,
     PlanLimitExceeded,
@@ -12,6 +14,7 @@ from apps.subscriptions.selectors.subscription_selectors import (
 )
 from apps.subscriptions.services.subscription_service import (
     assign_default_subscription,
+    get_default_plan,
 )
 
 
@@ -32,19 +35,21 @@ def _get_subscription(vendor):
     return subscription
 
 
+def _entitlement_plan(vendor):
+    subscription = _get_subscription(vendor)
+    if subscription.provider_subscription_reference and subscription.current_period_end:
+        if subscription.current_period_end <= timezone.now():
+            return get_default_plan()
+    return subscription.plan
+
+
 def has_feature(
     *,
     vendor,
     feature_key,
 ):
-    subscription = (
-        _get_subscription(
-            vendor
-        )
-    )
-
     return PlanFeature.objects.filter(
-        plan=subscription.plan,
+        plan=_entitlement_plan(vendor),
         feature__key=feature_key,
         feature__is_active=True,
         enabled=True,
@@ -78,21 +83,16 @@ def get_limit_value(
         None    → unlimited
     """
 
-    subscription = (
-        _get_subscription(
-            vendor
-        )
-    )
-
+    plan = _entitlement_plan(vendor)
     plan_limit = get_plan_limit(
-        plan=subscription.plan,
+        plan=plan,
         limit_key=limit_key,
     )
 
     if plan_limit is None:
         raise PlanLimitNotConfigured(
             f"Limit '{limit_key}' is not configured "
-            f"for plan '{subscription.plan.code}'."
+            f"for plan '{plan.code}'."
         )
 
     return plan_limit.value

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .billing import OwnerBilling, payfast_billing_notify
 from .activity import DirectoryActivity, StaffActivity
 from .dashboard import (
     BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary,
@@ -14,6 +15,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("my-businesses/<uuid:pk>/billing/", OwnerBilling.as_view(), name="directory-owner-billing"),
+    path("billing/payfast/notify/", payfast_billing_notify, name="directory-payfast-billing-notify"),
     path("stores/<slug:slug>/report/", SubmitStoreReport.as_view(), name="directory-store-report"),
     path("dashboard/admin/reports/", StaffStoreReports.as_view(), name="directory-staff-reports"),
     path("dashboard/admin/reports/<uuid:pk>/decision/", StaffStoreReportDecision.as_view(), name="directory-report-decision"),
