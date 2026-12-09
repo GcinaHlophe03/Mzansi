@@ -8,11 +8,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Category
+from apps.notifications.services.notification_service import create_notification
 from apps.stores.exceptions import StorePublicationBlocked
 from apps.stores.api.views import public_stores
 from apps.stores.models import DirectoryListing, DirectoryReview, Store
 from apps.stores.services.store_service import activate_store
-from apps.vendors.models import Vendor
+from apps.vendors.models import Vendor, VendorMembership
 
 from .hours import OperatingDaySerializer
 from .views import owned_businesses
@@ -61,6 +62,8 @@ class StaffSummarySerializer(serializers.Serializer):
     submitted = serializers.IntegerField()
     live = serializers.IntegerField()
     categories = serializers.IntegerField()
+    businesses = serializers.IntegerField()
+    listings = serializers.IntegerField()
 
 
 class StaffSummary(APIView):
@@ -72,6 +75,8 @@ class StaffSummary(APIView):
             "submitted": review_queue().count(),
             "live": public_stores().count(),
             "categories": Category.objects.filter(is_active=True).count(),
+            "businesses": Store.objects.count(),
+            "listings": DirectoryListing.objects.count(),
         })
 
 
@@ -217,4 +222,18 @@ class StaffDecision(generics.GenericAPIView):
             "directory_review_state", "directory_review_note", "status", "published_at", "updated_at",
         ])
         DirectoryReview.objects.create(store=store, reviewer=request.user, decision=decision, note=note)
+        state = {
+            DirectoryReview.Decision.APPROVED: "Your business was approved and published.",
+            DirectoryReview.Decision.CHANGES: "Mzansi requested changes to your application.",
+            DirectoryReview.Decision.REJECTED: "Your business application was declined.",
+        }[decision]
+        owners = VendorMembership.objects.filter(
+            vendor=vendor, role=VendorMembership.Role.OWNER, status=VendorMembership.Status.ACTIVE,
+        ).select_related("user")
+        for membership in owners:
+            transaction.on_commit(lambda user=membership.user: create_notification(
+                user=user, event_key="directory.application_reviewed", title="Mzansi application update",
+                body=f"{store.name}: {state} Sign in to your business dashboard for details.",
+                data={"store_id": str(store.pk), "decision": decision},
+            ), robust=True)
         return Response(self.get_serializer(store).data)

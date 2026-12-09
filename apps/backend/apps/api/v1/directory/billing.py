@@ -19,7 +19,7 @@ from apps.stores.api.views import public_stores
 from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
 from apps.subscriptions.selectors.subscription_selectors import get_current_subscription
 from apps.subscriptions.services.payfast_billing import (
-    SA, cancel_at_payfast, checkout_form, monthly_plan, next_month, record_charge,
+    SA, cancel_at_payfast, checkout_form, monthly_plans, next_month, record_charge,
 )
 from apps.vendors.models import Vendor
 
@@ -42,6 +42,7 @@ class BillingSummary(serializers.Serializer):
     paid_through = serializers.DateTimeField(allow_null=True)
     can_cancel = serializers.BooleanField()
     offer = PlanSummary(allow_null=True)
+    offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
 
 
@@ -72,10 +73,12 @@ def billing_summary(store):
     state = "PENDING" if pending else "FREE"
     if paid_through:
         state = ("ACTIVE" if running else "CANCELLED") if active else "EXPIRED"
-    offer = monthly_plan() if not (pending or running or active) and public_stores().filter(pk=store.pk).exists() else None
+    offers = []
+    if not (pending or running or active) and public_stores().filter(pk=store.pk).exists():
+        offers = list(monthly_plans())
     return BillingSummary({
         "active_plan": current.plan.name if current and (active or not paid_through) else None,
-        "status": state, "paid_through": paid_through, "offer": offer, "can_cancel": running,
+        "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running,
         "sandbox": settings.PAYFAST_SANDBOX,
     }).data
 
@@ -122,9 +125,9 @@ class OwnerBilling(generics.GenericAPIView):
             )
             return Response({"billing": billing_summary(store)})
 
-        offer = monthly_plan()
+        offer = monthly_plans().filter(code=choice.get("plan_code")).first()
         summary = billing_summary(store)
-        if not offer or not summary["offer"] or PayfastMandate.objects.filter(
+        if not offer or not summary["offers"] or PayfastMandate.objects.filter(
             vendor_id=store.vendor_id, cancelled_at__isnull=True,
         ).exists():
             raise ValidationError("A new monthly checkout is currently unavailable for this business.")

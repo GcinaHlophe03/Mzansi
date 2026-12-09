@@ -1,4 +1,6 @@
-from django.db.models import Exists, OuterRef, Q
+from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.db import connection
+from django.db.models import Avg, Case, Exists, F, IntegerField, OuterRef, Q, Subquery, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
 from rest_framework import (
@@ -12,10 +14,13 @@ from apps.analytics.services.analytics_service import record_directory_event
 from rest_framework.response import Response
 
 from apps.offerings.models import Offering
+from apps.reviews.models import Review
 from apps.stores.api.serializers import (
     PublicStoreSerializer,
 )
-from apps.stores.models import Store
+from apps.stores.models import Store, directory_search_vector
+from apps.subscriptions.constants import FeatureKeys
+from apps.subscriptions.selectors.subscription_selectors import current_feature_assignments
 from apps.vendors.models import Vendor
 
 
@@ -30,7 +35,43 @@ def public_stores():
     ).select_related("vendor", "category__parent").order_by("name", "pk")
 
 
-@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city")]))
+def premium_stores(stores=None):
+    if stores is None:
+        stores = public_stores()
+    return stores.annotate(premium=Exists(current_feature_assignments(FeatureKeys.FEATURED_LISTINGS, "vendor_id")))
+
+
+def ranked_stores(stores, featured):
+    if featured:
+        rating = Review.objects.filter(
+            offering__store_id=OuterRef("pk"), status=Review.Status.PUBLISHED, is_verified_transaction=True,
+        ).order_by().values("offering__store_id").annotate(average=Avg("rating")).values("average")
+        return premium_stores(stores).filter(premium=True).annotate(
+            average_rating=Subquery(rating),
+        ).filter(average_rating__isnull=False).order_by(
+            "-average_rating", F("feature_priority").asc(nulls_last=True), "name", "pk",
+        )
+    return premium_stores(stores).order_by(
+        "-premium", Case(When(premium=True, then=F("feature_priority")), output_field=IntegerField()).asc(nulls_last=True), "name", "pk",
+    )
+
+
+class DirectorySearchFilter(filters.SearchFilter):
+    def filter_queryset(self, request, queryset, view):
+        term = request.query_params.get(self.search_param, "").strip()[:160]
+        if not term or view.action != "list" or connection.vendor != "postgresql":
+            return super().filter_queryset(request, queryset, view)
+        vector = directory_search_vector()
+        query = SearchQuery(term, search_type="websearch", config="english")
+        indexed = queryset.alias(search_vector=vector).filter(search_vector=query)
+        if not indexed.exists():
+            return super().filter_queryset(request, queryset, view)
+        return indexed.alias(relevance=SearchRank(vector, query)).order_by(
+            *queryset.query.order_by[:1], "-relevance", *queryset.query.order_by[1:],
+        )
+
+
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city", "featured")]))
 class PublicStoreViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
@@ -44,8 +85,8 @@ class PublicStoreViewSet(
 
     lookup_field = "slug"
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["name", "short_description", "description", "vendor__trading_name", "city", "province"]
+    filter_backends = [DirectorySearchFilter]
+    search_fields = ["name", "short_description", "description", "vendor__trading_name", "city", "province", "category__name"]
 
     def retrieve(self, request, *args, **kwargs):
         store = self.get_object()
@@ -60,6 +101,7 @@ class PublicStoreViewSet(
             location = self.request.query_params.get(field, "").strip()
             if location:
                 stores = stores.filter(**{f"{field}__iexact": location})
+        stores = ranked_stores(stores, self.request.query_params.get("featured") == "1")
         category = self.request.query_params.get("category")
         if not category:
             return stores

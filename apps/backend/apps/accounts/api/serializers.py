@@ -37,6 +37,12 @@ class UserSerializer(
         ]
 
 
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name"]
+
+
 class RegisterSerializer(
     serializers.Serializer
 ):

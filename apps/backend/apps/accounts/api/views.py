@@ -20,6 +20,7 @@ from apps.accounts.api.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetRequestResponseSerializer,
     PasswordResetRequestSerializer,
+    ProfileUpdateSerializer,
     RefreshSerializer,
     RegisterResponseSerializer,
     RegisterSerializer,
@@ -438,6 +439,17 @@ class MeView(APIView):
                 request.user
             ).data
         )
+
+
+    @extend_schema(request=ProfileUpdateSerializer, responses=UserSerializer)
+    def patch(self, request):
+        profile = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        profile.is_valid(raise_exception=True)
+        if profile.validated_data:
+            for field, value in profile.validated_data.items():
+                setattr(request.user, field, value)
+            request.user.save(update_fields=[*profile.validated_data, "updated_at"])
+        return Response(UserSerializer(request.user).data)
 
 
 class VerifyEmailView(APIView):

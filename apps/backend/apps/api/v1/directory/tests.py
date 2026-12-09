@@ -235,6 +235,122 @@ class DirectoryTests(TestCase):
         self.assertEqual(result.status_code, 200, result.data)
         self.assertEqual(self.client.get(public).data["count"], 0)
 
+    def test_business_support_is_private_and_staff_can_reply(self):
+        owner_path = f"/api/v1/directory/my-businesses/{self.store.pk}/support/"
+        staff_path = "/api/v1/directory/dashboard/admin/support/"
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get(owner_path).status_code, 404)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(owner_path).data["count"], 0)
+        self.assertEqual(self.client.post(owner_path, {"body": "Could you help with my listing?"}).status_code, 201)
+        self.assertEqual(self.client.get(staff_path).status_code, 403)
+        staff = User.objects.create_superuser(email="support-staff@example.test", password="Support-test-123!")
+        self.client.force_authenticate(staff)
+        thread = self.client.get(staff_path).data["results"][0]
+        self.assertEqual(thread["owner"], self.owner.email)
+        self.assertEqual(self.client.post(staff_path + thread["id"] + "/", {"body": "Yes, what do you need?"}).status_code, 201)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(owner_path).data["results"][0]["body"], "Yes, what do you need?")
+
+    def test_premium_placement_promotions_team_and_stock_are_scoped(self):
+        from apps.subscriptions.models import SubscriptionPlan, VendorSubscription
+        from apps.subscriptions.services.subscription_service import change_subscription
+
+        premium = SubscriptionPlan.objects.get(code="DIRECTORY_PREMIUM")
+        premium.is_active = True
+        premium.save(update_fields=["is_active"])
+        change_subscription(vendor=self.store.vendor, new_plan=premium,
+                            billing_interval=VendorSubscription.BillingInterval.MONTHLY)
+        owner_base = f"/api/v1/directory/my-businesses/{self.store.pk}/"
+        promotions = "/api/v1/directory/promotions/"
+        staff_promos = "/api/v1/directory/dashboard/admin/promotions/"
+        placement = "/api/v1/directory/dashboard/admin/featured/"
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get(owner_base + "team/").status_code, 404)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(owner_base + "team/").data["results"][0]["email"], self.owner.email)
+        promo = self.client.post(owner_base + "promotions/", {"title": "Summer sale", "homepage_rank": 1}, format="json")
+        self.assertEqual(promo.status_code, 201, promo.data)
+        self.assertEqual(self.client.get(promotions).data["count"], 0)
+        product = self.client.post(owner_base + "listings/", {
+            "name": "Test product", "listing_type": "PRODUCT", "price_type": "QUOTE", "stock_quantity": 8,
+        }, format="json")
+        self.assertEqual(product.status_code, 201, product.data)
+        self.assertEqual(product.data["stock_quantity"], 8)
+        listing = self.client.get(f"/api/v1/directory/stores/{self.store.slug}/listings/").data["results"][0]
+        self.assertNotIn("stock_quantity", listing)
+
+        self.client.force_authenticate(User.objects.create_superuser(email="promo-staff@example.test", password="Promo-test-123!"))
+        self.assertEqual(self.client.patch(placement + str(self.store.pk) + "/", {"feature_priority": 2}).status_code, 200)
+        self.assertEqual(self.client.patch(staff_promos + str(promo.data["id"]) + "/", {"homepage_rank": 1}).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(promotions).data["results"][0]["title"], "Summer sale")
+        self.assertEqual(self.client.get("/api/v1/stores/", {"featured": 1}).data["count"], 0)
+
+    def test_site_map_lists_public_profiles_only(self):
+        self.assertContains(self.client.get("/api/v1/directory/sitemap.xml"), "/sitemap-1.xml")
+        sitemap = "/api/v1/directory/sitemap-1.xml"
+        self.assertContains(self.client.get(sitemap), self.store.slug)
+        self.store.status = Store.Status.DRAFT
+        self.store.save(update_fields=["status"])
+        self.assertNotContains(self.client.get(sitemap), self.store.slug)
+
+    def test_directory_package_counts_products_and_services_together(self):
+        from apps.subscriptions.models import SubscriptionPlan, VendorSubscription
+        from apps.subscriptions.services.subscription_service import change_subscription
+
+        basic = SubscriptionPlan.objects.get(code="DIRECTORY_BASIC")
+        self.assertEqual(str(basic.monthly_price), "99.00")
+        basic.is_active = True
+        basic.save(update_fields=["is_active"])
+        change_subscription(vendor=self.store.vendor, new_plan=basic,
+                            billing_interval=VendorSubscription.BillingInterval.MONTHLY)
+        self.client.force_authenticate(self.owner)
+        path = f"/api/v1/directory/my-businesses/{self.store.pk}/listings/"
+        for index in range(6):
+            result = self.client.post(path, {
+                "name": f"Catalogue item {index}", "listing_type": "PRODUCT" if index % 2 else "SERVICE",
+                "price_type": "QUOTE",
+            }, format="json")
+            self.assertEqual(result.status_code, 201 if index < 5 else 400, result.data)
+
+    def test_wishlist_visibility_and_staff_user_counts(self):
+        from apps.stores.models import DirectoryListing
+
+        listing = DirectoryListing.objects.create(
+            store=self.store, name="Tax consultation", listing_type="SERVICE", price_type="QUOTE",
+        )
+        wishlist = "/api/v1/directory/wishlist/"
+        saved = wishlist + f"{listing.pk}/"
+        people = "/api/v1/directory/dashboard/admin/users/"
+        self.assertEqual(self.client.put(saved).status_code, 401)
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get(people).status_code, 403)
+        self.assertEqual(self.client.put(saved).status_code, 204)
+        self.assertEqual(self.client.put(saved).status_code, 204)
+        result = self.client.get(wishlist)
+        self.assertEqual(result.data["count"], 1)
+        self.assertEqual(result.data["results"][0]["store"]["slug"], self.store.slug)
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get(wishlist).data["count"], 0)
+        self.assertEqual(self.client.delete(saved).status_code, 204)
+
+        staff = User.objects.create_superuser(email="people-admin@example.com", password="People-test-123!")
+        self.client.force_authenticate(staff)
+        users = self.client.get(people, {"search": self.owner.email})
+        self.assertEqual(users.status_code, 200, users.data)
+        self.assertEqual(users.data["count"], 1)
+        owner = users.data["results"][0]
+        self.assertEqual([owner["businesses"], owner["listings"]], [1, 1])
+        self.assertNotIn("clerk_subject", owner)
+
+        self.client.force_authenticate(self.customer)
+        listing.is_visible = False
+        listing.save()
+        self.assertEqual(self.client.get(wishlist).data["count"], 0)
+        self.assertEqual(self.client.put(saved).status_code, 404)
+        self.assertEqual(self.client.delete(saved).status_code, 204)
+
     def test_dashboards_are_scoped_and_staff_cannot_publish_unverified_store(self):
         from django.utils import timezone
 

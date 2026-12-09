@@ -5,6 +5,10 @@ import { nextPage, request } from './api'
 import { useSession } from './session'
 import { ActivityPanel } from './activity'
 import { StaffReports } from './reports'
+import { StaffPeoplePanel } from './staff-people'
+import { StaffSupportPanel } from './support'
+import { PromotionEditor } from './promotions'
+import { FeaturedPlacement } from './featured'
 
 export function SummaryCards({ cards }) {
   return <div className="dashboard-stats">{cards.map(([label, value]) => <div key={label}>
@@ -14,6 +18,10 @@ export function SummaryCards({ cards }) {
 
 export function AdminDashboard() {
   const { session, save, authenticated } = useSession('mzansi-staff-session')
+  const [showPeople, setShowPeople] = useState(false)
+  const [showSupport, setShowSupport] = useState(false)
+  const [showPromotions, setShowPromotions] = useState(false)
+  const [showFeatured, setShowFeatured] = useState(false)
   const [summary, setSummary] = useState(null)
   const [page, setPage] = useState(null)
   const [error, setError] = useState('')
@@ -29,6 +37,28 @@ export function AdminDashboard() {
   useEffect(() => {
     if (applicationId) applicationPanel.current?.focus()
   }, [applicationId])
+
+  const [promoPage, setPromoPage] = useState(null)
+  const [promoError, setPromoError] = useState('')
+  const [promoMore, setPromoMore] = useState(false)
+  const [promoRevision, setPromoRevision] = useState(0)
+  const promoPath = '/directory/dashboard/admin/promotions/'
+  useEffect(() => {
+    if (!showPromotions || !session?.user.is_staff) return
+    const controller = new AbortController()
+    authenticated(promoPath, { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted) setPromoPage(result)
+    }).catch(failure => { if (!controller.signal.aborted) setPromoError(failure.message) })
+    return () => controller.abort()
+  }, [authenticated, showPromotions, session?.user.id, session?.user.is_staff, promoRevision])
+  async function loadMorePromos() {
+    if (!promoPage?.next || promoMore) return
+    setPromoMore(true)
+    try {
+      const next = await authenticated(nextPage(promoPage.next))
+      setPromoPage({ ...next, results: [...promoPage.results, ...next.results] })
+    } catch (failure) { setPromoError(failure.message) } finally { setPromoMore(false) }
+  }
 
   async function openApplication(id) {
     setBusy(true); setError('')
@@ -80,7 +110,7 @@ export function AdminDashboard() {
     try {
       await authenticated('/auth/logout/', { method: 'POST', body: { refresh: session.refresh } })
     } finally {
-      save(null); setApplication(null); setPage(null); setSummary(null); setError(''); setNotice('')
+      save(null); setShowPromotions(false); setPromoPage(null); setPromoError(''); setApplication(null); setPage(null); setSummary(null); setError(''); setNotice('')
     }
   }
 
@@ -99,6 +129,7 @@ export function AdminDashboard() {
       </form> : <>
         <SummaryCards cards={[
           ['Awaiting review', summary?.submitted], ['Live directory stores', summary?.live], ['Active categories', summary?.categories],
+          ['Businesses', summary?.businesses], ['Items and services', summary?.listings],
         ]}/>
         <ActivityPanel client={authenticated} admin/>
         <div className="dashboard-heading"><h2>Business applications</h2>
@@ -166,6 +197,23 @@ export function AdminDashboard() {
             setPage({ ...next, results: [...page.results, ...next.results] })
           } catch (failure) { setError(failure.message) } finally { setBusy(false) }
         }}>Load more</button>}
+        <div className="dashboard-heading staff-people-heading"><h2>User accounts</h2>
+          <button className="button outline" aria-expanded={showPeople} onClick={() => setShowPeople(value => !value)}>{showPeople ? 'Hide accounts' : 'View accounts'}</button>
+        </div>
+        {showPeople && <StaffPeoplePanel key={session.user.id} client={authenticated}/>}
+        <div className="dashboard-heading staff-people-heading"><h2>Business support</h2>
+          <button className="button outline" aria-expanded={showSupport} onClick={() => setShowSupport(value => !value)}>{showSupport ? 'Hide support inbox' : 'View support inbox'}</button>
+        </div>
+        {showSupport && <StaffSupportPanel key={session.user.id} client={authenticated}/>}
+        <div className="dashboard-heading staff-people-heading"><h2>Promotion placement</h2>
+          <button className="button outline" aria-expanded={showPromotions} onClick={() => setShowPromotions(value => !value)}>{showPromotions ? 'Hide promotions' : 'Manage promotions'}</button>
+        </div>
+        {showPromotions && <PromotionEditor key={session.user.id} staff path={promoPath} client={authenticated}
+          page={{ data: promoPage, error: promoError, more: promoMore, loadMore: loadMorePromos, retry: () => { setPromoError(''); setPromoRevision(value => value + 1) } }}/>}
+        <div className="dashboard-heading staff-people-heading"><h2>Premium businesses</h2>
+          <button className="button outline" aria-expanded={showFeatured} onClick={() => setShowFeatured(value => !value)}>{showFeatured ? 'Hide placement' : 'Arrange premium businesses'}</button>
+        </div>
+        {showFeatured && <FeaturedPlacement key={session.user.id} client={authenticated}/>}
         <StaffReports key={session.user.id} client={authenticated}/>
       </>}
       {error && <p className="notice" role="alert">{error}</p>}

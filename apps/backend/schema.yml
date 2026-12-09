@@ -95,6 +95,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
+    patch:
+      operationId: v1_auth_me_partial_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
   /api/v1/auth/password/change/:
     post:
       operationId: v1_auth_password_change_create
@@ -858,6 +883,177 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
           description: ''
+  /api/v1/directory/dashboard/admin/featured/:
+    get:
+      operationId: v1_directory_dashboard_admin_featured_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFeaturedPlacementList'
+          description: ''
+  /api/v1/directory/dashboard/admin/featured/{id}/:
+    patch:
+      operationId: v1_directory_dashboard_admin_featured_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFeaturedPlacement'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFeaturedPlacement'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFeaturedPlacement'
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedPlacement'
+          description: ''
+  /api/v1/directory/dashboard/admin/promotions/:
+    get:
+      operationId: v1_directory_dashboard_admin_promotions_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffPromotionList'
+          description: ''
+    post:
+      operationId: v1_directory_dashboard_admin_promotions_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffPromotion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffPromotion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffPromotion'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPromotion'
+          description: ''
+  /api/v1/directory/dashboard/admin/promotions/{id}/:
+    get:
+      operationId: v1_directory_dashboard_admin_promotions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPromotion'
+          description: ''
+    patch:
+      operationId: v1_directory_dashboard_admin_promotions_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPromotion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPromotion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPromotion'
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPromotion'
+          description: ''
+    delete:
+      operationId: v1_directory_dashboard_admin_promotions_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/directory/dashboard/admin/reports/:
     get:
       operationId: v1_directory_dashboard_admin_reports_list
@@ -1014,6 +1210,117 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffReview'
           description: ''
+  /api/v1/directory/dashboard/admin/support/:
+    get:
+      operationId: v1_directory_dashboard_admin_support_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffSupportEntryList'
+          description: ''
+  /api/v1/directory/dashboard/admin/support/{conversation_id}/:
+    get:
+      operationId: v1_directory_staff_support_messages_list
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMessageList'
+          description: ''
+    post:
+      operationId: v1_directory_dashboard_admin_support_create
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Message'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Message'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/directory/dashboard/admin/users/:
+    get:
+      operationId: v1_directory_dashboard_admin_users_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffPersonList'
+          description: ''
   /api/v1/directory/dashboard/business/:
     get:
       operationId: v1_directory_dashboard_business_retrieve
@@ -1155,6 +1462,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OwnedBusiness'
+          description: ''
+  /api/v1/directory/my-businesses/{conversation_id}/support/:
+    get:
+      operationId: v1_directory_my_businesses_support_list
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMessageList'
+          description: ''
+    post:
+      operationId: v1_directory_my_businesses_support_create
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Message'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Message'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
           description: ''
   /api/v1/directory/my-businesses/{id}/:
     get:
@@ -1342,6 +1710,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/OwnedBusiness'
           description: ''
+  /api/v1/directory/my-businesses/{id}/team/:
+    get:
+      operationId: v1_directory_my_businesses_team_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTeamMemberList'
+          description: ''
   /api/v1/directory/my-businesses/{store_id}/listings/:
     get:
       operationId: v1_directory_my_businesses_listings_list
@@ -1486,6 +1882,176 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/directory/my-businesses/{store_id}/promotions/:
+    get:
+      operationId: v1_directory_my_businesses_promotions_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPromotionEditorList'
+          description: ''
+    post:
+      operationId: v1_directory_my_businesses_promotions_create
+      parameters:
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionEditor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PromotionEditor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PromotionEditor'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionEditor'
+          description: ''
+  /api/v1/directory/my-businesses/{store_id}/promotions/{id}/:
+    get:
+      operationId: v1_directory_my_businesses_promotions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionEditor'
+          description: ''
+    patch:
+      operationId: v1_directory_my_businesses_promotions_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionEditor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionEditor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionEditor'
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionEditor'
+          description: ''
+    delete:
+      operationId: v1_directory_my_businesses_promotions_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/directory/promotions/:
+    get:
+      operationId: v1_directory_promotions_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicPromotionList'
+          description: ''
   /api/v1/directory/stores/{slug}/contact-event/:
     post:
       operationId: v1_directory_stores_contact_event_create
@@ -1566,6 +2132,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublicListingList'
           description: ''
+  /api/v1/directory/stores/{slug}/promotions/:
+    get:
+      operationId: v1_directory_stores_promotions_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicPromotionList'
+          description: ''
   /api/v1/directory/stores/{slug}/report/:
     post:
       operationId: v1_directory_stores_report_create
@@ -1589,6 +2183,91 @@ paths:
             schema:
               $ref: '#/components/schemas/SubmitStoreReport'
         required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/directory/stores/{slug}/reviews/:
+    get:
+      operationId: v1_directory_stores_reviews_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublishedReviewList'
+          description: ''
+  /api/v1/directory/wishlist/:
+    get:
+      operationId: v1_directory_wishlist_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSavedListingList'
+          description: ''
+  /api/v1/directory/wishlist/{id}/:
+    put:
+      operationId: v1_directory_wishlist_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+    delete:
+      operationId: v1_directory_wishlist_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
       security:
       - clerkBearer: []
       - bearerAuth: []
@@ -3345,6 +4024,10 @@ paths:
         name: city
         schema:
           type: string
+      - in: query
+        name: featured
+        schema:
+          type: string
       - name: page
         required: false
         in: query
@@ -3472,12 +4155,17 @@ components:
           allOf:
           - $ref: '#/components/schemas/PlanSummary'
           nullable: true
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSummary'
         sandbox:
           type: boolean
       required:
       - active_plan
       - can_cancel
       - offer
+      - offers
       - paid_through
       - sandbox
       - status
@@ -4060,6 +4748,28 @@ components:
           type: string
           format: uri
           nullable: true
+    FeaturedPlacement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        feature_priority:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+      required:
+      - city
+      - id
+      - name
     HostedBillingForm:
       type: object
       properties:
@@ -4119,6 +4829,11 @@ components:
           nullable: true
         is_visible:
           type: boolean
+        stock_quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
       required:
       - id
       - listing_type
@@ -4516,6 +5231,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/SellerStoreStatusEnum'
           readOnly: true
+        inventory_enabled:
+          type: boolean
+          readOnly: true
       required:
       - banner
       - category
@@ -4523,6 +5241,7 @@ components:
       - directory_review_state
       - directory_submitted_at
       - id
+      - inventory_enabled
       - logo
       - missing_for_review
       - name
@@ -4597,6 +5316,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DigitalEntitlement'
+    PaginatedFeaturedPlacementList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeaturedPlacement'
     PaginatedListingList:
       type: object
       required:
@@ -4712,6 +5454,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OwnedBusiness'
+    PaginatedPromotionEditorList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromotionEditor'
     PaginatedPublicListingList:
       type: object
       required:
@@ -4758,6 +5523,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicOffering'
+    PaginatedPublicPromotionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicPromotion'
     PaginatedPublicStoreList:
       type: object
       required:
@@ -4781,6 +5569,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicStore'
+    PaginatedPublishedReviewList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishedReview'
     PaginatedQuoteRequestAttachmentList:
       type: object
       required:
@@ -4804,6 +5615,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QuoteRequestAttachment'
+    PaginatedSavedListingList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedListing'
     PaginatedSellerInventoryList:
       type: object
       required:
@@ -4965,6 +5799,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SellerVerificationDocument'
+    PaginatedStaffPersonList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffPerson'
+    PaginatedStaffPromotionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffPromotion'
     PaginatedStaffReviewList:
       type: object
       required:
@@ -5011,6 +5891,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffStoreReport'
+    PaginatedStaffSupportEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffSupportEntry'
+    PaginatedTeamMemberList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMember'
     PaginatedVendorDailyMetricList:
       type: object
       required:
@@ -5122,6 +6048,24 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedFeaturedPlacement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        feature_priority:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
     PatchedListing:
       type: object
       properties:
@@ -5149,6 +6093,11 @@ components:
           nullable: true
         is_visible:
           type: boolean
+        stock_quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
     PatchedOwnedBusiness:
       type: object
       properties:
@@ -5244,6 +6193,40 @@ components:
           allOf:
           - $ref: '#/components/schemas/SellerStoreStatusEnum'
           readOnly: true
+        inventory_enabled:
+          type: boolean
+          readOnly: true
+    PatchedProfileUpdate:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+    PatchedPromotionEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 240
+        is_visible:
+          type: boolean
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
     PatchedSellerOffering:
       type: object
       properties:
@@ -5318,6 +6301,35 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedStaffPromotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 240
+        is_visible:
+          type: boolean
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        business:
+          type: string
+        homepage_rank:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
     PaymentProviderEnum:
       enum:
       - FAKE
@@ -5391,6 +6403,31 @@ components:
         * `VARIABLE` - Variable
         * `FREE` - Free
         * `PACKAGE` - Package
+    PromotionEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 240
+        is_visible:
+          type: boolean
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - title
     PublicListing:
       type: object
       properties:
@@ -5563,6 +6600,33 @@ components:
       - media_type
       - sort_order
       - url
+    PublicPromotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        store:
+          allOf:
+          - $ref: '#/components/schemas/PublicStore'
+          readOnly: true
+      required:
+      - description
+      - ends_at
+      - id
+      - store
+      - title
     PublicStore:
       type: object
       properties:
@@ -5642,6 +6706,36 @@ components:
       - name
       - slug
       - vendor_name
+    PublishedReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        item:
+          type: string
+          readOnly: true
+        rating:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        body:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - created_at
+      - id
+      - item
+      - rating
+      - title
     QuoteAttachmentDownload:
       type: object
       properties:
@@ -5776,6 +6870,73 @@ components:
       required:
       - created_at
       - decision
+    RoleEnum:
+      enum:
+      - OWNER
+      - ADMIN
+      - MANAGER
+      - CATALOG_MANAGER
+      - INVENTORY_MANAGER
+      - ORDER_MANAGER
+      - FINANCE
+      - SUPPORT
+      - STAFF
+      type: string
+      description: |-
+        * `OWNER` - Owner
+        * `ADMIN` - Administrator
+        * `MANAGER` - Manager
+        * `CATALOG_MANAGER` - Catalog Manager
+        * `INVENTORY_MANAGER` - Inventory Manager
+        * `ORDER_MANAGER` - Order Manager
+        * `FINANCE` - Finance
+        * `SUPPORT` - Customer Support
+        * `STAFF` - Staff
+    SavedListing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        listing_type:
+          allOf:
+          - $ref: '#/components/schemas/ListingTypeEnum'
+          readOnly: true
+        price_type:
+          allOf:
+          - $ref: '#/components/schemas/PriceTypeEnum'
+          readOnly: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        store:
+          allOf:
+          - $ref: '#/components/schemas/PublicStore'
+          readOnly: true
+      required:
+      - description
+      - id
+      - image
+      - listing_type
+      - name
+      - price
+      - price_type
+      - store
     SellerInventory:
       type: object
       properties:
@@ -6537,6 +7698,94 @@ components:
       - reviews
       - vendor_name
       - vendor_ready
+    StaffPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        email_verified:
+          type: boolean
+          readOnly: true
+        account_status:
+          allOf:
+          - $ref: '#/components/schemas/AccountStatusEnum'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        businesses:
+          type: integer
+        listings:
+          type: integer
+      required:
+      - account_status
+      - businesses
+      - date_joined
+      - email
+      - email_verified
+      - first_name
+      - id
+      - is_active
+      - is_staff
+      - last_name
+      - listings
+    StaffPromotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 240
+        is_visible:
+          type: boolean
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        business:
+          type: string
+        homepage_rank:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+      required:
+      - business
+      - id
+      - title
     StaffReportDecision:
       type: object
       properties:
@@ -6662,10 +7911,37 @@ components:
           type: integer
         categories:
           type: integer
+        businesses:
+          type: integer
+        listings:
+          type: integer
       required:
+      - businesses
       - categories
+      - listings
       - live
       - submitted
+    StaffSupportEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        business:
+          type: string
+        owner:
+          type: string
+          format: email
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - business
+      - id
+      - owner
+      - updated_at
     StartCheckout:
       type: object
       properties:
@@ -6701,6 +7977,50 @@ components:
           maxLength: 2000
       required:
       - reason
+    TeamMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TeamMemberStatusEnum'
+          readOnly: true
+        joined_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - email
+      - id
+      - joined_at
+      - name
+      - role
+      - status
+    TeamMemberStatusEnum:
+      enum:
+      - INVITED
+      - ACTIVE
+      - SUSPENDED
+      - REMOVED
+      type: string
+      description: |-
+        * `INVITED` - Invited
+        * `ACTIVE` - Active
+        * `SUSPENDED` - Suspended
+        * `REMOVED` - Removed
     TokenPair:
       type: object
       properties:

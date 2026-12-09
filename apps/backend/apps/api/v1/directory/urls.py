@@ -6,6 +6,7 @@ from .dashboard import (
     BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary,
 )
 
+from .featured import StaffFeaturedDetail, StaffFeaturedList
 from .hours import OwnedOperatingHours, PublicOperatingHours
 from .reports import StaffStoreReportDecision, StaffStoreReports, SubmitStoreReport
 from .views import (
@@ -14,7 +15,36 @@ from .views import (
     OwnedListingDetail, OwnedListingList, PublicListingList,
 )
 
+from .people import StaffPeople
+from .promos import OwnerPromotionDetail, OwnerPromotions, PublicPromotions, StaffPromotionDetail, StaffPromotions
+from .reviews import PublishedStoreReviews
+from .sitemaps import sitemap_index, sitemap_page
+from .support import OwnerSupportThread, StaffSupportList, StaffSupportThread
+from .team import OwnerTeam
+from .wishlist import Wishlist, WishlistItem
+
 urlpatterns = [
+    path("my-businesses/<uuid:pk>/team/", OwnerTeam.as_view(), name="directory-owner-team"),
+
+    path("dashboard/admin/featured/", StaffFeaturedList.as_view(), name="directory-staff-featured"),
+    path("dashboard/admin/featured/<uuid:pk>/", StaffFeaturedDetail.as_view(), name="directory-staff-featured-set"),
+
+    path("promotions/", PublicPromotions.as_view(), name="directory-home-promotions"),
+    path("stores/<slug:slug>/promotions/", PublicPromotions.as_view(), name="directory-store-promotions"),
+    path("my-businesses/<uuid:store_id>/promotions/", OwnerPromotions.as_view(), name="directory-owner-promotions"),
+    path("my-businesses/<uuid:store_id>/promotions/<int:pk>/", OwnerPromotionDetail.as_view(), name="directory-owner-promotion"),
+    path("dashboard/admin/promotions/", StaffPromotions.as_view(), name="directory-staff-promotions"),
+    path("dashboard/admin/promotions/<int:pk>/", StaffPromotionDetail.as_view(), name="directory-staff-promotion"),
+
+    path("my-businesses/<uuid:conversation_id>/support/", OwnerSupportThread.as_view(), name="directory-owner-support"),
+    path("dashboard/admin/support/", StaffSupportList.as_view(), name="directory-staff-support"),
+    path("dashboard/admin/support/<uuid:conversation_id>/", StaffSupportThread.as_view(), name="directory-staff-support-thread"),
+    path("sitemap.xml", sitemap_index, name="directory-sitemap"),
+    path("sitemap-<int:page>.xml", sitemap_page, name="directory-sitemap-page"),
+    path("dashboard/admin/users/", StaffPeople.as_view(), name="directory-staff-users"),
+    path("stores/<slug:slug>/reviews/", PublishedStoreReviews.as_view(), name="directory-public-reviews"),
+    path("wishlist/", Wishlist.as_view(), name="directory-wishlist"),
+    path("wishlist/<uuid:pk>/", WishlistItem.as_view(), name="directory-wishlist-item"),
     path("my-businesses/<uuid:pk>/billing/", OwnerBilling.as_view(), name="directory-owner-billing"),
     path("billing/payfast/notify/", payfast_billing_notify, name="directory-payfast-billing-notify"),
     path("stores/<slug:slug>/report/", SubmitStoreReport.as_view(), name="directory-store-report"),

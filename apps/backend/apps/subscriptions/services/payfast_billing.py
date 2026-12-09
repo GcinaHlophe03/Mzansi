@@ -25,17 +25,20 @@ def next_month(day, billing_day):
     return day.replace(year=year, month=month, day=min(billing_day, monthrange(year, month)[1]))
 
 
-def monthly_plan():
-    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED or not settings.PAYFAST_BUSINESS_PLAN_CODE:
-        return None
+def monthly_plans():
+    codes = [code.strip() for code in settings.PAYFAST_BUSINESS_PLAN_CODES if code.strip()]
+    if not codes and settings.PAYFAST_BUSINESS_PLAN_CODE:
+        codes = [settings.PAYFAST_BUSINESS_PLAN_CODE]
+    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED or not codes:
+        return SubscriptionPlan.objects.none()
     try:
         get_gateway("PAYFAST")
     except ValueError:
-        return None
+        return SubscriptionPlan.objects.none()
     return SubscriptionPlan.objects.filter(
-        code=settings.PAYFAST_BUSINESS_PLAN_CODE, is_active=True, is_public=True, is_default=False,
+        code__in=codes, is_active=True, is_public=True, is_default=False,
         billing_model=SubscriptionPlan.BillingModel.FLAT, currency="ZAR", monthly_price__gt=0,
-    ).first()
+    )
 
 
 def checkout_form(mandate, email):

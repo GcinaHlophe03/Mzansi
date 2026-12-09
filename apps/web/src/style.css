@@ -272,3 +272,64 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .report-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-form .report-confirm { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; }
 .report-confirm input { width: auto; }
+
+.business-profile, .business-dashboard { width: min(100%, 960px); margin-inline: auto; }
+.business-profile .profile, .business-profile .business-catalog, .business-workspace { margin-inline: auto; }
+.business-editor { width: min(100%, 820px); margin-inline: auto; }
+.staff-form { margin-inline: auto; }
+.site-footer { padding-block: 36px; background: #edf1e8; }
+.site-footer .footer-inner { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); align-items: start; gap: 24px; }
+.site-footer .footer-inner p { margin-top: 10px; max-width: 26ch; }
+.site-footer .footer-links { display: grid; justify-items: start; gap: 9px; }
+.site-footer .footer-links strong { margin-bottom: 3px; }
+
+@media (max-width: 1240px) {
+  .header-inner { flex-wrap: wrap; }
+  .header-inner nav { order: 3; width: 100%; justify-content: center; flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .site-footer .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .owner-row { flex-wrap: wrap; }
+  .account-links { flex-wrap: wrap; }
+}
+.business-form-section[hidden] { display: none; }
+.application-progress { margin-bottom: 15px; font-weight: 600; }
+.pending-application { width: min(100%, 650px); margin: 30px auto; }
+.staff-people, .staff-people-heading { margin-block: 20px; }
+.accounts-table { overflow-x: auto; margin-top: 12px; }
+.accounts-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.accounts-table td, .accounts-table th { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.accounts-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.business-reviews h2 { margin-bottom: 10px; }
+.image-crop { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.image-crop canvas { display: block; width: 100%; height: auto; max-width: 440px; margin: 0 auto 12px; background: #edf1e8; }
+.business-editor .image-crop input[type=range] { padding: 0; accent-color: var(--green); }
+.hero-links { justify-content: center; }
+.city-links { display: grid; gap: 12px; margin-block: 24px; }
+
+.workspace-layout.with-sidebar { display: grid; grid-template-columns: minmax(165px, 215px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.workspace-layout .business-workspace { width: 100%; min-width: 0; }
+.business-sidebar { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: #fffefa; }
+.business-sidebar button, .business-sidebar a { justify-content: flex-start; white-space: normal; }
+.business-sidebar label { display: grid; gap: 8px; }
+.business-sidebar select { max-width: 100%; padding: 8px; }
+@media (max-width: 760px) {
+  .workspace-layout.with-sidebar { grid-template-columns: minmax(0, 1fr); }
+  .business-sidebar { display: flex; flex-wrap: wrap; align-items: center; }
+  .business-sidebar strong, .business-sidebar label { flex-basis: 100%; }
+}
+.support-thread ol { list-style: none; padding: 0; }
+.support-thread li { padding: 10px; border-bottom: 1px solid var(--line); }
+.support-thread li p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-thread time { font-size: .8rem; color: var(--subtle); }
+
+.promotion-carousel { position: relative; display: grid; isolation: isolate; overflow: hidden; border-radius: 18px; background: #183a2d; color: #fff; margin: 0 0 18px; }
+.business-profile .promotion-carousel { margin-top: 24px; }
+.promotion-backdrop { z-index: -2; position: absolute; inset: 0; height: 100%; object-fit: cover; }
+.promotion-carousel::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(85deg, #0c211af5, #0c211a88); }
+.promotion-slide { padding: clamp(22px, 6vw, 64px); display: grid; align-content: center; gap: 10px; min-height: 230px; }
+.promotion-slide h2 { font-size: clamp(2rem, 5vw, 4.5rem); line-height: 1.05; max-width: 26ch; }
+.promotion-slide p { color: #f2f6ee; max-width: 58ch; }
+.promotion-slide .button { justify-self: start; margin-top: 6px; }
+.promotion-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 20px 15px; }
+.promotion-controls .button { padding: 7px 11px; }

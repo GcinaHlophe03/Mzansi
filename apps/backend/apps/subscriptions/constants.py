@@ -23,6 +23,8 @@ class FeatureKeys:
 
     CUSTOM_PROMOTIONS = "custom_promotions"
 
+    DIRECTORY_STOCK = "directory_stock"
+
     API_ACCESS = "api_access"
 
     PRIORITY_SUPPORT = "priority_support"
@@ -38,6 +40,8 @@ class LimitKeys:
     """
 
     MAX_STORES = "max_stores"
+
+    MAX_DIRECTORY_LISTINGS = "max_directory_listings"
 
     MAX_PRODUCTS = "max_products"
 

@@ -22,6 +22,9 @@ from apps.stores.api.views import public_stores
 from apps.common.files.validators import validate_public_image
 from apps.stores.models import DirectoryListing, Store
 from apps.stores.services.store_service import create_store
+from apps.subscriptions.constants import FeatureKeys, LimitKeys
+from apps.subscriptions.exceptions import PlanLimitNotConfigured
+from apps.subscriptions.services.entitlement_service import get_limit_value, has_feature
 from apps.vendor_onboarding.models import VendorOnboardingApplication
 from apps.vendor_onboarding.services.onboarding_service import start_onboarding
 from apps.vendors.models import Vendor, VendorMembership
@@ -182,6 +185,7 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         source="vendor.registration_number", max_length=100,
         required=False, allow_blank=True, allow_null=True,
     )
+    inventory_enabled = serializers.SerializerMethodField()
     missing_for_review = serializers.SerializerMethodField()
     logo = serializers.ImageField(read_only=True)
     banner = serializers.ImageField(read_only=True)
@@ -192,9 +196,12 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
             "id", "name", "slug", "category", "short_description", "description",
             "city", "province", "website_url", "support_email", "support_phone", "whatsapp_number",
             "directory_type", "directory_submitted_at", "directory_review_state", "directory_review_note", "missing_for_review",
-            "legal_name", "business_type", "registration_number", "logo", "banner", "status",
+            "legal_name", "business_type", "registration_number", "logo", "banner", "status", "inventory_enabled",
         ]
         read_only_fields = ["id", "slug", "status", "directory_submitted_at", "directory_review_state", "directory_review_note"]
+
+    def get_inventory_enabled(self, store) -> bool:
+        return has_feature(vendor=store.vendor, feature_key=FeatureKeys.DIRECTORY_STOCK)
 
     def get_missing_for_review(self, store) -> list[str]:
         return missing_directory_details(store)
@@ -376,7 +383,7 @@ class PublicListingSerializer(serializers.ModelSerializer):
 
 class ListingSerializer(PublicListingSerializer):
     class Meta(PublicListingSerializer.Meta):
-        fields = PublicListingSerializer.Meta.fields + ["is_visible"]
+        fields = PublicListingSerializer.Meta.fields + ["is_visible", "stock_quantity"]
         read_only_fields = ["id"]
 
     def validate_image(self, file):
@@ -393,6 +400,16 @@ class ListingSerializer(PublicListingSerializer):
         return description
 
     def validate(self, attrs):
+        listing_type = attrs.get("listing_type", getattr(self.instance, "listing_type", None))
+        stock = attrs.get("stock_quantity", getattr(self.instance, "stock_quantity", None))
+        if listing_type != DirectoryListing.Type.PRODUCT and stock is not None:
+            if attrs.get("stock_quantity") is not None:
+                raise serializers.ValidationError({"stock_quantity": "Track stock only for products."})
+            attrs["stock_quantity"] = None
+        if "stock_quantity" in attrs and attrs["stock_quantity"] is not None:
+            vendor = self.context["view"].store.vendor
+            if not has_feature(vendor=vendor, feature_key=FeatureKeys.DIRECTORY_STOCK):
+                raise serializers.ValidationError({"stock_quantity": "Stock tracking requires an eligible plan."})
         kind = attrs.get("price_type", getattr(self.instance, "price_type", None))
         price = attrs.get("price", getattr(self.instance, "price", None))
         if kind == DirectoryListing.PriceType.QUOTE:
@@ -445,8 +462,12 @@ class OwnedListingList(OwnedListings, generics.ListCreateAPIView):
     @transaction.atomic
     def perform_create(self, serializer):
         store = Store.objects.select_for_update().get(pk=self.store.pk)
-        if store.directory_listings.count() >= 50:
-            raise ValidationError("A store can have up to 50 directory listings.")
+        try:
+            limit = get_limit_value(vendor=store.vendor, limit_key=LimitKeys.MAX_DIRECTORY_LISTINGS)
+        except PlanLimitNotConfigured:
+            limit = 50
+        if limit is not None and store.directory_listings.count() >= limit:
+            raise ValidationError(f"Your plan allows up to {limit} products and services per business.")
         self.save_listing(serializer, store=store)
 
 

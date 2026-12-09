@@ -1,9 +1,12 @@
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Upper
 
 from apps.vendors.models import Vendor
 
@@ -15,6 +18,14 @@ from apps.stores.photo_storage import store_photo_storage
 from apps.common.files.validators import (
     validate_public_image,
 )
+
+
+def directory_search_vector():
+    return (
+        SearchVector("name", weight="A", config="english")
+        + SearchVector("short_description", "description", weight="B", config="english")
+        + SearchVector("city", "province", weight="C", config="english")
+    )
 
 
 class Store(models.Model):
@@ -113,6 +124,7 @@ class Store(models.Model):
     city = models.CharField(max_length=150, blank=True)
     province = models.CharField(max_length=150, blank=True)
     website_url = models.URLField(blank=True)
+    feature_priority = models.PositiveIntegerField(null=True, blank=True)
 
     support_email = models.EmailField(
         blank=True,
@@ -213,6 +225,8 @@ class Store(models.Model):
         ]
 
         indexes = [
+            GinIndex(directory_search_vector(), name="store_directory_search_gin"),
+            models.Index(Upper("city"), Upper("province"), name="store_directory_location_idx"),
             models.Index(
                 fields=[
                     "vendor",
@@ -352,6 +366,7 @@ class DirectoryListing(models.Model):
     name = models.CharField(max_length=160)
     description = models.TextField(blank=True)
     listing_type = models.CharField(max_length=12, choices=Type.choices)
+    stock_quantity = models.PositiveIntegerField(null=True, blank=True)
     price_type = models.CharField(max_length=12, choices=PriceType.choices)
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     image = models.ImageField(
@@ -386,3 +401,25 @@ class DirectoryReview(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+
+class DirectoryPromotion(models.Model):
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="directory_promotions")
+    title = models.CharField(max_length=100)
+    description = models.CharField(max_length=240, blank=True)
+    is_visible = models.BooleanField(default=True)
+    homepage_rank = models.PositiveIntegerField(null=True, blank=True)
+    managed_by_staff = models.BooleanField(default=False)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(starts_at__isnull=True) | models.Q(ends_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="directory_promotion_valid_dates",
+            ),
+        ]

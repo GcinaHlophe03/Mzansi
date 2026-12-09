@@ -8,6 +8,11 @@ import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
 import { BusinessBilling } from './billing'
+import { AccountForm } from './account'
+import { SupportThread } from './support'
+import { PromotionCarousel, PromotionEditor } from './promotions'
+import { ImageCrop } from './image-crop'
+import { closestCity, directoryCities } from './places'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -74,21 +79,23 @@ function FallbackImage({ candidates, alt, lazy }) {
     : <Store size={32} aria-hidden="true"/>
 }
 
-const businessLink = store => typeof store === 'string' ? '#business/' + encodeURIComponent(store) :
-  store.directory_path || '#business/' + encodeURIComponent(store.slug)
+const businessLink = store => typeof store === 'string' ? '/#business/' + encodeURIComponent(store) :
+  store.directory_path || '/#business/' + encodeURIComponent(store.slug)
 
 function browseLink({ category, search, province, city } = {}) {
   const params = new URLSearchParams()
   for (const [name, value] of Object.entries({ search, province, city })) {
     if (value) params.set(name, value)
   }
-  return '#browse' + (category ? '/' + encodeURIComponent(category) : '') + (params.size ? '?' + params : '')
+  return '/directory/' + (category ? encodeURIComponent(category) + '/' : '') + (params.size ? '?' + params : '')
 }
 
 const legalPages = new Set(['privacy', 'terms', 'guidelines', 'contact', 'subscription-terms'])
 function currentRoute() {
   if (window.location.hash) return window.location.hash.slice(1)
   const parts = window.location.pathname.split('/').filter(Boolean)
+  if (parts[0] === 'directory' && parts.length <= 2) return 'browse/' + (parts[1] || '') + window.location.search
+  if (parts.join('/') === 'featured') return 'featured'
   if (parts.join('/') === 'dashboard/business') return 'my-business'
   if (parts.length === 1 && legalPages.has(parts[0])) return parts[0]
   return parts.length >= 4 ? 'business/' + parts.at(-1) : 'discover'
@@ -112,6 +119,7 @@ function App({ auth, AuthForm }) {
   const { session, save, authenticated, problem, checking } = auth
   const user = session?.user
   const favorites = usePage(user ? '/directory/favorites/' : null, authenticated, true)
+  const wishlist = usePage(user ? '/directory/wishlist/' : null, authenticated, true)
   useEffect(() => {
     function navigate() {
       setRoute(currentRoute())
@@ -138,43 +146,62 @@ function App({ auth, AuthForm }) {
   }
 
   async function favorite(store) {
-    if (!user) { showAuth('login', window.location.hash); return }
+    if (!user) { showAuth('login', window.location.pathname + window.location.search + window.location.hash); return }
     const existing = favorites.data?.results.some(item => item.slug === store.slug)
     await authenticated('/directory/favorites/' + encodeURIComponent(store.slug) + '/', { method: existing ? 'DELETE' : 'PUT' })
     favorites.retry()
   }
 
+  async function toggleWishlist(item, selected) {
+    if (!user) { showAuth('login', window.location.pathname + window.location.search + window.location.hash); return }
+    await authenticated('/directory/wishlist/' + item.id + '/', { method: selected ? 'DELETE' : 'PUT' })
+    wishlist.retry()
+  }
+
   async function startChat(store) {
     if (!user) { showAuth('login', businessLink(store.slug)); return }
     const chat = await authenticated('/directory/conversations/', { method: 'POST', body: { store_slug: store.slug } })
-    window.location.hash = 'messages/' + chat.id
+    window.location.assign('/#messages/' + chat.id)
   }
 
   const emailAction = ['/verify-email', '/reset-password'].includes(window.location.pathname)
   const queryStart = route.indexOf('?')
   const routePath = queryStart < 0 ? route : route.slice(0, queryStart)
   const [active, routeSlug] = routePath.split('/')
+  const featured = usePage(active === 'featured' ? '/stores/?featured=1' : null, request)
+  const account = usePage(active === 'account' && user ? '/auth/me/' : null, authenticated)
   return <>
     <header className="header">
       <div className="container header-inner">
-        <a className="brand" href="#discover" aria-label="Mzansi home"><span className="brand-icon"><MapPin size={21} strokeWidth={2.5}/></span>mzansi<span className="brand-dot">.</span></a>
+        <a className="brand" href="/" aria-label="Mzansi home"><span className="brand-icon"><MapPin size={21} strokeWidth={2.5}/></span>mzansi<span className="brand-dot">.</span></a>
         <nav aria-label="Main navigation">
-          <a href="#discover" aria-current={['discover', 'business', 'browse'].includes(active) ? 'page' : undefined}><Compass size={18}/> Explore</a>
-          <a href="#categories" aria-current={active === 'categories' ? 'page' : undefined}><Grid2X2 size={18}/> Categories</a>
-          <a href="#favorites" aria-current={active === 'favorites' ? 'page' : undefined}><Heart size={18}/> Favorites</a>
-          <a href="#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
+          <a href="/" aria-current={['discover', 'business', 'browse'].includes(active) ? 'page' : undefined}><Compass size={18}/> Explore</a>
+          <a href="/featured/" aria-current={active === 'featured' ? 'page' : undefined}>Featured</a>
+          <a href="/#categories" aria-current={active === 'categories' ? 'page' : undefined}><Grid2X2 size={18}/> Categories</a>
+          <a href="/#favorites" aria-current={active === 'favorites' ? 'page' : undefined}><Heart size={18}/> Favorites</a>
+          <a href="/#wishlist" aria-current={active === 'wishlist' ? 'page' : undefined}><Bookmark size={18}/> Wishlist</a>
+          <a href="/#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
         </nav>
-        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a>{user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}<button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
+        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a><a className="button outline" href="/#account">Account settings</a>{user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}<button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
           <button className="button dark account" onClick={() => showAuth()}><CircleUserRound size={17}/> Sign in</button>}
       </div>
     </header>
     <main className="container main">
       {notice && <p role="status" className="notice">{notice}</p>}
       {emailAction ? <EmailAction/> : legalPages.has(active) ? <LegalPage page={active}/> :
+        active === 'featured' ? <section className="inner-page"><h1>Featured businesses</h1><p>Premium businesses ranked by verified customer ratings.</p>
+          <StoreResults page={featured} saved={favorites.data?.results || []} onFavorite={favorite} empty="There are no rated premium businesses to feature yet."/>
+        </section> :
         active === 'categories' ? <Categories page={categories}/> :
-        active === 'my-business' ? <section className="inner-page"><h1>Business dashboard</h1>{user ?
+        active === 'my-business' ? <section className="inner-page business-dashboard"><h1>Business dashboard</h1>{user ?
           <BusinessWorkspace client={authenticated} categories={categories}/> :
-          <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} reportClient={user ? authenticated : null} reportSignIn={() => showAuth('login', businessLink(route.slice(9)))} saved={favorites.data?.results || []}/> :
+          <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} reportClient={user ? authenticated : null} reportSignIn={() => showAuth('login', businessLink(route.slice(9)))} saved={favorites.data?.results || []} wishlist={wishlist} toggleWishlist={toggleWishlist}/> :
+        active === 'account' ? <section className="inner-page business-dashboard"><h1>Account settings</h1>{user ?
+          <AccountForm key={user.id} page={account} client={authenticated}/> :
+          <SignInCard label="Sign in to manage your account details." onSignIn={() => showAuth('login', '/#account')}/>}</section> :
+        active === 'wishlist' ? <section className="inner-page"><h1>Your wishlist</h1>{user ?
+          <ListingResults page={wishlist} wishlist={wishlist} toggleWishlist={toggleWishlist} showStore/> :
+          <SignInCard label="Sign in to save products and services from local businesses." onSignIn={() => showAuth('login', '/#wishlist')}/>}</section> :
         active === 'favorites' ? <section className="inner-page"><h1>Your favorites</h1>{user ?
           <StoreResults page={favorites} saved={favorites.data?.results || []} onFavorite={favorite} empty="Save businesses you like and find them here."/> :
           <SignInCard label="Sign in to see your saved businesses." onSignIn={() => showAuth('login', '#favorites')}/>}</section> :
@@ -183,7 +210,13 @@ function App({ auth, AuthForm }) {
           <SignInCard label="Sign in to talk to businesses and see your conversations." onSignIn={() => showAuth('login', '#messages')}/>}</section> :
         <Discover key={route} onFavorite={favorite} saved={favorites.data?.results || []} browse={active === 'browse'} category={active === 'browse' ? routeSlug : undefined} filters={new URLSearchParams(queryStart < 0 ? '' : route.slice(queryStart + 1))} categories={categories}/>}
     </main>
-    <footer><div className="container footer-inner"><a className="brand small" href="#discover">mzansi<span className="brand-dot">.</span></a><div className="footer-links"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/guidelines/">Listing rules</a><a href="/contact/">Contact</a></div></div></footer>
+    <footer className="site-footer"><div className="container footer-inner">
+      <div><a className="brand small" href="/" aria-label="Mzansi home">mzansi<span className="brand-dot">.</span></a>
+        <p>Discover and connect with businesses across South Africa.</p></div>
+      <div className="footer-links"><strong>Explore</strong><a href="/directory/">Business directory</a><a href="/featured/">Featured businesses</a><a href="/#categories">Categories</a><a href="/#favorites">Favorites</a><a href="/#wishlist">Wishlist</a></div>
+      <div className="footer-links"><strong>For businesses</strong><a href="/dashboard/business/">Business dashboard</a><a href="/guidelines/">Listing rules</a><a href="/subscription-terms/">Subscription terms</a></div>
+      <div className="footer-links"><strong>Support</strong><a href="/contact/">Contact Mzansi</a><a href="/privacy/">Privacy policy</a><a href="/terms/">Terms and conditions</a></div>
+    </div></footer>
     {authMode && <AuthForm mode={authMode} setMode={setAuthMode} close={() => setAuthMode('')}
       onLogin={(value, business, decorateUrl) => {
         if (save) save(value)
@@ -210,13 +243,15 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   if (province) params.set('province', province)
   if (city) params.set('city', city)
   const page = usePage('/stores/' + (params.size ? '?' + params : ''), request)
+  const promotions = usePage(!browse ? '/directory/promotions/' : null, request)
   const selectedCategory = categories.data?.results.find(item => item.slug === category)
   function search(event) {
     event.preventDefault()
-    window.location.hash = browseLink({ category, search: input.trim(), province, city })
+    window.location.assign(browseLink({ category, search: input.trim(), province, city }))
   }
   return <>
     {!browse && <>
+      <PromotionCarousel page={promotions} home/>
       <section className="directory-hero">
         <span className="eyebrow"><MapPin size={15}/> SOUTH AFRICA</span>
         <h1>Discover local businesses</h1>
@@ -225,23 +260,30 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
           <Search size={20}/><input aria-label="Search businesses" placeholder="Try a business name or service" value={input} onChange={event => setInput(event.target.value)}/>
           <button className="button coral">Search <ArrowRight size={17}/></button>
         </form>
-        <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a>
+        <div className="workspace-actions hero-links"><NearbyBusinesses search={input.trim()}/>
+          <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a></div>
       </section>
       <Categories page={categories} compact/>
+      <section className="city-links" aria-label="Browse businesses by city">
+        <h2>Browse by city</h2>
+        <div className="workspace-actions">{directoryCities.slice(0, 10).map(([cityName, provinceName]) =>
+          <a className="button outline" key={cityName} href={browseLink({ city: cityName, province: provinceName })}>{cityName}</a>,
+        )}</div>
+      </section>
     </>}
     <section className="directory">
       <div className="section-heading">
         <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{selectedCategory?.name || (query ? 'Search results' : 'Explore businesses')}{city || province ? ' in ' + (city || province) : ''}</h2></div>
-        {!browse && <a className="text-link" href="#browse">Browse directory <ArrowRight size={17}/></a>}
+        {!browse && <a className="text-link" href="/directory/">Browse directory <ArrowRight size={17}/></a>}
       </div>
-      {category && <a className="text-link category-back" href="#categories"><ArrowLeft size={16}/> All categories</a>}
+      {category && <a className="text-link category-back" href="/#categories"><ArrowLeft size={16}/> All categories</a>}
       {browse && <form className="search browse-search" onSubmit={search}><Search size={19}/><input aria-label="Search businesses" placeholder="Search by name or service" value={input} onChange={event => setInput(event.target.value)}/><button className="button coral">Search</button></form>}
       {browse && <form className="location-filters" onSubmit={event => {
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
-        window.location.hash = browseLink({ category, search: query,
+        window.location.assign(browseLink({ category, search: query,
           province: fields.get('province'), city: fields.get('city').trim(),
-        })
+        }))
       }}>
         <label>Province<select name="province" aria-label="Filter by province" defaultValue={province}>
           <option value="">All provinces</option>{provinces.map(name => <option key={name}>{name}</option>)}
@@ -256,27 +298,50 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   </>
 }
 
+function NearbyBusinesses({ search }) {
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  function locate() {
+    setStatus('')
+    if (!navigator.geolocation) { setStatus('Location is unavailable. Choose a city below.'); return }
+    setBusy(true)
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setBusy(false)
+      const location = closestCity(coords)
+      if (location) window.location.assign(browseLink({ ...location, search }))
+      else setStatus('We could not match your location to a supported city. Choose one below or search the directory.')
+    }, () => {
+      setBusy(false)
+      setStatus('Location was unavailable. Choose a city below or search the directory.')
+    }, { maximumAge: 300000, timeout: 8000 })
+  }
+  return <div>
+    <button className="button outline" type="button" disabled={busy} onClick={locate}><MapPin size={16}/>{busy ? 'Finding your city…' : 'Use my location'}</button>
+    {status && <p role="status">{status}</p>}
+  </div>
+}
+
 function Categories({ page, compact = false }) {
   const rows = page.data?.results || []
   const roots = rows.filter(item => item.parent === null)
   return <section className={compact ? 'directory category-directory' : 'inner-page category-directory'}>
     <div className="section-heading">
       {compact ? <h2>Browse categories</h2> : <h1>Business categories</h1>}
-      {compact && <a className="text-link" href="#categories">All categories <ArrowRight size={17}/></a>}
+      {compact && <a className="text-link" href="/#categories">All categories <ArrowRight size={17}/></a>}
     </div>
     {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!page.data && !page.error && <p role="status">Loading categories…</p>}
     {page.data && !roots.length && <p>No categories are available yet.</p>}
     <div className="category-grid">
       {(compact ? roots.slice(0, 8) : roots).map(category => <article className="category-card" key={category.id}>
-        <a className="category-cover" href={'#browse/' + category.slug}>
+        <a className="category-cover" href={browseLink({ category: category.slug })}>
           <DirectoryImage src={category.image} fallback={categoryPhoto(category.slug)}/>
           <span>{category.name} <ArrowRight size={16}/></span>
         </a>
         {!compact && <div className="category-details">
           {category.description && <p>{category.description}</p>}
           <div className="category-children">{rows.filter(item => item.parent === category.id).map(item =>
-            <a key={item.id} href={'#browse/' + item.slug}>{item.name}</a>
+            <a key={item.id} href={browseLink({ category: item.slug })}>{item.name}</a>
           )}</div>
         </div>}
       </article>)}
@@ -294,6 +359,10 @@ function BusinessWorkspace({ client, categories }) {
   const [listingStore, setListingStore] = useState(null)
   const [hoursStore, setHoursStore] = useState(null)
   const [billingStore, setBillingStore] = useState(null)
+  const [selectedStoreId, setSelectedStoreId] = useState('')
+  const [supportStore, setSupportStore] = useState(null)
+  const [promotionStore, setPromotionStore] = useState(null)
+  const [teamStore, setTeamStore] = useState(null)
   const billingReturn = new URLSearchParams(window.location.search).get('billing')
   const [submitting, setSubmitting] = useState(null)
   async function submit(store) {
@@ -305,16 +374,54 @@ function BusinessWorkspace({ client, categories }) {
     } catch (error) { setMessage(error.message) } finally { setSubmitting(null) }
   }
   function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
-  return <div className="business-workspace">
-    <SummaryCards cards={[
+  const rows = businesses.data?.results || []
+  const pending = rows.filter(store => store.directory_review_state === 'SUBMITTED')
+  if (rows.length && pending.length === rows.length && !businesses.data?.next) {
+    return <section className="empty pending-application">
+      <Store size={30}/><h2>Pending approval</h2>
+      <p>{pending.map(store => store.name).join(', ')}</p>
+      <p>Your application is with Mzansi. Check this dashboard for the review outcome.</p>
+      <button className="button outline" onClick={businesses.retry}>Refresh application status</button>
+      <a className="text-link" href="/directory/">Browse businesses</a>
+    </section>
+  }
+  const published = rows.filter(store => store.status === 'ACTIVE')
+  const selected = published.find(store => store.id === selectedStoreId) || published[0]
+  function workspacePanel(panel) {
+    setShowForm(false)
+    setListingStore(panel === 'catalogue' ? selected : null)
+    setHoursStore(panel === 'hours' ? selected : null)
+    setBillingStore(panel === 'billing' ? selected : null)
+    setSupportStore(panel === 'support' ? selected : null)
+    setPromotionStore(panel === 'promotions' ? selected : null)
+    setTeamStore(panel === 'team' ? selected : null)
+  }
+  return <div className={'workspace-layout' + (selected ? ' with-sidebar' : '')}>
+    {selected && <aside className="business-sidebar" aria-label="Business tools">
+      {published.length > 1 ? <label>Business<select value={selected.id} onChange={event => {
+        workspacePanel('overview'); setSelectedStoreId(event.target.value)
+      }}>{published.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label> :
+        <strong>{selected.name}</strong>}
+      <button className="button outline" onClick={() => workspacePanel('overview')}>Overview and analytics</button>
+      <button className="button outline" onClick={() => workspacePanel('catalogue')}>Catalogue</button>
+      <button className="button outline" onClick={() => workspacePanel('promotions')}>Promotions</button>
+      <button className="button outline" onClick={() => workspacePanel('team')}>Employees</button>
+      {selected.inventory_enabled && <button className="button outline" onClick={() => workspacePanel('catalogue')}>Stock</button>}
+      <button className="button outline" onClick={() => workspacePanel('hours')}>Opening hours</button>
+      <button className="button outline" onClick={() => workspacePanel('billing')}>Subscription billing</button>
+      <a className="button outline" href="/#messages">Messages</a>
+      <button className="button outline" onClick={() => workspacePanel('support')}>Chat with Mzansi</button>
+    </aside>}
+    <div className="business-workspace">
+    {!listingStore && !hoursStore && !billingStore && !supportStore && !promotionStore && !teamStore && <><SummaryCards cards={[
       ['Live stores', summary.data?.live], ['Drafts', summary.data?.drafts],
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
     ]}/>
-    <ActivityPanel client={client}/>
+    <ActivityPanel client={client}/></>}
     {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from Payfast. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
-      <div className="workspace-actions"><a className="button outline" href="#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
+      <div className="workspace-actions"><a className="button outline" href="/#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
     {businesses.error && <p className="notice" role="alert">{businesses.error} <button className="text-link" onClick={businesses.retry}>Try again</button></p>}
@@ -328,22 +435,51 @@ function BusinessWorkspace({ client, categories }) {
         : store.status.toLowerCase()}</p>{store.directory_review_note && <p>{store.directory_review_note}</p>}
         {store.status === 'DRAFT' && ['DRAFT', 'CHANGES'].includes(store.directory_review_state) && store.missing_for_review?.length > 0 &&
           <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
-      <div className="workspace-actions">
+      {store.directory_review_state !== 'SUBMITTED' && <div className="workspace-actions">
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
-        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null) }}>Opening hours</button>
-        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null) }}>Manage listings</button>
-        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => { setBillingStore(billingStore?.id === store.id ? null : store); setHoursStore(null); setListingStore(null) }}>Billing</button>
+        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Opening hours</button>
+        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Manage listings</button>
+        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => { setBillingStore(billingStore?.id === store.id ? null : store); setHoursStore(null); setListingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Billing</button>
         {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
-      </div>
+      </div>}
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
+      onSubmitted={() => { setShowForm(false); businesses.retry(); summary.retry(); setMessage('Application submitted for approval.') }}
       onClose={() => setShowForm(false)}/>}
+    {teamStore && <OwnerTeam key={teamStore.id} store={teamStore} client={client}/>}
+    {promotionStore && <OwnerPromotions key={promotionStore.id} store={promotionStore} client={client}/>}
+    {supportStore && <section className="business-editor">
+      <div className="section-heading"><h2>Chat with Mzansi</h2><button className="button outline" onClick={() => setSupportStore(null)}>Close chat</button></div>
+      <SupportThread key={supportStore.id} path={'/directory/my-businesses/' + supportStore.id + '/support/'} client={client}/>
+    </section>}
     {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setBillingStore(null)}/>}
     {hoursStore && <OwnerHours key={hoursStore.id} store={hoursStore} client={client} close={() => setHoursStore(null)}/>}
     {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setListingStore(null); summary.retry() }}/>}
+    </div>
   </div>
+}
+
+function OwnerTeam({ store, client }) {
+  const page = usePage('/directory/my-businesses/' + store.id + '/team/', client)
+  return <section className="business-editor">
+    <h2>Employees at {store.name}</h2>
+    {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
+    {!page.data && !page.error && <p role="status">Loading team…</p>}
+    {page.data?.count === 0 && <p>No team members yet.</p>}
+    {page.data?.results.map(person => <div className="owner-row" key={person.id}>
+      <div><strong>{person.name || person.email}</strong>{person.name && <p>{person.email}</p>}</div>
+      <p>{person.role.toLowerCase().replaceAll('_', ' ')} · {person.status.toLowerCase()}</p>
+    </div>)}
+    {page.data?.next && <button className="button outline" disabled={page.more} onClick={page.loadMore}>More team members</button>}
+  </section>
+}
+
+function OwnerPromotions({ store, client }) {
+  const path = '/directory/my-businesses/' + store.id + '/promotions/'
+  const page = usePage(path, client)
+  return <PromotionEditor path={path} client={client} page={page}/>
 }
 
 function OwnerBilling({ store, client, close }) {
@@ -372,7 +508,9 @@ const businessTypes = {
 
 function ImagePicker({ field, existing, selected, disabled, onSelect }) {
   const [preview, setPreview] = useState('')
+  const [cropping, setCropping] = useState(false)
   useEffect(() => {
+    setCropping(false)
     if (!selected) { setPreview(''); return }
     const url = URL.createObjectURL(selected)
     setPreview(url)
@@ -386,14 +524,26 @@ function ImagePicker({ field, existing, selected, disabled, onSelect }) {
       <input aria-label={label} type="file" disabled={disabled} accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={event => { const file = event.target.files[0]; if (file) onSelect(field, file); event.target.value = '' }}/>
     </label>
-    {selected && <div className="photo-selection"><span>{selected.name}</span><button type="button" className="text-link" disabled={disabled} onClick={() => onSelect(field, null)}>Clear selection</button></div>}
+    {selected && <div className="photo-selection"><span>{selected.name}</span><button type="button" className="text-link" disabled={disabled || !preview} onClick={() => setCropping(value => !value)}>Crop photo</button><button type="button" className="text-link" disabled={disabled} onClick={() => onSelect(field, null)}>Clear selection</button></div>}
+    {cropping && preview && <ImageCrop key={preview} field={field} source={preview} onApply={file => onSelect(field, file)} onClose={() => setCropping(false)}/>}
   </div>
 }
 
-function BusinessForm({ store, categories, client, onSave, onClose }) {
+const applicationSteps = ['Public listing', 'Photos', 'Location and contact', 'Legal business details']
+
+function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [files, setFiles] = useState({})
+  const [step, setStep] = useState(0)
+  const wizard = !store || store.status === 'DRAFT'
+  const lastStep = step === applicationSteps.length - 1
+
+  function validateStep(form, index) {
+    const group = form.querySelectorAll('.business-form-section')[index]
+    return [...group.elements].every(field => !field.willValidate || field.reportValidity())
+  }
+
 
   function selectImage(field, file) {
     setError('')
@@ -406,7 +556,16 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
 
   async function save(event) {
     event.preventDefault()
-    const data = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    if (wizard && !validateStep(form, step)) return
+    if (wizard && !lastStep) { setStep(step + 1); return }
+    const data = Object.fromEntries(new FormData(form))
+    const submitForReview = wizard && event.nativeEvent.submitter?.value === 'submit'
+    if (submitForReview && (!data.description.trim() || !data.city.trim() || !data.province ||
+        !(data.support_email.trim() || data.support_phone.trim()))) {
+      setError('Add a description, town or city, province, and public email or phone before submitting.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -427,7 +586,14 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
         }
       }
       onSave(saved, !store)
-      if (failed.length) setError(failed.join(' ') + ' Your profile was saved. Save changes to retry the selected images.')
+      if (failed.length) {
+        setError(failed.join(' ') + ' Your profile was saved as a draft. Retry before submitting.')
+        return
+      }
+      if (submitForReview) {
+        await client('/directory/my-businesses/' + saved.id + '/submit/', { method: 'POST' })
+        onSubmitted()
+      }
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
@@ -435,8 +601,9 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
     <div className="section-heading"><h2>{store ? 'Edit business' : 'Register your business'}</h2>
       <button className="icon-button" aria-label="Close business form" disabled={busy} onClick={onClose}><X size={19}/></button>
     </div>
-    <form onSubmit={save}>
-      <fieldset className="business-form-section">
+    {wizard && <p className="application-progress" role="status">Step {step + 1} of {applicationSteps.length} · {applicationSteps[step]}</p>}
+    <form noValidate={wizard} onSubmit={save}>
+      <fieldset className="business-form-section" hidden={wizard && step !== 0}>
         <legend>Public listing</legend>
         <div className="contact-fields">
           <label>Business display name<input name="name" required maxLength={255} defaultValue={store?.name}/></label>
@@ -456,13 +623,13 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
         <label>Short summary<input name="short_description" maxLength={300} defaultValue={store?.short_description} placeholder="A brief introduction for your directory card"/></label>
         <label>About your business<textarea name="description" rows={4} maxLength={2000} defaultValue={store?.description}/></label>
       </fieldset>
-      <fieldset className="business-form-section">
+      <fieldset className="business-form-section" hidden={wizard && step !== 1}>
         <legend>Photos</legend>
         <p>Choose a logo and cover photo. JPG, PNG, WebP or GIF, up to 10 MB each.</p>
         <div className="owner-media">{['logo', 'banner'].map(field => <ImagePicker key={field} field={field}
           existing={store?.[field]} selected={files[field]} disabled={busy} onSelect={selectImage}/>)}</div>
       </fieldset>
-      <fieldset className="business-form-section">
+      <fieldset className="business-form-section" hidden={wizard && step !== 2}>
         <legend>Location and contact</legend>
         <div className="contact-fields">
           <label>Town or city<input name="city" maxLength={150} defaultValue={store?.city}/></label>
@@ -476,7 +643,7 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
         <label>Public WhatsApp number<input name="whatsapp_number" type="tel" maxLength={32} placeholder="+27 82 123 4567" defaultValue={store?.whatsapp_number}/><small>Leave blank to hide the WhatsApp button.</small></label>
         <label>Website<input name="website_url" type="url" maxLength={200} placeholder="https://example.co.za" defaultValue={store?.website_url}/></label>
       </fieldset>
-      <fieldset className="business-form-section">
+      <fieldset className="business-form-section" hidden={wizard && step !== 3}>
         <legend>Legal business details</legend>
         <p>These details are used for vendor review.</p>
         <label>Legal name<input name="legal_name" required maxLength={255} defaultValue={store?.legal_name}/></label>
@@ -488,7 +655,15 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
         </div>
       </fieldset>
       {error && <p className="notice" role="alert">{error}</p>}
-      <button className="button dark" disabled={busy}>{busy ? 'Saving…' : store ? 'Save changes' : 'Save business draft'}</button>
+      <div className="workspace-actions">
+        {wizard && step > 0 && <button type="button" className="button outline" disabled={busy} onClick={() => { setError(''); setStep(step - 1) }}>Back</button>}
+        {!wizard && <button className="button dark" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
+        {wizard && !lastStep && <button className="button dark" disabled={busy}>Continue</button>}
+        {wizard && lastStep && <>
+          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : 'Submit application'}</button>
+          <button className="button outline" value="draft" disabled={busy}>Save draft</button>
+        </>}
+      </div>
     </form>
   </section>
 }
@@ -500,19 +675,46 @@ function ListingPrice({ item }) {
   return <strong>{item.price_type === 'FROM' ? 'From ' : ''}{priceFormatter.format(Number(item.price))}</strong>
 }
 
-function PublicListings({ slug }) {
+function PublicListings({ slug, wishlist, toggleWishlist }) {
   const page = usePage('/directory/stores/' + encodeURIComponent(slug) + '/listings/', request)
-  if (page.error) return <p className="notice" role="alert">Listings could not be loaded. <button className="text-link" onClick={page.retry}>Retry</button></p>
-  if (!page.data) return <p role="status">Loading listings…</p>
-  if (!page.data.results.length) return null
+  if (page.data && !page.data.results.length) return null
   return <section className="directory business-catalog">
     <h2>Products and services</h2>
+    <ListingResults page={page} wishlist={wishlist} toggleWishlist={toggleWishlist}/>
+  </section>
+}
+
+function ListingResults({ page, wishlist, toggleWishlist, showStore = false }) {
+  if (page.error) return <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>
+  if (!page.data) return <p role="status">Loading products and services…</p>
+  if (!page.data.results.length) return <div className="empty"><Bookmark size={24}/><p>Save products and services from business catalogues to find them here.</p><a href="/directory/" className="text-link">Browse businesses</a></div>
+  return <>
     <div className="cards">{page.data.results.map(item => <article className="card" key={item.id}>
       <div className="card-image"><DirectoryImage src={item.image}/></div>
-      <div className="listing-copy"><h3>{item.name}</h3><p>{item.description}</p><ListingPrice item={item}/></div>
+      <WishlistButton item={item} selected={wishlist.data?.results.some(result => result.id === item.id) || false} toggle={toggleWishlist}/>
+      <div className="listing-copy"><h3>{item.name}</h3>
+        {showStore && <a className="text-link" href={businessLink(item.store)}>{item.store.name}</a>}
+        <p>{item.description}</p><ListingPrice item={item}/></div>
     </article>)}</div>
     {page.data.next && <button className="button outline load-more" disabled={page.more} onClick={page.loadMore}>More listings</button>}
-  </section>
+  </>
+}
+
+function WishlistButton({ item, selected, toggle }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function save() {
+    setBusy(true)
+    setError('')
+    try { await toggle(item, selected) } catch (failure) { setError(failure.message) } finally { setBusy(false) }
+  }
+  return <div className="favorite-action">
+    <button className={'icon-button' + (selected ? ' selected' : '')} disabled={busy} aria-pressed={selected}
+      aria-label={(selected ? 'Remove from wishlist: ' : 'Save to wishlist: ') + item.name} onClick={save}>
+      <Bookmark size={20} fill={selected ? 'currentColor' : 'none'}/>
+    </button>
+    {error && <span className="favorite-error" role="alert">{error}</span>}
+  </div>
 }
 
 function ManageListings({ store, client, close }) {
@@ -521,11 +723,12 @@ function ManageListings({ store, client, close }) {
   const [editing, setEditing] = useState(null)
   const [selectedImage, setSelectedImage] = useState(null)
   const [priceType, setPriceType] = useState('FIXED')
+  const [listingType, setListingType] = useState('PRODUCT')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(null)
   function open(item) {
-    setEditing(item); setPriceType(item.price_type || 'FIXED'); setSelectedImage(null); setError('')
+    setListingType(item.listing_type || 'PRODUCT'); setEditing(item); setPriceType(item.price_type || 'FIXED'); setSelectedImage(null); setError('')
   }
   async function save(event) {
     event.preventDefault(); setBusy(true); setError('')
@@ -544,7 +747,7 @@ function ManageListings({ store, client, close }) {
     {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
     {page.data?.results.length === 0 && <p className="notice">Add a product or service to show visitors what you offer.</p>}
     {page.data?.results.map(item => <div className="owner-row" key={item.id}>
-      <div><strong>{item.name}</strong><p><ListingPrice item={item}/> · {item.is_visible ? 'Visible on a published store' : 'Hidden'}</p></div>
+      <div><strong>{item.name}</strong><p><ListingPrice item={item}/> · {item.is_visible ? 'Visible on a published store' : 'Hidden'}</p>{store.inventory_enabled && item.stock_quantity !== null && item.stock_quantity !== undefined && <p>{item.stock_quantity} in stock</p>}</div>
       <div className="workspace-actions">
         <button className="button outline" disabled={busy} onClick={() => open(item)}>Edit</button>
         {confirmDelete === item.id ? <>
@@ -565,12 +768,13 @@ function ManageListings({ store, client, close }) {
       <label>Listing name<input name="name" required maxLength={160} defaultValue={editing.name}/></label>
       <label>Description<textarea name="description" rows={4} maxLength={2000} defaultValue={editing.description}/></label>
       <div className="contact-fields">
-        <label>Listing type<select name="listing_type" defaultValue={editing.listing_type || 'PRODUCT'}>
+        <label>Listing type<select name="listing_type" value={listingType} onChange={event => setListingType(event.target.value)}>
           <option value="PRODUCT">Product</option><option value="SERVICE">Service</option>
         </select></label>
         <label>Price display<select name="price_type" value={priceType} onChange={event => setPriceType(event.target.value)}>
           <option value="FIXED">Fixed price</option><option value="FROM">Starting from</option><option value="QUOTE">Ask for a quote</option>
         </select></label>
+        {store.inventory_enabled && listingType === 'PRODUCT' && <label>Stock quantity<input name="stock_quantity" type="number" min="0" max="2147483647" step="1" defaultValue={editing.stock_quantity ?? ''}/></label>}
         {priceType !== 'QUOTE' && <label>Price (ZAR)<input name="price" type="number" required min="0" step="0.01" max="99999999.99" defaultValue={editing.price}/></label>}
       </div>
       <ImagePicker field="listing" existing={editing.image} selected={selectedImage} disabled={busy} onSelect={(_, file) => setSelectedImage(file)}/>
@@ -615,14 +819,15 @@ function trackBusinessContact(slug, channel) {
   }).catch(() => {})
 }
 
-function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved }) {
+function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved, wishlist, toggleWishlist }) {
   const page = usePage('/stores/' + slug + '/', request)
   const hours = usePage(page.data?.slug === slug ? '/directory/stores/' + slug + '/hours/' : null, request)
+  const promotions = usePage(page.data?.slug === slug ? '/directory/stores/' + slug + '/promotions/' : null, request)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const store = page.data
-  return <section className="inner-page">
-    <a className="text-link" href="#discover"><ArrowLeft size={18}/> All businesses</a>
+  return <section className="inner-page business-profile">
+    <a className="text-link" href="/"><ArrowLeft size={18}/> All businesses</a>
     {page.errorStatus === 404 ? <p className="notice" role="alert">This business listing is unavailable.</p> : page.error &&
       <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!store && !page.error && <p role="status">Loading business…</p>}
@@ -631,7 +836,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved 
       <div className="profile-content">
         <div className="profile-heading"><span className="profile-icon"><DirectoryImage src={store.logo}/></span>
           <div><h1>{store.name}</h1><p>{store.short_description}</p>
-          {(store.city || store.province) && <a className="profile-location text-link" href={'/' + browseLink({ city: store.city, province: store.province })}><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</a>}</div>
+          {(store.city || store.province) && <a className="profile-location text-link" href={browseLink({ city: store.city, province: store.province })}><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</a>}</div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
         {store.description && <p className="description">{store.description}</p>}
@@ -645,9 +850,27 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved 
         {error && <p className="notice" role="alert">{error}</p>}
       </div>
     </article>}
+    {store && <PromotionCarousel page={promotions}/>}
     {store && <PublicHours page={hours}/>}
-    {store && <PublicListings slug={store.slug}/>}
+    {store && <PublicListings slug={store.slug} wishlist={wishlist} toggleWishlist={toggleWishlist}/>}
+    {store && <BusinessReviews slug={store.slug}/>}
     {store && <BusinessReport slug={store.slug} client={reportClient} signIn={reportSignIn}/>}
+  </section>
+}
+
+function BusinessReviews({ slug }) {
+  const page = usePage('/directory/stores/' + encodeURIComponent(slug) + '/reviews/', request)
+  return <section className="directory business-reviews">
+    <h2>Verified reviews</h2>
+    {page.error && <p role="alert">Reviews are unavailable. <button className="text-link" onClick={page.retry}>Try again</button></p>}
+    {!page.data && !page.error && <p role="status">Loading reviews…</p>}
+    {page.data?.count === 0 && <p>This business has no verified reviews yet.</p>}
+    {page.data?.results.map(review => <article className="business-editor" key={review.id}>
+      <h3>{review.title || review.item}</h3><p>{review.rating} out of 5 · {review.item}</p>
+      {review.body && <p>{review.body}</p>}
+      <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-ZA')}</time>
+    </article>)}
+    {page.data?.next && <button className="button outline load-more" disabled={page.more} onClick={page.loadMore}>More reviews</button>}
   </section>
 }
 

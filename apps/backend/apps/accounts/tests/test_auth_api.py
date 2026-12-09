@@ -81,3 +81,11 @@ class AuthenticationAPITests(
             me.data["email"],
             "api@mzansi.co.za",
         )
+
+        changed = self.client.patch(
+            "/api/v1/auth/me/", {"first_name": "Updated", "is_staff": True, "email_verified": True}, format="json",
+        )
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(changed.data["first_name"], "Updated")
+        self.assertFalse(changed.data["is_staff"])
+        self.assertFalse(changed.data["email_verified"])
