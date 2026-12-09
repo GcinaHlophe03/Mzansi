@@ -4039,6 +4039,14 @@ paths:
         name: featured
         schema:
           type: string
+      - in: query
+        name: letter
+        schema:
+          type: string
+      - in: query
+        name: ordering
+        schema:
+          type: string
       - name: page
         required: false
         in: query

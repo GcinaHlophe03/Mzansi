@@ -1,5 +1,6 @@
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.db import connection
+from django.db.models.functions import Lower
 from django.db.models import Avg, Case, Exists, F, IntegerField, OuterRef, Q, Subquery, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
@@ -62,6 +63,8 @@ def ranked_stores(stores, featured):
 class DirectorySearchFilter(filters.SearchFilter):
     def filter_queryset(self, request, queryset, view):
         term = request.query_params.get(self.search_param, "").strip()[:160]
+        if view.action == "list" and request.query_params.get("ordering") == "name":
+            return queryset.filter(name__icontains=term) if term else queryset
         if not term or view.action != "list" or connection.vendor != "postgresql":
             return super().filter_queryset(request, queryset, view)
         vector = directory_search_vector()
@@ -74,7 +77,7 @@ class DirectorySearchFilter(filters.SearchFilter):
         )
 
 
-@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city", "featured")]))
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city", "featured", "ordering", "letter")]))
 class PublicStoreViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
@@ -104,7 +107,13 @@ class PublicStoreViewSet(
             location = self.request.query_params.get(field, "").strip()
             if location:
                 stores = stores.filter(**{f"{field}__iexact": location})
-        stores = ranked_stores(stores, self.request.query_params.get("featured") == "1")
+        if self.request.query_params.get("ordering") == "name":
+            stores = stores.order_by(Lower("name"), "pk")
+            letter = self.request.query_params.get("letter", "")
+            if len(letter) == 1 and letter.isascii() and letter.isalpha():
+                stores = stores.filter(name__istartswith=letter)
+        else:
+            stores = ranked_stores(stores, self.request.query_params.get("featured") == "1")
         category = self.request.query_params.get("category")
         if not category:
             return stores

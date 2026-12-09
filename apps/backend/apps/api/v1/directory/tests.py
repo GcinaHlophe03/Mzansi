@@ -111,6 +111,30 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 404)
         self.assertEqual(self.client.get("/api/v1/stores/").data["count"], 0)
 
+    def test_alphabetical_directory_combines_public_filters(self):
+        self.store.name = "zebra Studio"
+        self.store.city = "Durban"
+        self.store.province = "KwaZulu-Natal"
+        self.store.save()
+        other_vendor = create_vendor(owner=self.outsider, legal_name="Apple Studio")
+        other_vendor.status = Vendor.Status.ACTIVE
+        other_vendor.verification_status = Vendor.VerificationStatus.VERIFIED
+        other_vendor.save()
+        other = create_store(vendor=other_vendor, name="Apple Studio", created_by=self.outsider)
+        other.status = Store.Status.ACTIVE
+        other.city = "Durban"
+        other.province = "KwaZulu-Natal"
+        other.save()
+        filters = {"ordering": "name", "search": "studio", "city": "Durban"}
+        businesses = self.client.get("/api/v1/stores/", filters).data["results"]
+        self.assertEqual([store["name"] for store in businesses], ["Apple Studio", "zebra Studio"])
+        result = self.client.get("/api/v1/stores/", {**filters, "letter": "z"}).data["results"]
+        self.assertEqual([store["name"] for store in result], ["zebra Studio"])
+        other.status = Store.Status.DRAFT
+        other.save()
+        result = self.client.get("/api/v1/stores/", filters).data["results"]
+        self.assertEqual([store["name"] for store in result], ["zebra Studio"])
+
     def test_store_search_and_user_scoped_favorites(self):
         results = self.client.get("/api/v1/stores/", {"search": "Directory"}).data["results"]
         self.assertEqual([item["slug"] for item in results], [self.store.slug])

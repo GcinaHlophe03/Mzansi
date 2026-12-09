@@ -33,7 +33,7 @@ def sitemap_page(request, page):
     origin = settings.WEB_URL.rstrip("/")
     root = Element("urlset", xmlns=SITEMAP_NAMESPACE)
     if page == 1:
-        for path in ("/", "/directory/"):
+        for path in ("/", "/directory/", "/businesses/"):
             SubElement(SubElement(root, "url"), "loc").text = origin + path
     start = (page - 1) * PAGE_SIZE
     stores = list(public_stores().order_by("pk")[start:start + PAGE_SIZE])

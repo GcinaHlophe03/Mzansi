@@ -13,7 +13,7 @@ import { SupportThread } from './support'
 import { PromotionCarousel, PromotionEditor } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
-import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { request } from './api'
 import { useSession } from './session'
 import { usePage } from './use-page'
@@ -56,6 +56,7 @@ function currentRoute() {
   if (window.location.hash) return window.location.hash.slice(1)
   const parts = window.location.pathname.split('/').filter(Boolean)
   if (parts[0] === 'directory' && parts.length <= 2) return 'browse/' + (parts[1] || '') + window.location.search
+  if (parts.join('/') === 'businesses') return 'businesses' + window.location.search
   if (parts.join('/') === 'featured') return 'featured'
   if (parts.join('/') === 'dashboard/business') return 'my-business'
   if (parts.length === 1 && legalPages.has(parts[0])) return parts[0]
@@ -129,14 +130,24 @@ function App({ auth, AuthForm }) {
   const queryStart = route.indexOf('?')
   const routePath = queryStart < 0 ? route : route.slice(0, queryStart)
   const [active, routeSlug] = routePath.split('/')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuToggle = useRef(null)
   const featured = usePage(active === 'featured' ? '/stores/?featured=1' : null, request)
   const account = usePage(active === 'account' && user ? '/auth/me/' : null, authenticated)
   return <>
     <header className="header">
       <div className="container header-inner">
         <a className="brand" href="/" aria-label="Mzansi home"><span className="brand-icon"><MapPin size={21} strokeWidth={2.5}/></span>mzansi<span className="brand-dot">.</span></a>
+        <button type="button" ref={menuToggle} className="button outline mobile-menu-toggle" aria-expanded={menuOpen}
+          aria-controls="site-navigation" onClick={() => setMenuOpen(value => !value)}>
+          {menuOpen ? <X size={18}/> : <Menu size={18}/>} Menu
+        </button>
+        <div className={'header-navigation' + (menuOpen ? ' menu-open' : '')} id="site-navigation"
+          onKeyDown={event => { if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuToggle.current?.focus() } }}
+          onClick={event => { if (event.target.closest('a')) setMenuOpen(false) }}>
         <nav aria-label="Main navigation">
           <a href="/" aria-current={['discover', 'business', 'browse'].includes(active) ? 'page' : undefined}><Compass size={18}/> Explore</a>
+          <a href="/businesses/" aria-current={active === 'businesses' ? 'page' : undefined}>Businesses A–Z</a>
           <a href="/featured/" aria-current={active === 'featured' ? 'page' : undefined}>Featured</a>
           <a href="/#categories" aria-current={active === 'categories' ? 'page' : undefined}><Grid2X2 size={18}/> Categories</a>
           <a href="/#favorites" aria-current={active === 'favorites' ? 'page' : undefined}><Heart size={18}/> Favorites</a>
@@ -144,12 +155,15 @@ function App({ auth, AuthForm }) {
           <a href="/#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
         </nav>
         {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a><a className="button outline" href="/#account">Account settings</a>{user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}<button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
-          <button className="button dark account" onClick={() => showAuth()}><CircleUserRound size={17}/> Sign in</button>}
+          <button className="button dark account" onClick={() => { setMenuOpen(false); showAuth() }}><CircleUserRound size={17}/> Sign in</button>}
+        </div>
       </div>
     </header>
     <main className="container main">
       {notice && <p role="status" className="notice">{notice}</p>}
       {emailAction ? <EmailAction/> : legalPages.has(active) ? <LegalPage page={active}/> :
+        active === 'businesses' ? <AlphabeticalBusinesses categories={categories}
+          filters={new URLSearchParams(window.location.search)}/> :
         active === 'featured' ? <section className="inner-page"><h1>Featured businesses</h1><p>Premium businesses ranked by verified customer ratings.</p>
           <StoreResults page={featured} saved={favorites.data?.results || []} onFavorite={favorite} empty="There are no rated premium businesses to feature yet."/>
         </section> :
@@ -174,7 +188,7 @@ function App({ auth, AuthForm }) {
     <footer className="site-footer"><div className="container footer-inner">
       <div><a className="brand small" href="/" aria-label="Mzansi home">mzansi<span className="brand-dot">.</span></a>
         <p>Discover and connect with businesses across South Africa.</p></div>
-      <div className="footer-links"><strong>Explore</strong><a href="/directory/">Business directory</a><a href="/featured/">Featured businesses</a><a href="/#categories">Categories</a><a href="/#favorites">Favorites</a><a href="/#wishlist">Wishlist</a></div>
+      <div className="footer-links"><strong>Explore</strong><a href="/directory/">Business directory</a><a href="/businesses/">Businesses A–Z</a><a href="/featured/">Featured businesses</a><a href="/#categories">Categories</a><a href="/#favorites">Favorites</a><a href="/#wishlist">Wishlist</a></div>
       <div className="footer-links"><strong>For businesses</strong><a href="/dashboard/business/">Business dashboard</a><a href="/guidelines/">Listing rules</a><a href="/subscription-terms/">Subscription terms</a></div>
       <div className="footer-links"><strong>Support</strong><a href="/contact/">Contact Mzansi</a><a href="/privacy/">Privacy policy</a><a href="/terms/">Terms and conditions</a></div>
     </div></footer>
@@ -191,6 +205,78 @@ function App({ auth, AuthForm }) {
       }}/>}
     {problem && <ClerkLinkDialog error={problem} connect={auth.connect} logout={auth.logout}/>}
   </>
+}
+
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+const azFilterFields = ['search', 'category', 'province', 'city', 'letter']
+
+function AlphabeticalBusinesses({ categories, filters }) {
+  const params = new URLSearchParams()
+  for (const key of azFilterFields) {
+    const value = filters.get(key)?.trim()
+    if (value) params.set(key, value)
+  }
+  const page = usePage('/stores/?ordering=name&' + params, request)
+  const categoryRows = categories.data?.results || []
+  const categoryLabels = new Map(categoryRows.map(category => [category.slug, category.name]))
+
+  function letterLink(letter) {
+    const query = new URLSearchParams(params)
+    if (letter) query.set('letter', letter)
+    else query.delete('letter')
+    return '/businesses/' + (query.size ? '?' + query : '')
+  }
+
+  return <section className="inner-page az-businesses">
+    <h1>Businesses A–Z</h1>
+    <form className="az-filters" action="/businesses/" onSubmit={event => {
+      event.preventDefault()
+      const fields = new URLSearchParams()
+      for (const [field, value] of new FormData(event.currentTarget)) {
+        if (value.trim()) fields.set(field, value.trim())
+      }
+      window.location.assign('/businesses/' + (fields.size ? '?' + fields : ''))
+    }}>
+      {params.has('letter') && <input type="hidden" name="letter" value={params.get('letter')}/>}
+      <label>Business name<input type="search" name="search" maxLength={160} defaultValue={params.get('search') || ''}/></label>
+      <label>Category<select name="category" key={categories.data ? 'loaded' : 'loading'} defaultValue={params.get('category') || ''}>
+        <option value="">All categories</option>
+        {categoryRows.filter(category => category.parent === null).map(category => <optgroup key={category.id} label={category.name}>
+          <option value={category.slug}>{category.name}</option>
+          {categoryRows.filter(child => child.parent === category.id).map(child =>
+            <option key={child.id} value={child.slug}>{child.name}</option>)}
+        </optgroup>)}
+        {params.has('category') && !categoryLabels.has(params.get('category')) &&
+          <option value={params.get('category')}>{params.get('category')}</option>}
+      </select></label>
+      <label>Province<select name="province" defaultValue={params.get('province') || ''}>
+        <option value="">All provinces</option>
+        {provinces.map(name => <option key={name}>{name}</option>)}
+      </select></label>
+      <label>Town or city<input name="city" maxLength={150} defaultValue={params.get('city') || ''}/></label>
+      <div className="workspace-actions"><button className="button dark">Apply filters</button>
+        {params.size > 0 && <a className="text-link" href="/businesses/">Clear all filters</a>}</div>
+    </form>
+    <nav className="alphabet-filter" aria-label="Filter by first letter">
+      {['', ...alphabet].map(letter => <a key={letter} href={letterLink(letter)}
+        aria-current={(params.get('letter') || '') === letter ? 'true' : undefined}>{letter || 'All'}</a>)}
+    </nav>
+    {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
+    {!page.data && !page.error && <p role="status">Loading businesses…</p>}
+    {page.data && <p className="az-count">{page.data.count === 0 ? 'No businesses match these filters.' : (
+      page.data.count + (page.data.count === 1 ? ' business' : ' businesses')
+    )}</p>}
+    <ul className="az-results">{page.data?.results.map(store => {
+      const details = [categoryLabels.get(store.category), [store.city, store.province].filter(Boolean).join(', ')].filter(Boolean)
+      return <li key={store.id}><a href={businessLink(store)}>
+        <span><strong>{store.name}</strong>{details.length > 0 && <small>{details.join(' · ')}</small>}</span>
+        <ArrowRight size={18} aria-hidden="true"/>
+      </a></li>
+    })}</ul>
+    {page.data?.next && <button className="button outline load-more" onClick={page.loadMore} disabled={page.more}>
+      {page.more ? 'Loading…' : 'Load more businesses'}
+    </button>}
+  </section>
 }
 
 function Discover({ onFavorite, saved, browse, category, filters, categories }) {

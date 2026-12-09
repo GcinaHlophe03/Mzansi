@@ -80,11 +80,12 @@ export async function onRequest(context) {
   }
   const parts = url.pathname.split('/').filter(Boolean)
   const isHome = parts.length === 0
+  const isAlphabetical = parts.length === 1 && parts[0] === 'businesses'
   const isFeatured = parts.length === 1 && parts[0] === 'featured'
   const isBrowse = parts[0] === 'directory' && parts.length <= 2 && (!parts[1] || slug.test(parts[1]))
   const normalPath = '/' + parts.join('/') + '/'
   const isBusiness = businessPath.test(normalPath)
-  if (!isHome && !isBrowse && !isBusiness && !isFeatured) return context.next()
+  if (!isHome && !isBrowse && !isBusiness && !isFeatured && !isAlphabetical) return context.next()
   if (!isHome && url.pathname !== normalPath) return Response.redirect(new URL(normalPath + url.search, url).href, 301)
 
   const locations = '<h2>Browse by city</h2>' + list(directoryCities.map(([city, province]) => [city, locationPath(city, province)]))
@@ -113,19 +114,27 @@ export async function onRequest(context) {
       if (isFeatured) query.set('featured', '1')
       for (const field of ['city', 'province', 'search']) {
         const value = url.searchParams.get(field)?.trim().slice(0, 150)
-        if (isBrowse && value) query.set(field, value)
+        if ((isBrowse || isAlphabetical) && value) query.set(field, value)
       }
       if (isBrowse && parts[1]) query.set('category', parts[1])
+      if (isAlphabetical) {
+        const category = url.searchParams.get('category')
+        const letter = url.searchParams.get('letter')
+        if (category && slug.test(category)) query.set('category', category)
+        if (letter && /^[a-z]$/i.test(letter)) query.set('letter', letter.toUpperCase())
+      }
+      const apiQuery = new URLSearchParams(query)
+      if (isAlphabetical) apiQuery.set('ordering', 'name')
       const [stores, category, categories] = await Promise.all([
-        lookup(api, '/stores/?' + query),
+        lookup(api, '/stores/?' + apiQuery),
         isBrowse && parts[1] ? lookup(api, '/categories/' + parts[1] + '/') : null,
         isHome ? lookup(api, '/categories/') : null,
       ])
       if (isBrowse && parts[1] && !category) status = 404
       const place = query.get('city') || query.get('province')
-      const heading = isHome ? 'Discover local businesses' : isFeatured ? 'Featured businesses' :
+      const heading = isHome ? 'Discover local businesses' : isFeatured ? 'Featured businesses' : isAlphabetical ? 'Businesses A–Z' :
         (category?.name || 'Businesses') + (place ? ' in ' + place : ' in South Africa')
-      query.delete('category')
+      if (!isAlphabetical) query.delete('category')
       query.delete('featured')
       url.search = query.toString()
       page = {
@@ -136,7 +145,7 @@ export async function onRequest(context) {
           .map(store => [store.name, store.directory_path])) +
           (categories ? '<h2>Categories</h2>' + list(categories.results.filter(item => item.parent === null && slug.test(item.slug))
             .map(item => [item.name, '/directory/' + item.slug + '/'])) : '') + locations,
-        noindex: query.has('search') || ((isBrowse || isFeatured) && !stores?.results?.length),
+        noindex: (isAlphabetical && query.size > 0) || query.has('search') || ((isBrowse || isFeatured) && !stores?.results?.length),
       }
     }
   } catch {
