@@ -858,6 +858,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
           description: ''
+  /api/v1/directory/dashboard/admin/reports/:
+    get:
+      operationId: v1_directory_dashboard_admin_reports_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffStoreReportList'
+          description: ''
+  /api/v1/directory/dashboard/admin/reports/{id}/decision/:
+    post:
+      operationId: v1_directory_dashboard_admin_reports_decision_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffReportDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffReportDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffReportDecision'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffStoreReport'
+          description: ''
   /api/v1/directory/dashboard/admin/reviews/:
     get:
       operationId: v1_directory_dashboard_admin_reviews_list
@@ -1455,6 +1511,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublicListingList'
           description: ''
+  /api/v1/directory/stores/{slug}/report/:
+    post:
+      operationId: v1_directory_stores_report_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitStoreReport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubmitStoreReport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitStoreReport'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/disputes/{dispute_id}/evidence/:
     get:
       operationId: v1_disputes_evidence_retrieve
@@ -3270,6 +3355,18 @@ components:
         * `RESTRICTED` - Restricted
         * `SUSPENDED` - Suspended
         * `CLOSED` - Closed
+    ActionEnum:
+      enum:
+      - INVESTIGATE
+      - DISMISS
+      - RESOLVE
+      - HIDE
+      type: string
+      description: |-
+        * `INVESTIGATE` - INVESTIGATE
+        * `DISMISS` - DISMISS
+        * `RESOLVE` - RESOLVE
+        * `HIDE` - HIDE
     ActivityResponse:
       type: object
       properties:
@@ -4762,6 +4859,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffReview'
+    PaginatedStaffStoreReportList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffStoreReport'
     PaginatedVendorDailyMetricList:
       type: object
       required:
@@ -5411,6 +5531,24 @@ components:
       - created_at
       - id
       - original_filename
+    ReasonEnum:
+      enum:
+      - FRAUD
+      - HARASSMENT
+      - COUNTERFEIT
+      - PROHIBITED
+      - MISLEADING
+      - SPAM
+      - OTHER
+      type: string
+      description: |-
+        * `FRAUD` - Fraud
+        * `HARASSMENT` - Harassment
+        * `COUNTERFEIT` - Counterfeit
+        * `PROHIBITED` - Prohibited Item/Service
+        * `MISLEADING` - Misleading
+        * `SPAM` - Spam
+        * `OTHER` - Other
     Refresh:
       type: object
       properties:
@@ -6249,6 +6387,16 @@ components:
       - reviews
       - vendor_name
       - vendor_ready
+    StaffReportDecision:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - action
     StaffReview:
       type: object
       properties:
@@ -6296,6 +6444,53 @@ components:
       - name
       - vendor_name
       - vendor_ready
+    StaffStoreReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          default: ''
+        store_slug:
+          type: string
+          default: ''
+        reason_label:
+          type: string
+        description:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StaffStoreReportStatusEnum'
+          readOnly: true
+        decision_note:
+          type: string
+          default: ''
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - id
+      - reason_label
+      - status
+    StaffStoreReportStatusEnum:
+      enum:
+      - OPEN
+      - UNDER_REVIEW
+      - RESOLVED
+      - DISMISSED
+      type: string
+      description: |-
+        * `OPEN` - Open
+        * `UNDER_REVIEW` - Under Review
+        * `RESOLVED` - Resolved
+        * `DISMISSED` - Dismissed
     StaffSummary:
       type: object
       properties:
@@ -6334,6 +6529,16 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
       required:
       - store_slug
+    SubmitStoreReport:
+      type: object
+      properties:
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+        description:
+          type: string
+          maxLength: 2000
+      required:
+      - reason
     TokenPair:
       type: object
       properties:

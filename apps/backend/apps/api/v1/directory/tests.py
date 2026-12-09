@@ -1,10 +1,12 @@
 from urllib.parse import urlsplit
 
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.catalog.models import Category
+from apps.moderation.models import ModerationAction, Report
 from apps.stores.models import DirectoryPhoto, Store
 from apps.stores.services.store_service import create_store
 from apps.vendor_onboarding.models import VendorOnboardingApplication
@@ -65,6 +67,49 @@ class DirectoryTests(TestCase):
         self.store.save()
         self.assertEqual(self.client.put(owner_hours, {"hours": []}, format="json").data, {"hours": []})
         self.assertEqual(self.client.patch(owner_profile, {"whatsapp_number": ""}).data["whatsapp_number"], "")
+
+    def test_store_report_is_private_deduplicated_and_moderated_by_permitted_staff(self):
+        public = f"/api/v1/directory/stores/{self.store.slug}/report/"
+        reports = "/api/v1/directory/dashboard/admin/reports/"
+        payload = {"reason": "MISLEADING", "description": "The advertised terms do not match."}
+        self.assertEqual(self.client.post(public, payload).status_code, 401)
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.post(public, {"reason": "OTHER"}).status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.client.post(public, payload).status_code, 204)
+        report = Report.objects.get(target_id=self.store.pk)
+        self.assertEqual(report.target_snapshot["name"], self.store.name)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(reports).status_code, 403)
+
+        staff = User.objects.create_user(email="moderator@example.com", is_staff=True)
+        permission_names = ["view_report", "change_report", "add_moderationcase",
+                            "change_moderationcase", "add_moderationaction"]
+        staff.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="moderation", codename__in=permission_names,
+        ))
+        self.client.force_authenticate(staff)
+        result = self.client.get(reports + "?status=OPEN").data["results"][0]
+        self.assertEqual(result["description"], payload["description"])
+        self.assertNotIn("reporter", result)
+        decision = reports + f"{report.pk}/decision/"
+        self.assertEqual(self.client.post(decision, {"action": "INVESTIGATE"}).status_code, 200)
+        self.assertEqual(self.client.get(reports + "?status=UNDER_REVIEW").data["count"], 1)
+        hide = {"action": "HIDE", "note": "Confirmed misleading listing."}
+        self.assertEqual(self.client.post(decision, hide).status_code, 403)
+        staff.user_permissions.add(Permission.objects.get(content_type__app_label="stores", codename="change_store"))
+        self.client.force_authenticate(User.objects.get(pk=staff.pk))
+        self.assertEqual(self.client.post(decision, {"action": "HIDE"}).status_code, 400)
+        result = self.client.post(decision, hide)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data["decision_note"], hide["note"])
+        self.assertEqual(result.data["status"], Report.Status.RESOLVED)
+        action = ModerationAction.objects.get(case__report=report)
+        self.assertEqual(action.actor, staff)
+        self.assertEqual(action.action_type, ModerationAction.ActionType.HIDE_STORE)
+        self.assertEqual(self.client.post(decision, hide).status_code, 400)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 404)
+        self.assertEqual(self.client.get("/api/v1/stores/").data["count"], 0)
 
     def test_store_search_and_user_scoped_favorites(self):
         results = self.client.get("/api/v1/stores/", {"search": "Directory"}).data["results"]

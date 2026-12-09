@@ -61,6 +61,12 @@ Directory store responses include an optional public `whatsapp_number` in intern
 
 Opening-hours requests have the shape `{"hours":[{"weekday":0,"opens_at":"09:00","closes_at":"17:00","is_closed":false}]}`. Weekdays are numbered from Monday (0) to Sunday (6). Omit unspecified days, use null times for closed days, and interpret earlier closing times as the following day. The directory displays local South African time.
 
+## Directory moderation
+
+Signed-in visitors submit a listing report at `POST directory/stores/{slug}/report/` with a reason code and optional description. The description is required for `OTHER`. Repeating a report while it is open or under review returns the same empty success response. Reports are available only to authorized staff in the web dashboard.
+
+Staff use `GET directory/dashboard/admin/reports/?status=OPEN` and `POST directory/dashboard/admin/reports/{id}/decision/`. The `action` field accepts `INVESTIGATE`, `DISMISS`, `RESOLVE` and `HIDE`. Final decisions require an internal `note` and create an audit action. Hiding requires the store change permission and pauses the listing immediately.
+
 ## Flows to keep gated
 
 - **Checkout.** Cart exposes `current/`, `add-product/`, `add-service/`, `add-booking/`, `add-rental/`, `add-digital/`, `add-quote/`, item update/removal, and shipping selection. `POST checkout/start/` expects an idempotency key plus shipping and billing address JSON. Buyer-scoped replay uses the same key and unchanged request fields. Development defaults to the fake provider. When enabled, Payfast returns `payment.checkout_form` with `url`, `method`, and `fields`. Submit the fields unchanged as an HTTPS form POST in a browser and poll `GET checkout/{id}/` after return. On mobile, use a trusted hosted web screen to submit the form in the browser session. Keep live checkout gated pending real provider verification and the Ozow fallback. [API schema](../apps/backend/schema.yml) · [Audit](backend-audit.md#findings-and-completion-criteria)

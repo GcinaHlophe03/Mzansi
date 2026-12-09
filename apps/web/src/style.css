@@ -266,3 +266,9 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .profile-hours dl { max-width: 32rem; }
 .profile-hours dl > div { display: grid; grid-template-columns: 1fr 1.5fr; gap: 0.5rem; padding: 0.55rem 0; border-bottom: 1px solid #d8dfdc; }
 .profile-hours dd { margin: 0; }
+
+.business-report { margin-top: 1.5rem; }
+.business-report .review-form { max-width: 38rem; }
+.report-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-form .report-confirm { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; }
+.report-confirm input { width: auto; }

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CircleUserRound, Store } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
 import { ActivityPanel } from './activity'
+import { StaffReports } from './reports'
 
 export function SummaryCards({ cards }) {
   return <div className="dashboard-stats">{cards.map(([label, value]) => <div key={label}>
@@ -165,6 +166,7 @@ export function AdminDashboard() {
             setPage({ ...next, results: [...page.results, ...next.results] })
           } catch (failure) { setError(failure.message) } finally { setBusy(false) }
         }}>Load more</button>}
+        <StaffReports key={session.user.id} client={authenticated}/>
       </>}
       {error && <p className="notice" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}

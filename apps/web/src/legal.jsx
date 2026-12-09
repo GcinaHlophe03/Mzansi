@@ -7,7 +7,7 @@ const legal = {
     sections: [
       ['Information we use', 'We process account details, saved businesses and messages you send through Mzansi. Business submissions include public listing details and legal details used for review. Listing photos and the contact details marked public can appear in the directory.'],
       ['Why we use it', 'We use this information to provide accounts, publish approved listings, deliver conversations, protect accounts and investigate reports. We record directory activity such as profile views, saves and contact button clicks to show aggregate totals. Public contact information may be copied or indexed after publication.'],
-      ['Service providers', 'Our hosting and storage providers process information to run the directory. When Clerk sign-in is enabled, Clerk processes authentication and email verification. A business you contact receives your message and may have its own privacy policy.'],
+      ['Service providers', 'Our hosting and storage providers process information to run the directory. When Clerk sign-in is enabled, Clerk processes authentication and email verification. A business you contact receives your message and may have its own privacy policy. Listing reports and their details are available to authorized Mzansi moderators.'],
       ['Retention and your choices', 'You can remove favorites, edit your listing and ask for access, correction or deletion of your information. Some information may need to be kept to resolve a dispute, prevent fraud, or meet a legal obligation.'],
       ['Contact and complaints', 'Use the support details in the Contact page to make a privacy request. In South Africa, you can also lodge a complaint with the Information Regulator.'],
     ],

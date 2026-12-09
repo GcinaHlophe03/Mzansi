@@ -270,6 +270,7 @@ class ModerationCase(models.Model):
 class ModerationAction(models.Model):
     class ActionType(models.TextChoices):
         WARNING = "WARNING", "Warning"
+        HIDE_STORE = "HIDE_STORE", "Hide Store"
         HIDE_OFFERING = (
             "HIDE_OFFERING",
             "Hide Offering",

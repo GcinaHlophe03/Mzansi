@@ -6,6 +6,7 @@ import { LegalPage } from './legal'
 import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
+import { BusinessReport } from './reports'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -14,11 +15,13 @@ import './style.css'
 function usePage(path, client, all = false) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [errorStatus, setErrorStatus] = useState(null)
   const [revision, setRevision] = useState(0)
   const [more, setMore] = useState(false)
   useEffect(() => {
     setData(null)
     setError('')
+    setErrorStatus(null)
     if (!path) return
     const controller = new AbortController()
     async function load() {
@@ -30,7 +33,10 @@ function usePage(path, client, all = false) {
       if (!controller.signal.aborted) setData(page)
     }
     load().catch(err => {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) {
+        setError(err.message)
+        setErrorStatus(err.status ?? null)
+      }
     })
     return () => controller.abort()
   }, [path, client, revision, all])
@@ -43,7 +49,7 @@ function usePage(path, client, all = false) {
       setData(old => old === data ? { ...page, results: [...old.results, ...page.results] } : old)
     } catch (err) { setError(err.message) } finally { setMore(false) }
   }
-  return { data, error, loadMore, more, retry: () => setRevision(value => value + 1) }
+  return { data, error, errorStatus, loadMore, more, retry: () => setRevision(value => value + 1) }
 }
 
 const categoryPhotos = new Set([
@@ -157,7 +163,7 @@ function App({ auth, AuthForm }) {
         active === 'categories' ? <Categories page={categories}/> :
         active === 'my-business' ? <section className="inner-page"><h1>Business dashboard</h1>{user ?
           <BusinessWorkspace client={authenticated} categories={categories}/> :
-          <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} saved={favorites.data?.results || []}/> :
+          <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} reportClient={user ? authenticated : null} reportSignIn={() => showAuth('login', businessLink(route.slice(9)))} saved={favorites.data?.results || []}/> :
         active === 'favorites' ? <section className="inner-page"><h1>Your favorites</h1>{user ?
           <StoreResults page={favorites} saved={favorites.data?.results || []} onFavorite={favorite} empty="Save businesses you like and find them here."/> :
           <SignInCard label="Sign in to see your saved businesses." onSignIn={() => showAuth('login', '#favorites')}/>}</section> :
@@ -588,7 +594,7 @@ function trackBusinessContact(slug, channel) {
   }).catch(() => {})
 }
 
-function Business({ slug, onFavorite, onChat, saved }) {
+function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved }) {
   const page = usePage('/stores/' + slug + '/', request)
   const hours = usePage(page.data?.slug === slug ? '/directory/stores/' + slug + '/hours/' : null, request)
   const [error, setError] = useState('')
@@ -596,7 +602,8 @@ function Business({ slug, onFavorite, onChat, saved }) {
   const store = page.data
   return <section className="inner-page">
     <a className="text-link" href="#discover"><ArrowLeft size={18}/> All businesses</a>
-    {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
+    {page.errorStatus === 404 ? <p className="notice" role="alert">This business listing is unavailable.</p> : page.error &&
+      <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!store && !page.error && <p role="status">Loading business…</p>}
     {store && <article className="profile">
       <div className="profile-banner"><DirectoryImage src={store.banner} fallback={categoryPhoto(store.category)} lazy={false}/></div>
@@ -619,6 +626,7 @@ function Business({ slug, onFavorite, onChat, saved }) {
     </article>}
     {store && <PublicHours page={hours}/>}
     {store && <PublicListings slug={store.slug}/>}
+    {store && <BusinessReport slug={store.slug} client={reportClient} signIn={reportSignIn}/>}
   </section>
 }
 

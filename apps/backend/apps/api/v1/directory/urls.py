@@ -6,6 +6,7 @@ from .dashboard import (
 )
 
 from .hours import OwnedOperatingHours, PublicOperatingHours
+from .reports import StaffStoreReportDecision, StaffStoreReports, SubmitStoreReport
 from .views import (
     ContactEvent, ConversationList, FavoriteDetail, FavoriteList, MessageList,
     OwnedBusinessDetail, OwnedBusinessList, DirectorySubmission,
@@ -13,6 +14,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("stores/<slug:slug>/report/", SubmitStoreReport.as_view(), name="directory-store-report"),
+    path("dashboard/admin/reports/", StaffStoreReports.as_view(), name="directory-staff-reports"),
+    path("dashboard/admin/reports/<uuid:pk>/decision/", StaffStoreReportDecision.as_view(), name="directory-report-decision"),
     path("stores/<slug:slug>/hours/", PublicOperatingHours.as_view(), name="directory-public-hours"),
     path("my-businesses/<uuid:pk>/hours/", OwnedOperatingHours.as_view(), name="directory-owned-hours"),
     path("dashboard/business/activity/", DirectoryActivity.as_view(), name="directory-business-activity"),
