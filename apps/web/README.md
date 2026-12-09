@@ -55,3 +55,7 @@ The site uses its own email/password and verification-code forms on top of Clerk
 - Owners can add product and service listings, choose fixed pricing, starting prices or quotes, upload a photo, and hide listings. These are directory entries with ZAR prices and no purchase action.
 - The **Submit for review** action puts a complete profile in Django admin's store queue. Staff still verify the business and activate the store before publication. Private verification documents and payout setup remain separate.
 - Privacy, terms, listing rules, and contact pages are in the footer. Set `VITE_SUPPORT_EMAIL` in Pages and review the legal copy against your operator identity, records retention, and POPIA processes before public launch.
+
+### Adding items through Django admin
+
+Use **Stores → Directory listings** for products and services that should appear on the public business profile. The separate **Offerings → Offerings** area manages marketplace catalog records. Staff can save photos in either area using the default database-backed photo storage. Offering videos and PDFs still need working object storage. Photos that exceed the supported dimensions are rejected in the admin form.

@@ -19,6 +19,7 @@ from rest_framework import (
     viewsets,
 )
 from rest_framework.exceptions import (
+    APIException,
     PermissionDenied,
     ValidationError,
 )
@@ -55,6 +56,7 @@ from apps.offerings.models import (
     Offering,
     OfferingMedia,
 )
+from apps.offerings.storage import OfferingStorageUnavailable
 from apps.offerings.services.media_service import (
     create_offering_media,
     delete_offering_media,
@@ -470,6 +472,12 @@ class SellerOfferingViewSet(
                 ),
             )
 
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
+        except OfferingStorageUnavailable as exc:
+            error = APIException("Media storage is temporarily unavailable. Please try again.")
+            error.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            raise error from exc
         except ValueError as exc:
             raise ValidationError(
                 {

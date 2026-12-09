@@ -1,11 +1,28 @@
+from django import forms
 from django.contrib import admin
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
+
+from .photo_storage import prepare_directory_photo
 
 from .models import (
     DirectoryListing,
     Store,
     StoreOperatingHour,
 )
+
+
+class DirectoryPhotoAdminForm(forms.ModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        for field in ("logo", "banner", "image"):
+            upload = cleaned.get(field)
+            if isinstance(upload, UploadedFile):
+                try:
+                    prepare_directory_photo(upload)
+                except forms.ValidationError as exc:
+                    self.add_error(field, exc)
+        return cleaned
 
 
 class StoreOperatingHourInline(
@@ -18,6 +35,7 @@ class StoreOperatingHourInline(
 
 @admin.register(Store)
 class StoreAdmin(admin.ModelAdmin):
+    form = DirectoryPhotoAdminForm
     list_display = (
         "name",
         "vendor",
@@ -103,6 +121,7 @@ class StoreOperatingHourAdmin(
 
 @admin.register(DirectoryListing)
 class DirectoryListingAdmin(admin.ModelAdmin):
+    form = DirectoryPhotoAdminForm
     list_display = ("name", "store", "listing_type", "price", "is_visible")
     list_filter = ("listing_type", "is_visible")
     search_fields = ("name", "store__name")

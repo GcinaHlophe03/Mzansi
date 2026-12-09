@@ -36,20 +36,31 @@ def encode_photo(content):
     raise ValidationError("This image is too detailed to store at web size. Try resizing it first.")
 
 
+def prepare_directory_photo(upload):
+    if settings.DIRECTORY_DATABASE_PHOTOS:
+        upload.directory_photo_bytes = encode_photo(upload)
+        upload.seek(0)
+    return upload
+
+
 class DirectoryPhotoStorage(Storage):
     """Keep web-sized directory photos on Postgres and resolve legacy object keys."""
 
+    def stores_in_database(self, name):
+        return settings.DIRECTORY_DATABASE_PHOTOS
+
     def get_available_name(self, name, max_length=None):
-        if not settings.DIRECTORY_DATABASE_PHOTOS:
+        if not self.stores_in_database(name):
             return storages["public"].get_available_name(name, max_length)
         return name
 
     def _save(self, name, content):
-        if not settings.DIRECTORY_DATABASE_PHOTOS:
+        if not self.stores_in_database(name):
             return storages["public"].save(name, content)
         from apps.stores.models import DirectoryPhoto
 
-        photo = DirectoryPhoto.objects.create(data=encode_photo(content))
+        data = getattr(content, "directory_photo_bytes", None)
+        photo = DirectoryPhoto.objects.create(data=data if data is not None else encode_photo(content))
         return f"{PHOTO_PREFIX}{photo.pk}"
 
     def _open(self, name, mode="rb"):
