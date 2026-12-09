@@ -1,3 +1,4 @@
+import { PublicHours } from './hours'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CircleUserRound, Store } from 'lucide-react'
 import { nextPage, request } from './api'
@@ -131,9 +132,11 @@ export function AdminDashboard() {
             <dt>Category</dt><dd>{application.category_name || 'Not provided'}</dd>
             <dt>Location</dt><dd>{[application.city, application.province].filter(Boolean).join(', ') || 'Not provided'}</dd>
             <dt>Contact</dt><dd>{[application.support_email, application.support_phone].filter(Boolean).join(' · ') || 'Not provided'}</dd>
+            {application.whatsapp_number && <><dt>WhatsApp</dt><dd>{application.whatsapp_number}</dd></>}
             <dt>Website</dt><dd>{application.website_url || 'Not provided'}</dd>
             <dt>Business description</dt><dd>{application.description || 'Not provided'}</dd>
           </dl>
+          <PublicHours page={{ data: { hours: application.hours || [] } }}/>
           <div className="review-photos">
             {application.logo && <img src={application.logo} alt="Submitted business logo"/>}
             {application.banner && <img src={application.banner} alt="Submitted business cover"/>}

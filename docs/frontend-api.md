@@ -45,6 +45,7 @@ Paths below are relative to `/api/v1/`.
 | --- | --- | --- |
 | Categories | `GET categories/`, `GET categories/{slug}/` | Public list and slug detail |
 | Stores | `GET stores/`, `GET stores/{slug}/` | Public list and slug detail |
+| Opening hours | `GET directory/stores/{slug}/hours/`, `GET/PUT directory/my-businesses/{id}/hours/` | Owners replace the weekly schedule in one request. Public access follows store publication. |
 | Catalog | `GET offerings/`, `GET offerings/{id}/` | Public list supports `offering_type`, `category`, and `store`. Detail uses the ID. |
 | Search | `GET search/` | Public. Uses `q`, `type`, `min_price`, `max_price`, and `ordering`. Returns a bare array capped at 50. |
 | Account | `POST auth/register/`, `POST auth/login/`, `GET auth/me/` | Register takes email and password with optional first and last names. Returns `user` and `message`. Login takes email and password and returns `access`, `refresh`, and `user`. |
@@ -55,6 +56,10 @@ Paths below are relative to `/api/v1/`.
 Paginated DRF lists return `count`, `next`, `previous`, and `results`, with a default page size of 20. Keep search handling separate because its response is an array. [DRF settings](../apps/backend/config/settings/base.py#L252) · [Search view](../apps/backend/apps/search/api/views.py)
 
 Send `Authorization: Bearer <access>` for authenticated requests. POST `{"refresh":"..."}` to `auth/refresh/` and retain the returned token pair. Serialize refresh requests across concurrent failures. POST the refresh token to `auth/logout/` and clear the local session. Access and refresh lifetimes are 15 minutes and 30 days respectively. Use platform secure credential storage on mobile and a server-managed session or equivalent protection for long-lived tokens on web. [Auth serializers](../apps/backend/apps/accounts/api/serializers.py) · [JWT settings](../apps/backend/config/settings/base.py#L327)
+
+Directory store responses include an optional public `whatsapp_number` in international format. Owners set or clear it through the directory business form. Record contact clicks through `POST directory/stores/{slug}/contact-event/` with `channel` set to `whatsapp`, `phone`, `email`, or `website`.
+
+Opening-hours requests have the shape `{"hours":[{"weekday":0,"opens_at":"09:00","closes_at":"17:00","is_closed":false}]}`. Weekdays are numbered from Monday (0) to Sunday (6). Omit unspecified days, use null times for closed days, and interpret earlier closing times as the following day. The directory displays local South African time.
 
 ## Flows to keep gated
 

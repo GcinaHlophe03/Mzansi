@@ -190,7 +190,7 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         model = Store
         fields = [
             "id", "name", "slug", "category", "short_description", "description",
-            "city", "province", "website_url", "support_email", "support_phone",
+            "city", "province", "website_url", "support_email", "support_phone", "whatsapp_number",
             "directory_type", "directory_submitted_at", "directory_review_state", "directory_review_note", "missing_for_review",
             "legal_name", "business_type", "registration_number", "logo", "banner", "status",
         ]
@@ -208,6 +208,16 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         if len(description) > 2000:
             raise serializers.ValidationError("Use 2,000 characters or fewer.")
         return description
+
+    def to_internal_value(self, data):
+        number = data.get("whatsapp_number") if hasattr(data, "get") else None
+        if isinstance(number, str):
+            data = data.copy()
+            number = number.translate(str.maketrans("", "", " -()."))
+            if number.isascii() and number.isdigit() and len(number) == 10 and number.startswith("0"):
+                number = "+27" + number[1:]
+            data["whatsapp_number"] = number
+        return super().to_internal_value(data)
 
     def validate_website_url(self, url):
         if url and not url.lower().startswith(("https://", "http://")):
@@ -286,10 +296,10 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
                     support_email=data.get("support_email", ""),
                     support_phone=data.get("support_phone", ""),
                 )
-                for field in ("category", "short_description", "city", "province", "website_url", "directory_type"):
+                for field in ("category", "short_description", "city", "province", "website_url", "directory_type", "whatsapp_number"):
                     if field in data:
                         setattr(store, field, data[field])
-                store.save(update_fields=["category", "short_description", "city", "province", "website_url", "directory_type"])
+                store.save(update_fields=["category", "short_description", "city", "province", "website_url", "directory_type", "whatsapp_number"])
                 application = start_onboarding(vendor=vendor, user=owner)
                 application.business_description = store.description
                 application.website_url = store.website_url
@@ -455,7 +465,7 @@ class OwnedListingDetail(OwnedListings, generics.RetrieveUpdateDestroyAPIView):
 
 
 class ContactEventSerializer(serializers.Serializer):
-    channel = serializers.ChoiceField(choices=["phone", "email", "website"])
+    channel = serializers.ChoiceField(choices=["phone", "email", "website", "whatsapp"])
 
 
 class ContactEvent(generics.GenericAPIView):

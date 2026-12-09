@@ -5,6 +5,7 @@ import { ClerkDialog, ClerkLinkDialog, ClerkTasks, useClerkSession } from './cle
 import { LegalPage } from './legal'
 import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
+import { HoursEditor, PublicHours } from './hours'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -274,6 +275,7 @@ function BusinessWorkspace({ client, categories }) {
   const [editorVersion, setEditorVersion] = useState(0)
   const [message, setMessage] = useState('')
   const [listingStore, setListingStore] = useState(null)
+  const [hoursStore, setHoursStore] = useState(null)
   const [submitting, setSubmitting] = useState(null)
   async function submit(store) {
     setSubmitting(store.id); setMessage('')
@@ -308,7 +310,8 @@ function BusinessWorkspace({ client, categories }) {
           <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
       <div className="workspace-actions">
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
-        <button className="button outline" onClick={() => setListingStore(store)}>Manage listings</button>
+        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null) }}>Opening hours</button>
+        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null) }}>Manage listings</button>
         {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
       </div>
     </div>)}
@@ -316,8 +319,14 @@ function BusinessWorkspace({ client, categories }) {
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
       onClose={() => setShowForm(false)}/>}
+    {hoursStore && <OwnerHours key={hoursStore.id} store={hoursStore} client={client} close={() => setHoursStore(null)}/>}
     {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setListingStore(null); summary.retry() }}/>}
   </div>
+}
+
+function OwnerHours({ store, client, close }) {
+  const page = usePage('/directory/my-businesses/' + store.id + '/hours/', client)
+  return <HoursEditor store={store} page={page} client={client} close={close}/>
 }
 
 const provinces = [
@@ -437,6 +446,7 @@ function BusinessForm({ store, categories, client, onSave, onClose }) {
           <label>Public email<input name="support_email" type="email" defaultValue={store?.support_email}/></label>
           <label>Public phone<input name="support_phone" type="tel" maxLength={32} defaultValue={store?.support_phone}/></label>
         </div>
+        <label>Public WhatsApp number<input name="whatsapp_number" type="tel" maxLength={32} placeholder="+27 82 123 4567" defaultValue={store?.whatsapp_number}/><small>Leave blank to hide the WhatsApp button.</small></label>
         <label>Website<input name="website_url" type="url" maxLength={200} placeholder="https://example.co.za" defaultValue={store?.website_url}/></label>
       </fieldset>
       <fieldset className="business-form-section">
@@ -580,6 +590,7 @@ function trackBusinessContact(slug, channel) {
 
 function Business({ slug, onFavorite, onChat, saved }) {
   const page = usePage('/stores/' + slug + '/', request)
+  const hours = usePage(page.data?.slug === slug ? '/directory/stores/' + slug + '/hours/' : null, request)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const store = page.data
@@ -598,6 +609,7 @@ function Business({ slug, onFavorite, onChat, saved }) {
         {store.description && <p className="description">{store.description}</p>}
         <div className="actions">
           <button className="button coral" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await onChat(store) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><MessageCircle size={18}/> Message business</button>
+          {/^\+[1-9][0-9]{7,14}$/.test(store.whatsapp_number) && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'whatsapp')} href={'https://wa.me/' + store.whatsapp_number.slice(1)} rel="noopener noreferrer" target="_blank">WhatsApp</a>}
           {store.support_phone && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'phone')} href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}
           {store.website_url && /^https?:\/\//i.test(store.website_url) && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'website')} href={store.website_url} rel="noopener noreferrer" target="_blank">Visit website <ArrowRight size={16}/></a>}
           {store.support_email && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'email')} href={'mailto:' + store.support_email}><Mail size={17}/> Email</a>}
@@ -605,6 +617,7 @@ function Business({ slug, onFavorite, onChat, saved }) {
         {error && <p className="notice" role="alert">{error}</p>}
       </div>
     </article>}
+    {store && <PublicHours page={hours}/>}
     {store && <PublicListings slug={store.slug}/>}
   </section>
 }

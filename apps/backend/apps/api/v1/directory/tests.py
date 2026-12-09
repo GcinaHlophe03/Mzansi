@@ -26,6 +26,46 @@ class DirectoryTests(TestCase):
         self.store.save()
         self.client = APIClient()
 
+    def test_opening_hours_and_whatsapp_are_owner_managed_and_public_only_for_published_stores(self):
+        owner_profile = f"/api/v1/directory/my-businesses/{self.store.pk}/"
+        owner_hours = owner_profile + "hours/"
+        public_hours = f"/api/v1/directory/stores/{self.store.slug}/hours/"
+        monday = {"weekday": 0, "is_closed": False, "opens_at": "18:00", "closes_at": "01:00"}
+        sunday = {"weekday": 6, "is_closed": True, "opens_at": None, "closes_at": None}
+
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.put(owner_hours, {"hours": [monday]}, format="json").status_code, 404)
+        self.client.force_authenticate(self.owner)
+        saved = self.client.put(owner_hours, {"hours": [sunday, monday]}, format="json")
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual([day["weekday"] for day in saved.data["hours"]], [0, 6])
+        duplicate = self.client.put(owner_hours, {"hours": [monday, monday]}, format="json")
+        self.assertEqual(duplicate.status_code, 400)
+        invalid_day = self.client.put(owner_hours, {"hours": [{**monday, "closes_at": None}]}, format="json")
+        self.assertEqual(invalid_day.status_code, 400)
+        self.assertEqual(self.client.get(owner_hours).data, saved.data)
+
+        number = self.client.patch(owner_profile, {"whatsapp_number": "082 123 4567"})
+        self.assertEqual(number.status_code, 200, number.data)
+        self.assertEqual(number.data["whatsapp_number"], "+27821234567")
+        self.assertEqual(self.client.patch(owner_profile, {"whatsapp_number": "not-a-number"}).status_code, 400)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(public_hours).data, saved.data)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").data["whatsapp_number"], "+27821234567")
+        self.assertEqual(self.client.post(f"/api/v1/directory/stores/{self.store.slug}/contact-event/",
+                                          {"channel": "whatsapp"}).status_code, 204)
+
+        self.store.status = Store.Status.DRAFT
+        self.store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
+        self.store.save()
+        self.assertEqual(self.client.get(public_hours).status_code, 404)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.put(owner_hours, {"hours": []}, format="json").status_code, 400)
+        self.store.directory_review_state = Store.DirectoryReviewState.CHANGES
+        self.store.save()
+        self.assertEqual(self.client.put(owner_hours, {"hours": []}, format="json").data, {"hours": []})
+        self.assertEqual(self.client.patch(owner_profile, {"whatsapp_number": ""}).data["whatsapp_number"], "")
+
     def test_store_search_and_user_scoped_favorites(self):
         results = self.client.get("/api/v1/stores/", {"search": "Directory"}).data["results"]
         self.assertEqual([item["slug"] for item in results], [self.store.slug])

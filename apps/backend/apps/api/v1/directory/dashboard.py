@@ -14,6 +14,7 @@ from apps.stores.models import DirectoryListing, DirectoryReview, Store
 from apps.stores.services.store_service import activate_store
 from apps.vendors.models import Vendor
 
+from .hours import OperatingDaySerializer
 from .views import owned_businesses
 
 
@@ -144,13 +145,14 @@ class StaffApplicationSerializer(StaffReviewSerializer):
     business_type = serializers.CharField(source="vendor.get_business_type_display", read_only=True)
     registration_number = serializers.CharField(source="vendor.registration_number", read_only=True, allow_null=True)
     category_name = serializers.CharField(source="category.name", read_only=True, allow_null=True)
+    hours = OperatingDaySerializer(source="operating_hours", many=True, read_only=True)
     reviews = ReviewHistorySerializer(source="directory_reviews", many=True, read_only=True)
     can_decide = serializers.SerializerMethodField()
 
     class Meta(StaffReviewSerializer.Meta):
         fields = StaffReviewSerializer.Meta.fields + [
             "business_type", "registration_number", "category_name", "website_url",
-            "support_email", "support_phone", "logo", "banner", "reviews", "can_decide",
+            "support_email", "support_phone", "whatsapp_number", "hours", "logo", "banner", "reviews", "can_decide",
         ]
 
     def get_can_decide(self, store) -> bool:
@@ -172,7 +174,7 @@ class StaffApplication(generics.RetrieveAPIView):
             raise PermissionDenied("You need permission to view vendor details.")
         return Store.objects.filter(directory_submitted_at__isnull=False).select_related(
             "vendor", "category",
-        ).prefetch_related("directory_reviews")
+        ).prefetch_related("directory_reviews", "operating_hours")
 
 
 class DirectoryDecisionSerializer(serializers.Serializer):

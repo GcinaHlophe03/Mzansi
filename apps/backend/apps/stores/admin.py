@@ -77,7 +77,7 @@ class StoreAdmin(admin.ModelAdmin):
         }),
         ("Photos", {"fields": ("logo", "banner")}),
         ("Public contact and location", {
-            "fields": ("city", "province", "website_url", "support_email", "support_phone"),
+            "fields": ("city", "province", "website_url", "support_email", "support_phone", "whatsapp_number"),
         }),
         ("Publication and policies", {
             "fields": ("status", "is_primary", "return_policy", "shipping_policy", "service_policy"),

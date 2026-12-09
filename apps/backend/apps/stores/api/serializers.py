@@ -54,4 +54,5 @@ class PublicStoreSerializer(
             "website_url",
             "support_email",
             "support_phone",
+            "whatsapp_number",
         ]

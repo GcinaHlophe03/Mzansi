@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
 
@@ -120,6 +121,12 @@ class Store(models.Model):
     support_phone = models.CharField(
         max_length=32,
         blank=True,
+    )
+
+    whatsapp_number = models.CharField(
+        max_length=16,
+        blank=True,
+        validators=[RegexValidator(r"\A\+[1-9][0-9]{7,14}\Z", "Enter a number with its international dialling code.")],
     )
 
     logo = models.ImageField(

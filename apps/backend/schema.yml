@@ -1154,6 +1154,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/OwnedBusiness'
           description: ''
+  /api/v1/directory/my-businesses/{id}/hours/:
+    get:
+      operationId: v1_directory_my_businesses_hours_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatingHours'
+          description: ''
+    put:
+      operationId: v1_directory_my_businesses_hours_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatingHours'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OperatingHours'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OperatingHours'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatingHours'
+          description: ''
   /api/v1/directory/my-businesses/{id}/submit/:
     post:
       operationId: v1_directory_my_businesses_submit_create
@@ -1350,6 +1405,28 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/directory/stores/{slug}/hours/:
+    get:
+      operationId: v1_directory_stores_hours_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatingHours'
+          description: ''
   /api/v1/directory/stores/{slug}/listings/:
     get:
       operationId: v1_directory_stores_listings_list
@@ -3410,11 +3487,13 @@ components:
       - phone
       - email
       - website
+      - whatsapp
       type: string
       description: |-
         * `phone` - phone
         * `email` - email
         * `website` - website
+        * `whatsapp` - whatsapp
     CheckoutPayment:
       type: object
       properties:
@@ -3957,6 +4036,35 @@ components:
         * `BOOKABLE_SERVICE` - Bookable Service
         * `RENTAL` - Rental
         * `DIGITAL_PRODUCT` - Digital Product
+    OperatingDay:
+      type: object
+      properties:
+        weekday:
+          $ref: '#/components/schemas/WeekdayEnum'
+        opens_at:
+          type: string
+          format: time
+          nullable: true
+        closes_at:
+          type: string
+          format: time
+          nullable: true
+        is_closed:
+          type: boolean
+      required:
+      - closes_at
+      - is_closed
+      - opens_at
+      - weekday
+    OperatingHours:
+      type: object
+      properties:
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatingDay'
+      required:
+      - hours
     Order:
       type: object
       properties:
@@ -4131,6 +4239,13 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        whatsapp_number:
+          oneOf:
+          - type: string
+            pattern: ^\+[1-9][0-9]{7,14}$
+            maxLength: 16
+          - type: string
+            maxLength: 0
         directory_type:
           oneOf:
           - $ref: '#/components/schemas/DirectoryTypeEnum'
@@ -4829,6 +4944,13 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        whatsapp_number:
+          oneOf:
+          - type: string
+            pattern: ^\+[1-9][0-9]{7,14}$
+            maxLength: 16
+          - type: string
+            maxLength: 0
         directory_type:
           oneOf:
           - $ref: '#/components/schemas/DirectoryTypeEnum'
@@ -5236,6 +5358,13 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        whatsapp_number:
+          oneOf:
+          - type: string
+            pattern: ^\+[1-9][0-9]{7,14}$
+            maxLength: 16
+          - type: string
+            maxLength: 0
       required:
       - category
       - directory_path
@@ -6078,6 +6207,18 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        whatsapp_number:
+          oneOf:
+          - type: string
+            pattern: ^\+[1-9][0-9]{7,14}$
+            maxLength: 16
+          - type: string
+            maxLength: 0
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatingDay'
+          readOnly: true
         logo:
           type: string
           format: uri
@@ -6101,6 +6242,7 @@ components:
       - category_name
       - directory_review_state
       - directory_submitted_at
+      - hours
       - id
       - name
       - registration_number
@@ -6360,6 +6502,24 @@ components:
           readOnly: true
       required:
       - verified
+    WeekdayEnum:
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      type: integer
+      description: |-
+        * `0` - Monday
+        * `1` - Tuesday
+        * `2` - Wednesday
+        * `3` - Thursday
+        * `4` - Friday
+        * `5` - Saturday
+        * `6` - Sunday
   securitySchemes:
     bearerAuth:
       type: http

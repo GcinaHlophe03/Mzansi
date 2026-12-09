@@ -256,3 +256,13 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .review-form button { justify-self: start; }
 .review-history { margin-top: 18px; }
 .review-history time { color: var(--subtle); margin-left: 8px; font-size: .84rem; }
+
+.hours-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.75rem; border: 0; padding: 0; margin: 1rem 0; }
+.hours-day { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; min-width: 0; border: 1px solid #d8dfdc; border-radius: 0.6rem; padding: 0.75rem; }
+.hours-day legend { font-weight: 700; padding-inline: 0.3rem; }
+.hours-day label:first-of-type { grid-column: 1 / -1; }
+.hours-day input, .hours-day select { width: 100%; min-width: 0; }
+.profile-hours { margin: 1.5rem 0; }
+.profile-hours dl { max-width: 32rem; }
+.profile-hours dl > div { display: grid; grid-template-columns: 1fr 1.5fr; gap: 0.5rem; padding: 0.55rem 0; border-bottom: 1px solid #d8dfdc; }
+.profile-hours dd { margin: 0; }
