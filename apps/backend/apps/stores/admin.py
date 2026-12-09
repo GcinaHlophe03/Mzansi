@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.db import transaction
 
 from .models import (
+    DirectoryListing,
     Store,
     StoreOperatingHour,
 )
@@ -21,6 +22,7 @@ class StoreAdmin(admin.ModelAdmin):
         "name",
         "vendor",
         "status",
+        "directory_submitted_at",
         "is_primary",
         "created_at",
     )
@@ -48,11 +50,12 @@ class StoreAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
         "published_at",
+        "directory_submitted_at",
     )
 
     fieldsets = (
         ("Directory listing", {
-            "fields": ("vendor", "name", "slug", "category", "short_description", "description"),
+            "fields": ("vendor", "name", "slug", "category", "directory_type", "short_description", "description"),
         }),
         ("Photos", {"fields": ("logo", "banner")}),
         ("Public contact and location", {
@@ -61,7 +64,7 @@ class StoreAdmin(admin.ModelAdmin):
         ("Publication and policies", {
             "fields": ("status", "is_primary", "return_policy", "shipping_policy", "service_policy"),
         }),
-        ("Record", {"fields": ("id", "created_by", "created_at", "updated_at", "published_at")}),
+        ("Record", {"fields": ("id", "created_by", "created_at", "updated_at", "published_at", "directory_submitted_at")}),
     )
 
     def save_model(self, request, obj, form, change):
@@ -97,3 +100,9 @@ class StoreOperatingHourAdmin(
         "weekday",
         "is_closed",
     )
+
+@admin.register(DirectoryListing)
+class DirectoryListingAdmin(admin.ModelAdmin):
+    list_display = ("name", "store", "listing_type", "price", "is_visible")
+    list_filter = ("listing_type", "is_visible")
+    search_fields = ("name", "store__name")

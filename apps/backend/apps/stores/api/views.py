@@ -19,10 +19,10 @@ def public_stores():
         status=Store.Status.ACTIVE,
         vendor__status="ACTIVE",
         vendor__verification_status="VERIFIED",
-    ).select_related("vendor", "category").order_by("name", "pk")
+    ).select_related("vendor", "category__parent").order_by("name", "pk")
 
 
-@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("category", str)]))
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city")]))
 class PublicStoreViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
@@ -41,8 +41,14 @@ class PublicStoreViewSet(
 
     def get_queryset(self):
         stores = public_stores()
+        if self.action != "list":
+            return stores
+        for field in ("province", "city"):
+            location = self.request.query_params.get(field, "").strip()
+            if location:
+                stores = stores.filter(**{f"{field}__iexact": location})
         category = self.request.query_params.get("category")
-        if self.action != "list" or not category:
+        if not category:
             return stores
         matching_offerings = Offering.objects.filter(
             store_id=OuterRef("pk"), status="ACTIVE", category__is_active=True,

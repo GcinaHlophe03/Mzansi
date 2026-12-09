@@ -40,3 +40,18 @@ Existing photos saved to object storage still use the original storage backend. 
 The website tries the available business photos and then uses a bundled fallback if an image fails to load.
 
 If testing the object-storage mode locally, set `DIRECTORY_DATABASE_PHOTOS=False`. With no local S3 endpoint configured, development serves public files under `apps/backend/media/public`. Private verification documents and other media are separate from database-backed directory photos.
+
+## Clerk authentication
+
+The site uses its own email/password and verification-code forms on top of Clerk. Without a Clerk publishable key, the existing Django sign-in remains available. Configure **email address, password, and email verification code** in the Clerk dashboard. Keep the Clerk production allowed domains and frontend URL aligned with your published website.
+
+1. In **Render → backend service → Environment**, add `CLERK_ISSUER` (the HTTPS Clerk Frontend API issuer shown in the Clerk dashboard), `CLERK_SECRET_KEY` (the server-side Clerk key), and `CLERK_ALLOWED_ORIGINS` (comma-separated exact frontend origins, with no trailing slash). Add those same frontend origins to `CORS_ALLOWED_ORIGINS`.
+2. Deploy the Render backend and run migrations. Then in **Cloudflare Pages → Settings → Variables and Secrets**, set `VITE_CLERK_PUBLISHABLE_KEY` to the publishable key for that same Clerk instance, and rebuild. Keep the secret key in Render.
+3. Test signup, email-code confirmation, sign-in, and password reset in the selected Clerk instance. An existing Mzansi account asks for its old Mzansi password once to link its data. Use a personal or business account for this flow. Django admin staff accounts continue through Django admin.
+
+## Directory release
+
+- Business profile links follow `/province/city/category/subcategory/business/` when all fields are available. Profiles without a subcategory use a shorter link. Existing hash-based profile links still work. Keep the static host's single-page fallback enabled.
+- Owners can add product and service listings, choose fixed pricing, starting prices or quotes, upload a photo, and hide listings. These are directory entries with ZAR prices and no purchase action.
+- The **Submit for review** action puts a complete profile in Django admin's store queue. Staff still verify the business and activate the store before publication. Private verification documents and payout setup remain separate.
+- Privacy, terms, listing rules, and contact pages are in the footer. Set `VITE_SUPPORT_EMAIL` in Pages and review the legal copy against your operator identity, records retention, and POPIA processes before public launch.

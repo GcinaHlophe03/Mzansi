@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.accounts.api.clerk_views import ClerkLinkView
+
 from apps.accounts.api.views import (
     LoginView,
     LogoutView,
@@ -17,6 +19,7 @@ app_name = "accounts_api"
 
 
 urlpatterns = [
+    path("clerk/link/", ClerkLinkView.as_view(), name="clerk-link"),
     path(
         "register/",
         RegisterView.as_view(),

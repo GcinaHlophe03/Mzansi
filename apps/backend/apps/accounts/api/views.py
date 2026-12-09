@@ -265,6 +265,12 @@ class LoginView(APIView):
                 ),
             )
 
+        if user.clerk_subject:
+            return Response(
+                {"detail": "Use Clerk sign-in for this account."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         tokens = create_token_pair(
             user=user,
             ip_address=get_client_ip(

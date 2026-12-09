@@ -205,3 +205,21 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .photo-selection { overflow-wrap: anywhere; font-size: .85rem; margin-top: 6px; }
 .photo-selection button { margin-left: 8px; }
 .profile-location { display: inline-flex; gap: 5px; align-items: center; margin-top: 5px; }
+
+.workspace-actions, .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 15px; }
+.footer-links a { font-size: .88rem; color: var(--green); }
+.footer-links a:hover { text-decoration: underline; }
+.legal-page { max-width: 740px; margin: 22px auto 40px; }
+.legal-page h1 { font-size: clamp(3rem, 7vw, 5rem); margin-bottom: 14px; }
+.legal-page h2 { margin-bottom: 6px; }
+.legal-page section { margin: 25px 0; }
+.listing-editor { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
+.business-editor .inline-check { display: flex; align-items: center; }
+.listing-copy { padding: 14px; }
+.listing-copy p { margin: 5px 0 10px; white-space: pre-wrap; }
+.business-catalog { max-width: 900px; }
+.business-catalog h2 { margin-bottom: 14px; }
+
+.location-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-bottom: 18px; }
+.location-filters label { display: grid; gap: 4px; }
+.location-filters select, .location-filters input { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 9px 10px; }

@@ -1,10 +1,13 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.functional import cached_property
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, permissions, serializers, status
+from rest_framework import generics, parsers, permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
@@ -14,7 +17,8 @@ from apps.messaging.services.messaging_service import create_customer_vendor_con
 from apps.saved_items.models import SavedStore
 from apps.stores.api.serializers import PublicStoreSerializer
 from apps.stores.api.views import public_stores
-from apps.stores.models import Store
+from apps.common.files.validators import validate_public_image
+from apps.stores.models import DirectoryListing, Store
 from apps.stores.services.store_service import create_store
 from apps.vendor_onboarding.models import VendorOnboardingApplication
 from apps.vendor_onboarding.services.onboarding_service import start_onboarding
@@ -170,9 +174,10 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "category", "short_description", "description",
             "city", "province", "website_url", "support_email", "support_phone",
+            "directory_type", "directory_submitted_at",
             "legal_name", "business_type", "registration_number", "logo", "banner", "status",
         ]
-        read_only_fields = ["id", "slug", "status"]
+        read_only_fields = ["id", "slug", "status", "directory_submitted_at"]
 
     def validate_name(self, name):
         if not slugify(name):
@@ -258,10 +263,10 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
                     support_email=data.get("support_email", ""),
                     support_phone=data.get("support_phone", ""),
                 )
-                for field in ("category", "short_description", "city", "province", "website_url"):
+                for field in ("category", "short_description", "city", "province", "website_url", "directory_type"):
                     if field in data:
                         setattr(store, field, data[field])
-                store.save(update_fields=["category", "short_description", "city", "province", "website_url"])
+                store.save(update_fields=["category", "short_description", "city", "province", "website_url", "directory_type"])
                 application = start_onboarding(vendor=vendor, user=owner)
                 application.business_description = store.description
                 application.website_url = store.website_url
@@ -303,3 +308,121 @@ class OwnedBusinessDetail(generics.RetrieveUpdateAPIView):
 
     def get_queryset(self):
         return owned_businesses(self.request.user)
+
+
+class DirectorySubmission(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Store.objects.none()
+    serializer_class = OwnedBusinessSerializer
+    throttle_scope = "directory_listing"
+
+    @extend_schema(request=None, responses={200: OwnedBusinessSerializer})
+    @transaction.atomic
+    def post(self, request, pk):
+        store = get_object_or_404(owned_businesses(request.user).select_for_update(of=("self",)), pk=pk)
+        if store.status != Store.Status.DRAFT:
+            raise ValidationError("Only draft businesses can be submitted.")
+        if not all((store.category_id, store.directory_type, store.city, store.province,
+                    store.description, store.support_phone or store.support_email)):
+            raise ValidationError("Add a store type, category, location, description and contact method before submitting.")
+        if store.directory_submitted_at is None:
+            store.directory_submitted_at = timezone.now()
+            store.save(update_fields=["directory_submitted_at"])
+        return Response(self.get_serializer(store).data)
+
+
+class PublicListingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DirectoryListing
+        fields = ["id", "name", "description", "listing_type", "price_type", "price", "image"]
+        read_only_fields = fields
+
+
+class ListingSerializer(PublicListingSerializer):
+    class Meta(PublicListingSerializer.Meta):
+        fields = PublicListingSerializer.Meta.fields + ["is_visible"]
+        read_only_fields = ["id"]
+
+    def validate_image(self, file):
+        if file:
+            try:
+                validate_public_image(file)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.messages) from exc
+        return file
+
+    def validate_description(self, description):
+        if len(description) > 2000:
+            raise serializers.ValidationError("Use 2,000 characters or fewer.")
+        return description
+
+    def validate(self, attrs):
+        kind = attrs.get("price_type", getattr(self.instance, "price_type", None))
+        price = attrs.get("price", getattr(self.instance, "price", None))
+        if kind == DirectoryListing.PriceType.QUOTE:
+            attrs["price"] = None
+        elif price is None or price < 0:
+            raise serializers.ValidationError({"price": "Enter a non-negative price."})
+        return attrs
+
+
+class PublicListingList(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    queryset = DirectoryListing.objects.none()
+    serializer_class = PublicListingSerializer
+
+    def get_queryset(self):
+        store = get_object_or_404(public_stores(), slug=self.kwargs["slug"])
+        return store.directory_listings.filter(is_visible=True)
+
+
+class OwnedListings:
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = DirectoryListing.objects.none()
+    serializer_class = ListingSerializer
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser]
+    throttle_scope = "directory_listing"
+
+    @cached_property
+    def store(self):
+        return get_object_or_404(owned_businesses(self.request.user), pk=self.kwargs["store_id"])
+
+    def get_queryset(self):
+        return self.store.directory_listings.all()
+
+    def save_listing(self, serializer, **kwargs):
+        previous = serializer.instance.image if serializer.instance else None
+        try:
+            with transaction.atomic():
+                listing = serializer.save(**kwargs)
+                if previous and previous.name != listing.image.name:
+                    transaction.on_commit(lambda: previous.storage.delete(previous.name), robust=True)
+        except DjangoValidationError as exc:
+            raise ValidationError({"image": exc.messages}) from exc
+
+
+class OwnedListingList(OwnedListings, generics.ListCreateAPIView):
+    def create(self, request, *args, **kwargs):
+        self.get_queryset()
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        store = Store.objects.select_for_update().get(pk=self.store.pk)
+        if store.directory_listings.count() >= 50:
+            raise ValidationError("A store can have up to 50 directory listings.")
+        self.save_listing(serializer, store=store)
+
+
+class OwnedListingDetail(OwnedListings, generics.RetrieveUpdateDestroyAPIView):
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def perform_update(self, serializer):
+        self.save_listing(serializer)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        image = instance.image
+        instance.delete()
+        if image:
+            transaction.on_commit(lambda: image.storage.delete(image.name), robust=True)

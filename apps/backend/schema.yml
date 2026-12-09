@@ -4,6 +4,31 @@ info:
   version: 1.0.0
   description: Backend API for the Mzansi Marketplace platform.
 paths:
+  /api/v1/auth/clerk/link/:
+    post:
+      operationId: v1_auth_clerk_link_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClerkLink'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClerkLink'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClerkLink'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
   /api/v1/auth/login/:
     post:
       operationId: v1_auth_login_create
@@ -22,6 +47,7 @@ paths:
               $ref: '#/components/schemas/Login'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -49,6 +75,7 @@ paths:
               $ref: '#/components/schemas/Logout'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -59,6 +86,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -85,6 +113,7 @@ paths:
               $ref: '#/components/schemas/PasswordChange'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -111,6 +140,7 @@ paths:
               $ref: '#/components/schemas/PasswordResetRequest'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -138,6 +168,7 @@ paths:
               $ref: '#/components/schemas/PasswordResetConfirm'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -165,6 +196,7 @@ paths:
               $ref: '#/components/schemas/Refresh'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -192,6 +224,7 @@ paths:
               $ref: '#/components/schemas/Register'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -219,6 +252,7 @@ paths:
               $ref: '#/components/schemas/VerifyEmail'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -245,6 +279,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -270,6 +305,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -295,6 +331,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -320,6 +357,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -345,6 +383,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -370,6 +409,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -384,6 +424,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -416,6 +457,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -437,6 +479,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -458,6 +501,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Cart'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -472,6 +516,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -493,6 +538,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -514,6 +560,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -537,6 +584,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -563,6 +611,7 @@ paths:
               $ref: '#/components/schemas/StartCheckout'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '201':
@@ -584,6 +633,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -605,6 +655,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -644,6 +695,7 @@ paths:
               $ref: '#/components/schemas/DigitalDownload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -665,6 +717,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -690,6 +743,7 @@ paths:
               $ref: '#/components/schemas/StartConversation'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -723,6 +777,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -755,6 +810,7 @@ paths:
               $ref: '#/components/schemas/Message'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '201':
@@ -776,6 +832,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -796,6 +853,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -811,6 +869,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -828,6 +887,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -853,6 +913,7 @@ paths:
               $ref: '#/components/schemas/OwnedBusiness'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '201':
@@ -874,6 +935,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -905,6 +967,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedOwnedBusiness'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -912,6 +975,200 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OwnedBusiness'
+          description: ''
+  /api/v1/directory/my-businesses/{id}/submit/:
+    post:
+      operationId: v1_directory_my_businesses_submit_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedBusiness'
+          description: ''
+  /api/v1/directory/my-businesses/{store_id}/listings/:
+    get:
+      operationId: v1_directory_my_businesses_listings_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedListingList'
+          description: ''
+    post:
+      operationId: v1_directory_my_businesses_listings_create
+      parameters:
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Listing'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Listing'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+          description: ''
+  /api/v1/directory/my-businesses/{store_id}/listings/{id}/:
+    get:
+      operationId: v1_directory_my_businesses_listings_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+          description: ''
+    patch:
+      operationId: v1_directory_my_businesses_listings_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedListing'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedListing'
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+          description: ''
+    delete:
+      operationId: v1_directory_my_businesses_listings_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/directory/stores/{slug}/listings/:
+    get:
+      operationId: v1_directory_stores_listings_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicListingList'
           description: ''
   /api/v1/disputes/{dispute_id}/evidence/:
     get:
@@ -926,6 +1183,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -954,6 +1212,7 @@ paths:
             schema:
               $ref: '#/components/schemas/EvidenceUpload'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -981,6 +1240,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1002,6 +1262,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1030,6 +1291,7 @@ paths:
             schema:
               $ref: '#/components/schemas/EvidenceUpload'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1057,6 +1319,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1078,6 +1341,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1100,6 +1364,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1134,6 +1399,7 @@ paths:
               $ref: '#/components/schemas/Notification'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1160,6 +1426,7 @@ paths:
               $ref: '#/components/schemas/Notification'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1207,6 +1474,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -1230,6 +1498,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -1252,6 +1521,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1274,6 +1544,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1301,6 +1572,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1330,6 +1602,7 @@ paths:
               $ref: '#/components/schemas/QuoteAttachmentUpload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '201':
@@ -1357,6 +1630,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1378,6 +1652,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1407,6 +1682,7 @@ paths:
               $ref: '#/components/schemas/RentalEvidenceUpload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1434,6 +1710,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1474,6 +1751,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -1514,6 +1792,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1535,6 +1814,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1564,6 +1844,7 @@ paths:
               $ref: '#/components/schemas/DigitalAssetUpload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1602,6 +1883,7 @@ paths:
             schema:
               $ref: '#/components/schemas/DigitalAsset'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1623,6 +1905,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1651,6 +1934,7 @@ paths:
             schema:
               $ref: '#/components/schemas/EvidenceUpload'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1678,6 +1962,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1699,6 +1984,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1721,6 +2007,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1755,6 +2042,7 @@ paths:
               $ref: '#/components/schemas/SellerInventory'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1816,6 +2104,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1838,6 +2127,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1860,6 +2150,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1889,6 +2180,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SellerOffering'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1922,6 +2214,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedSellerOffering'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -1950,6 +2243,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -1985,6 +2279,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SellerOffering'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2035,6 +2330,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2057,6 +2353,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2114,6 +2411,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2144,6 +2442,7 @@ paths:
               $ref: '#/components/schemas/VerificationDocumentUpload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '201':
@@ -2172,6 +2471,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2223,6 +2523,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2245,6 +2546,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2266,6 +2568,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2293,6 +2596,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2314,6 +2618,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2343,6 +2648,7 @@ paths:
               $ref: '#/components/schemas/RentalEvidenceUpload'
         required: true
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2370,6 +2676,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2404,6 +2711,7 @@ paths:
             schema:
               $ref: '#/components/schemas/RentalEvidenceDownload'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2425,6 +2733,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2447,6 +2756,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2477,6 +2787,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SellerStore'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2498,6 +2809,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -2524,6 +2836,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SellerStore'
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2545,6 +2858,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '204':
@@ -2562,6 +2876,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2584,6 +2899,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       responses:
         '200':
@@ -2600,12 +2916,20 @@ paths:
         name: category
         schema:
           type: string
+      - in: query
+        name: city
+        schema:
+          type: string
       - name: page
         required: false
         in: query
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: province
+        schema:
+          type: string
       - name: search
         required: false
         in: query
@@ -2615,6 +2939,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -2636,6 +2961,7 @@ paths:
       tags:
       - v1
       security:
+      - clerkBearer: []
       - bearerAuth: []
       - {}
       responses:
@@ -2659,6 +2985,9 @@ components:
         * `RESTRICTED` - Restricted
         * `SUSPENDED` - Suspended
         * `CLOSED` - Closed
+    BlankEnum:
+      enum:
+      - ''
     BusinessTypeEnum:
       enum:
       - SOLE_PROPRIETOR
@@ -2917,6 +3246,13 @@ components:
         * `COMPLETED` - Completed
         * `FAILED` - Failed
         * `EXPIRED` - Expired
+    ClerkLink:
+      type: object
+      properties:
+        legacy_password:
+          type: string
+          writeOnly: true
+          maxLength: 128
     Conversation:
       type: object
       properties:
@@ -3079,6 +3415,18 @@ components:
         * `ACTIVE` - Active
         * `REVOKED` - Revoked
         * `EXPIRED` - Expired
+    DirectoryTypeEnum:
+      enum:
+      - SHOP
+      - SERVICES
+      - RESTAURANT
+      - MIXED
+      type: string
+      description: |-
+        * `SHOP` - Shop
+        * `SERVICES` - Service business
+        * `RESTAURANT` - Food and hospitality
+        * `MIXED` - Products and services
     DocumentTypeEnum:
       enum:
       - OWNER_ID
@@ -3146,6 +3494,46 @@ components:
       - fields
       - method
       - url
+    Listing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+        listing_type:
+          $ref: '#/components/schemas/ListingTypeEnum'
+        price_type:
+          $ref: '#/components/schemas/PriceTypeEnum'
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+        is_visible:
+          type: boolean
+      required:
+      - id
+      - listing_type
+      - name
+      - price_type
+    ListingTypeEnum:
+      enum:
+      - PRODUCT
+      - SERVICE
+      type: string
+      description: |-
+        * `PRODUCT` - Product
+        * `SERVICE` - Service
     Login:
       type: object
       properties:
@@ -3450,6 +3838,15 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        directory_type:
+          oneOf:
+          - $ref: '#/components/schemas/DirectoryTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        directory_submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         legal_name:
           type: string
           maxLength: 255
@@ -3476,6 +3873,7 @@ components:
       required:
       - banner
       - category
+      - directory_submitted_at
       - id
       - logo
       - name
@@ -3550,6 +3948,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DigitalEntitlement'
+    PaginatedListingList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listing'
     PaginatedMessageList:
       type: object
       required:
@@ -3642,6 +4063,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OwnedBusiness'
+    PaginatedPublicListingList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicListing'
     PaginatedPublicOfferingList:
       type: object
       required:
@@ -3983,6 +4427,33 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedListing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+        listing_type:
+          $ref: '#/components/schemas/ListingTypeEnum'
+        price_type:
+          $ref: '#/components/schemas/PriceTypeEnum'
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+        is_visible:
+          type: boolean
     PatchedOwnedBusiness:
       type: object
       properties:
@@ -4027,6 +4498,15 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        directory_type:
+          oneOf:
+          - $ref: '#/components/schemas/DirectoryTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        directory_submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         legal_name:
           type: string
           maxLength: 255
@@ -4148,6 +4628,16 @@ components:
         * `FAILED` - Failed
         * `PARTIALLY_REFUNDED` - Partially Refunded
         * `REFUNDED` - Refunded
+    PriceTypeEnum:
+      enum:
+      - FIXED
+      - FROM
+      - QUOTE
+      type: string
+      description: |-
+        * `FIXED` - Fixed price
+        * `FROM` - Starting from
+        * `QUOTE` - Ask for a quote
     PricingTypeEnum:
       enum:
       - FIXED
@@ -4166,6 +4656,46 @@ components:
         * `VARIABLE` - Variable
         * `FREE` - Free
         * `PACKAGE` - Package
+    PublicListing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        listing_type:
+          allOf:
+          - $ref: '#/components/schemas/ListingTypeEnum'
+          readOnly: true
+        price_type:
+          allOf:
+          - $ref: '#/components/schemas/PriceTypeEnum'
+          readOnly: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+      required:
+      - description
+      - id
+      - image
+      - listing_type
+      - name
+      - price
+      - price_type
     PublicOffering:
       type: object
       properties:
@@ -4317,6 +4847,13 @@ components:
           readOnly: true
           nullable: true
           pattern: ^[-a-zA-Z0-9_]+$
+        directory_path:
+          type: string
+          readOnly: true
+        directory_type:
+          oneOf:
+          - $ref: '#/components/schemas/DirectoryTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         short_description:
           type: string
           maxLength: 300
@@ -4358,6 +4895,7 @@ components:
           maxLength: 32
       required:
       - category
+      - directory_path
       - id
       - name
       - slug
@@ -5305,6 +5843,10 @@ components:
       - verified
   securitySchemes:
     bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    clerkBearer:
       type: http
       scheme: bearer
       bearerFormat: JWT

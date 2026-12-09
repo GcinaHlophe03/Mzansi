@@ -88,6 +88,15 @@ class Store(models.Model):
         blank=True,
     )
 
+    class DirectoryType(models.TextChoices):
+        SHOP = "SHOP", "Shop"
+        SERVICES = "SERVICES", "Service business"
+        RESTAURANT = "RESTAURANT", "Food and hospitality"
+        MIXED = "MIXED", "Products and services"
+
+    directory_type = models.CharField(max_length=20, choices=DirectoryType.choices, blank=True)
+    directory_submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     city = models.CharField(max_length=150, blank=True)
     province = models.CharField(max_length=150, blank=True)
     website_url = models.URLField(blank=True)
@@ -307,3 +316,38 @@ class StoreOperatingHour(models.Model):
 class DirectoryPhoto(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     data = models.BinaryField(max_length=256 * 1024)
+
+
+class DirectoryListing(models.Model):
+    class Type(models.TextChoices):
+        PRODUCT = "PRODUCT", "Product"
+        SERVICE = "SERVICE", "Service"
+
+    class PriceType(models.TextChoices):
+        FIXED = "FIXED", "Fixed price"
+        FROM = "FROM", "Starting from"
+        QUOTE = "QUOTE", "Ask for a quote"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="directory_listings")
+    name = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    listing_type = models.CharField(max_length=12, choices=Type.choices)
+    price_type = models.CharField(max_length=12, choices=PriceType.choices)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    image = models.ImageField(
+        upload_to="directory/listings/", storage=store_photo_storage,
+        validators=[validate_public_image], blank=True,
+    )
+    is_visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(price_type="QUOTE", price__isnull=True)
+                           | Q(price_type__in=["FIXED", "FROM"], price__isnull=False, price__gte=0)),
+                name="directory_listing_valid_price",
+            ),
+        ]

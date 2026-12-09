@@ -4,6 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.catalog.models import Category
 from apps.stores.models import DirectoryPhoto, Store
 from apps.stores.services.store_service import create_store
 from apps.vendor_onboarding.models import VendorOnboardingApplication
@@ -124,3 +125,27 @@ class DirectoryTests(TestCase):
         self.client.force_authenticate(self.customer)
         edit = self.client.patch(f"/api/v1/directory/my-businesses/{business.pk}/", {"registration_number": "CHANGED"})
         self.assertEqual(edit.status_code, 400, edit.data)
+
+    def test_listings_and_clean_paths(self):
+        self.store.city = "Cape Town"
+        self.store.province = "Western Cape"
+        self.store.category = Category.objects.get(slug="professional-services-accounting-tax")
+        self.store.save()
+        profile = self.client.get(f"/api/v1/stores/{self.store.slug}/")
+        self.assertEqual(profile.data["directory_path"],
+                         f"/western-cape/cape-town/professional-services/accounting-tax/{self.store.slug}/")
+        private = f"/api/v1/directory/my-businesses/{self.store.pk}/listings/"
+        public = f"/api/v1/directory/stores/{self.store.slug}/listings/"
+        self.client.force_authenticate(self.outsider)
+        payload = {"name": "Tax consultation", "listing_type": "SERVICE", "price_type": "FIXED"}
+        self.assertEqual(self.client.post(private, payload, format="json").status_code, 404)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.post(private, payload, format="json").status_code, 400)
+        result = self.client.post(private, {**payload, "price": "250.00"}, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(public).data["results"][0]["price"], "250.00")
+        self.client.force_authenticate(self.owner)
+        result = self.client.patch(private + str(result.data["id"]) + "/", {"is_visible": False}, format="json")
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(self.client.get(public).data["count"], 0)

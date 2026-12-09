@@ -1,0 +1,45 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+
+
+@override_settings(CLERK_ISSUER="https://clerk.example.test", CLERK_ALLOWED_ORIGINS=["https://web.example.test"])
+class ClerkAccountTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    def token(self, origin="https://web.example.test"):
+        now = datetime.now(timezone.utc)
+        return jwt.encode({
+            "iss": "https://clerk.example.test", "sub": "user_clerk_account",
+            "azp": origin, "sid": "sess_1", "iat": now, "nbf": now,
+            "exp": now + timedelta(minutes=1),
+        }, self.key, algorithm="RS256", headers={"kid": "test"})
+
+    @patch("apps.accounts.api.clerk_views.get_clerk_profile", return_value=({}, "buyer@example.test"))
+    @patch("apps.accounts.clerk_auth.clerk_keys")
+    def test_existing_account_requires_password_and_wrong_origin_fails(self, keys, profile):
+        keys.return_value.get_signing_key_from_jwt.return_value = SimpleNamespace(key=self.key.public_key())
+        user = User.objects.create_user(email="buyer@example.test", password="KnownPassword123!")
+        client = APIClient()
+        route = "/api/v1/auth/clerk/link/"
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token("https://other.example.test"))
+        self.assertEqual(client.post(route, {}, format="json").status_code, 401)
+        profile.assert_not_called()
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token())
+        self.assertEqual(client.post(route, {}, format="json").status_code, 409)
+        self.assertEqual(client.post(route, {"legacy_password": "wrong"}, format="json").status_code, 409)
+        linked = client.post(route, {"legacy_password": "KnownPassword123!"}, format="json")
+        self.assertEqual(linked.status_code, 200, linked.data)
+        user.refresh_from_db()
+        self.assertEqual(user.clerk_subject, "user_clerk_account")
+        self.assertEqual(client.get("/api/v1/auth/me/").status_code, 200)

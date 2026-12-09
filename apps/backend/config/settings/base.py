@@ -252,6 +252,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.accounts.clerk_auth.ClerkAuthentication",
         (
             "apps.accounts.authentication."
             "MzansiJWTAuthentication"
@@ -540,3 +541,8 @@ PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()
 # Only store logos and covers use this backend. Existing object URLs and all
 # other media continue to use their configured storage aliases.
 DIRECTORY_DATABASE_PHOTOS = env.bool("DIRECTORY_DATABASE_PHOTOS", default=True)
+
+
+CLERK_ISSUER = env("CLERK_ISSUER", default="").rstrip("/")
+CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="")
+CLERK_ALLOWED_ORIGINS = env.list("CLERK_ALLOWED_ORIGINS", default=[])

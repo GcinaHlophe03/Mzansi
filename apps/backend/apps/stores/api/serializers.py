@@ -1,3 +1,5 @@
+from django.utils.text import slugify
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.stores.models import Store
@@ -17,6 +19,21 @@ class PublicStoreSerializer(
 
     category = serializers.SlugField(source="category.slug", read_only=True, allow_null=True)
 
+    directory_path = serializers.SerializerMethodField()
+
+    @extend_schema_field(str)
+    def get_directory_path(self, store):
+        fields = [slugify(store.province) or "south-africa", slugify(store.city) or "all-cities"]
+        if store.category_id:
+            category = store.category
+            if category.parent_id:
+                fields.extend([category.parent.slug, category.slug.removeprefix(category.parent.slug + "-")])
+            else:
+                fields.append(category.slug)
+        else:
+            fields.append("businesses")
+        return "/" + "/".join(fields + [store.slug]) + "/"
+
     class Meta:
         model = Store
 
@@ -25,6 +42,8 @@ class PublicStoreSerializer(
             "name",
             "slug",
             "category",
+            "directory_path",
+            "directory_type",
             "short_description",
             "description",
             "logo",
