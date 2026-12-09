@@ -12,13 +12,14 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { method = 'GET', body, token, signal } = {}) {
+export async function request(path, { method = 'GET', body, token, signal, keepalive } = {}) {
   const form = body instanceof FormData
   let response
   try {
     response = await fetch(base + path, {
       method,
       signal,
+      keepalive,
       headers: {
         Accept: 'application/json',
         ...(body !== undefined && !form && { 'Content-Type': 'application/json' }),

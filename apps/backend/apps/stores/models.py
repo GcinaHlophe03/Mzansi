@@ -95,7 +95,19 @@ class Store(models.Model):
         MIXED = "MIXED", "Products and services"
 
     directory_type = models.CharField(max_length=20, choices=DirectoryType.choices, blank=True)
+    class DirectoryReviewState(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        SUBMITTED = "SUBMITTED", "Submitted"
+        CHANGES = "CHANGES", "Changes requested"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
     directory_submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    directory_review_state = models.CharField(
+        max_length=12, choices=DirectoryReviewState.choices,
+        default=DirectoryReviewState.DRAFT, editable=False,
+    )
+    directory_review_note = models.TextField(blank=True, editable=False)
 
     city = models.CharField(max_length=150, blank=True)
     province = models.CharField(max_length=150, blank=True)
@@ -351,3 +363,19 @@ class DirectoryListing(models.Model):
                 name="directory_listing_valid_price",
             ),
         ]
+
+
+class DirectoryReview(models.Model):
+    class Decision(models.TextChoices):
+        APPROVED = "APPROVED", "Approved"
+        CHANGES = "CHANGES", "Changes requested"
+        REJECTED = "REJECTED", "Rejected"
+
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="directory_reviews")
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    decision = models.CharField(max_length=12, choices=Decision.choices)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]

@@ -233,3 +233,26 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .staff-form label { display: grid; gap: 5px; font-weight: 600; }
 .staff-form input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
 .review-row { align-items: flex-start; flex-wrap: wrap; }
+
+.activity-panel { padding: 18px; margin: 0 0 25px; border: 1px solid var(--line); border-radius: 14px; background: #fffefa; }
+.activity-panel select, .dashboard-heading select, .review-form select { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px; }
+.activity-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 7px; margin: 15px 0; }
+.activity-metrics button { display: grid; gap: 3px; text-align: start; padding: 10px; background: #f8f7f2; border: 1px solid var(--line); border-radius: 8px; }
+.activity-metrics button[aria-pressed=true] { background: #e5eddf; border-color: #73906b; }
+.activity-metrics strong { font-size: 1.35rem; }
+.activity-metrics span { font-size: .8rem; color: var(--subtle); }
+.activity-chart { height: 118px; display: flex; align-items: end; gap: 2px; border-bottom: 1px solid var(--line); }
+.activity-chart > div { flex: 1; min-width: 0; height: var(--activity-height); background: #426349; border-radius: 2px 2px 0 0; }
+.activity-axis { display: flex; justify-content: space-between; color: var(--subtle); font-size: .8rem; margin: 6px 0; }
+.activity-table summary { cursor: pointer; font-size: .85rem; }
+.activity-table table { margin-top: 8px; text-align: left; }
+.activity-table th, .activity-table td { padding: 3px 14px 3px 0; }
+.staff-application dl { display: grid; grid-template-columns: minmax(100px, 165px) minmax(0, 1fr); gap: 10px; }
+.staff-application dt { font-weight: 700; }
+.staff-application dd { margin: 0; color: var(--subtle); white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-photos { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.review-photos img { width: 150px; height: 105px; border-radius: 9px; }
+.review-form { max-width: 500px; }
+.review-form button { justify-self: start; }
+.review-history { margin-top: 18px; }
+.review-history time { color: var(--subtle); margin-left: 8px; font-size: .84rem; }

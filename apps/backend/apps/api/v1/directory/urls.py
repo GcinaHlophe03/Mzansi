@@ -1,14 +1,22 @@
 from django.urls import path
 
-from .dashboard import BusinessSummary, StaffPublish, StaffReviewList, StaffSummary
+from .activity import DirectoryActivity, StaffActivity
+from .dashboard import (
+    BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary,
+)
 
 from .views import (
-    ConversationList, FavoriteDetail, FavoriteList, MessageList,
+    ContactEvent, ConversationList, FavoriteDetail, FavoriteList, MessageList,
     OwnedBusinessDetail, OwnedBusinessList, DirectorySubmission,
     OwnedListingDetail, OwnedListingList, PublicListingList,
 )
 
 urlpatterns = [
+    path("dashboard/business/activity/", DirectoryActivity.as_view(), name="directory-business-activity"),
+    path("dashboard/admin/activity/", StaffActivity.as_view(), name="directory-staff-activity"),
+    path("dashboard/admin/reviews/<uuid:pk>/", StaffApplication.as_view(), name="directory-staff-application"),
+    path("dashboard/admin/reviews/<uuid:pk>/decision/", StaffDecision.as_view(), name="directory-staff-decision"),
+    path("stores/<slug:slug>/contact-event/", ContactEvent.as_view(), name="directory-contact-event"),
     path("dashboard/business/", BusinessSummary.as_view(), name="directory-business-summary"),
     path("dashboard/admin/", StaffSummary.as_view(), name="directory-staff-summary"),
     path("dashboard/admin/reviews/", StaffReviewList.as_view(), name="directory-staff-reviews"),

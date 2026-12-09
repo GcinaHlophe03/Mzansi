@@ -53,7 +53,7 @@ The site uses its own email/password and verification-code forms on top of Clerk
 
 - Business profile links follow `/province/city/category/subcategory/business/` when all fields are available. Profiles without a subcategory use a shorter link. Existing hash-based profile links still work. Keep the static host's single-page fallback enabled.
 - Owners can add product and service listings, choose fixed pricing, starting prices or quotes, upload a photo, and hide listings. These are directory entries with ZAR prices and no purchase action.
-- The **Submit for review** action puts a complete profile in Django admin's store queue. Staff still verify the business and activate the store before publication. Private verification documents and payout setup remain separate.
+- The **Submit for review** action puts a complete profile in Django admin's store queue. Staff open the application in the web admin dashboard and can approve and publish it, request changes, or reject it. Owners see review notes and can resubmit when changes were requested. Private verification documents and payout setup remain separate.
 - Privacy, terms, listing rules, and contact pages are in the footer. Set `VITE_SUPPORT_EMAIL` in Pages and review the legal copy against your operator identity, records retention, and POPIA processes before public launch.
 
 ### Adding items through Django admin
@@ -63,6 +63,11 @@ Use **Stores → Directory listings** for products and services that should appe
 ## Dashboards
 
 - **Business owners** open `/dashboard/business/` with their business account. The dashboard shows counts for live stores, drafts, submissions, and catalog listings. Owners can manage their own profiles, photos, listings, and inbox.
-- **Staff** open `/dashboard/admin/` with their existing Django staff credentials. The dashboard checks staff status and store permissions on the server. It shows submitted directory businesses and can publish a store only when its vendor is active and verified. Use the linked Django admin page for the underlying store record and vendor verification. Use a separate business account for the public Clerk flow.
+- **Staff** open `/dashboard/admin/` with their existing Django staff credentials. The dashboard checks staff status and store permissions on the server. Use Business Applications to see the submitted profile, photos, business details and review history, then approve, request changes or reject. Directory approval publishes the listing but does not change vendor verification or unlock marketplace payments. Staff need store change and vendor view permissions for a decision. Restricted, suspended or rejected vendors cannot receive directory approval. Use a separate business account for the public Clerk flow.
 
 The web app uses Clerk Core 3 via `@clerk/react`. For an existing deployment, leave the same Clerk keys and URLs in place, deploy the backend first, and rebuild the Cloudflare Pages site with the new lockfile. Verify custom sign-in and email confirmation against that Clerk instance.
+
+
+### Directory analytics
+
+Both dashboards offer daily charts with 7-, 30- and 90-day windows. Owner totals are scoped to their businesses. Profile views count profile requests, contact clicks count phone, email and website actions, and favorites count new saves. Conversations and messages use existing messaging records. Staff also see new account and store submission counts. Profile, contact and favorite events are measured from this release onward. These counts are activity, not unique visits, completed enquiries or sales.

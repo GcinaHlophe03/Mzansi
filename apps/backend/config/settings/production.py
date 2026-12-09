@@ -82,6 +82,7 @@ REST_FRAMEWORK = {
         "register": "10/hour",
         "clerk_link": "20/hour",
         "directory_listing": "60/hour",
+        "directory_event": "120/minute",
         "login": "20/minute",
         "refresh": "60/minute",
         "verify_email": "30/hour",

@@ -11,6 +11,8 @@ from rest_framework import generics, parsers, permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from apps.analytics.models import AnalyticsEvent
+from apps.analytics.services.analytics_service import record_directory_event
 from apps.catalog.models import Category
 from apps.messaging.models import Conversation, ConversationParticipant, Message
 from apps.messaging.services.messaging_service import create_customer_vendor_conversation, send_message
@@ -43,7 +45,9 @@ class FavoriteDetail(generics.GenericAPIView):
     @extend_schema(request=None, responses={204: None})
     def put(self, request, slug):
         store = get_object_or_404(public_stores(), slug=slug)
-        SavedStore.objects.get_or_create(user=request.user, store=store)
+        _, created = SavedStore.objects.get_or_create(user=request.user, store=store)
+        if created:
+            record_directory_event(event_type=AnalyticsEvent.EventType.DIRECTORY_FAVORITE, store=store)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(responses={204: None})
@@ -156,6 +160,18 @@ class MessageList(generics.ListAPIView):
         return Response(self.get_serializer(message).data, status=status.HTTP_201_CREATED)
 
 
+def missing_directory_details(store):
+    checks = {
+        "store type": store.directory_type,
+        "category": store.category_id,
+        "town or city": store.city.strip(),
+        "province": store.province.strip(),
+        "description": store.description.strip(),
+        "public email or phone": store.support_phone.strip() or store.support_email.strip(),
+    }
+    return [label for label, value in checks.items() if not value]
+
+
 class OwnedBusinessSerializer(serializers.ModelSerializer):
     category = serializers.SlugRelatedField(
         slug_field="slug", queryset=Category.objects.filter(is_active=True),
@@ -166,6 +182,7 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         source="vendor.registration_number", max_length=100,
         required=False, allow_blank=True, allow_null=True,
     )
+    missing_for_review = serializers.SerializerMethodField()
     logo = serializers.ImageField(read_only=True)
     banner = serializers.ImageField(read_only=True)
 
@@ -174,10 +191,13 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "category", "short_description", "description",
             "city", "province", "website_url", "support_email", "support_phone",
-            "directory_type", "directory_submitted_at",
+            "directory_type", "directory_submitted_at", "directory_review_state", "directory_review_note", "missing_for_review",
             "legal_name", "business_type", "registration_number", "logo", "banner", "status",
         ]
-        read_only_fields = ["id", "slug", "status", "directory_submitted_at"]
+        read_only_fields = ["id", "slug", "status", "directory_submitted_at", "directory_review_state", "directory_review_note"]
+
+    def get_missing_for_review(self, store) -> list[str]:
+        return missing_directory_details(store)
 
     def validate_name(self, name):
         if not slugify(name):
@@ -205,6 +225,9 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        instance = Store.objects.select_for_update().get(pk=instance.pk)
+        if instance.directory_review_state == Store.DirectoryReviewState.SUBMITTED:
+            raise serializers.ValidationError("This profile is under review. Wait for a decision before editing.")
         legal = validated_data.pop("vendor", {})
         if legal:
             vendor = Vendor.objects.select_for_update().get(pk=instance.vendor_id)
@@ -322,12 +345,15 @@ class DirectorySubmission(generics.GenericAPIView):
         store = get_object_or_404(owned_businesses(request.user).select_for_update(of=("self",)), pk=pk)
         if store.status != Store.Status.DRAFT:
             raise ValidationError("Only draft businesses can be submitted.")
-        if not all((store.category_id, store.directory_type, store.city, store.province,
-                    store.description, store.support_phone or store.support_email)):
-            raise ValidationError("Add a store type, category, location, description and contact method before submitting.")
-        if store.directory_submitted_at is None:
+        missing = missing_directory_details(store)
+        if missing:
+            raise ValidationError({"profile": "Complete these fields before submitting: " + ", ".join(missing) + "."})
+        if store.directory_review_state in (Store.DirectoryReviewState.APPROVED, Store.DirectoryReviewState.REJECTED):
+            raise ValidationError("This application is closed. Contact Mzansi support for help.")
+        if store.directory_review_state != Store.DirectoryReviewState.SUBMITTED:
             store.directory_submitted_at = timezone.now()
-            store.save(update_fields=["directory_submitted_at"])
+            store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
+            store.save(update_fields=["directory_submitted_at", "directory_review_state", "updated_at"])
         return Response(self.get_serializer(store).data)
 
 
@@ -426,3 +452,23 @@ class OwnedListingDetail(OwnedListings, generics.RetrieveUpdateDestroyAPIView):
         instance.delete()
         if image:
             transaction.on_commit(lambda: image.storage.delete(image.name), robust=True)
+
+
+class ContactEventSerializer(serializers.Serializer):
+    channel = serializers.ChoiceField(choices=["phone", "email", "website"])
+
+
+class ContactEvent(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+    queryset = Store.objects.none()
+    serializer_class = ContactEventSerializer
+    throttle_scope = "directory_event"
+
+    @extend_schema(responses={204: None})
+    def post(self, request, slug):
+        store = get_object_or_404(public_stores(), slug=slug)
+        data = self.get_serializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record_directory_event(event_type=AnalyticsEvent.EventType.DIRECTORY_CONTACT, store=store,
+                               metadata={"channel": data.validated_data["channel"]})
+        return Response(status=status.HTTP_204_NO_CONTENT)

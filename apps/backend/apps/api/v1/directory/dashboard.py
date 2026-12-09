@@ -1,14 +1,16 @@
 from django.db import transaction
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Category
 from apps.stores.exceptions import StorePublicationBlocked
-from apps.stores.models import DirectoryListing, Store
+from apps.stores.api.views import public_stores
+from apps.stores.models import DirectoryListing, DirectoryReview, Store
 from apps.stores.services.store_service import activate_store
 from apps.vendors.models import Vendor
 
@@ -16,7 +18,11 @@ from .views import owned_businesses
 
 
 def review_queue():
-    return Store.objects.filter(status=Store.Status.DRAFT, directory_submitted_at__isnull=False)
+    return Store.objects.filter(
+        status=Store.Status.DRAFT,
+        directory_submitted_at__isnull=False,
+        directory_review_state__in=[Store.DirectoryReviewState.DRAFT, Store.DirectoryReviewState.SUBMITTED],
+    )
 
 
 class StaffDirectoryPermission(permissions.IsAdminUser):
@@ -43,12 +49,9 @@ class BusinessSummary(APIView):
         stores = owned_businesses(request.user)
         return Response({
             "stores": stores.count(),
-            "drafts": stores.filter(status=Store.Status.DRAFT, directory_submitted_at__isnull=True).count(),
-            "submitted": stores.filter(status=Store.Status.DRAFT, directory_submitted_at__isnull=False).count(),
-            "live": stores.filter(
-                status=Store.Status.ACTIVE, vendor__status=Vendor.Status.ACTIVE,
-                vendor__verification_status=Vendor.VerificationStatus.VERIFIED,
-            ).count(),
+            "drafts": stores.filter(status=Store.Status.DRAFT).exclude(pk__in=review_queue().values("pk")).count(),
+            "submitted": stores.filter(pk__in=review_queue().values("pk")).count(),
+            "live": public_stores().filter(pk__in=stores.values("pk")).count(),
             "listings": DirectoryListing.objects.filter(store__in=stores).count(),
         })
 
@@ -66,10 +69,7 @@ class StaffSummary(APIView):
     def get(self, request):
         return Response({
             "submitted": review_queue().count(),
-            "live": Store.objects.filter(
-                status=Store.Status.ACTIVE, vendor__status=Vendor.Status.ACTIVE,
-                vendor__verification_status=Vendor.VerificationStatus.VERIFIED,
-            ).count(),
+            "live": public_stores().count(),
             "categories": Category.objects.filter(is_active=True).count(),
         })
 
@@ -83,7 +83,7 @@ class StaffReviewSerializer(serializers.ModelSerializer):
         model = Store
         fields = [
             "id", "name", "vendor_name", "city", "province", "short_description",
-            "description", "directory_submitted_at", "vendor_ready", "admin_url",
+            "description", "directory_submitted_at", "directory_review_state", "vendor_ready", "admin_url",
         ]
 
     def get_vendor_ready(self, store) -> bool:
@@ -104,7 +104,14 @@ class StaffReviewList(generics.ListAPIView):
     serializer_class = StaffReviewSerializer
 
     def get_queryset(self):
-        return review_queue().select_related("vendor").order_by("directory_submitted_at", "pk")
+        state = self.request.query_params.get("state", "SUBMITTED")
+        if state == "SUBMITTED":
+            queryset = review_queue()
+        elif state in {"APPROVED", "REJECTED", "CHANGES"}:
+            queryset = Store.objects.filter(directory_review_state=state)
+        else:
+            raise ValidationError({"state": "Choose submitted, approved, changes, or rejected."})
+        return queryset.select_related("vendor").order_by("-directory_submitted_at", "pk")
 
 
 class StaffPublish(generics.GenericAPIView):
@@ -120,4 +127,92 @@ class StaffPublish(generics.GenericAPIView):
             store = activate_store(store=store)
         except StorePublicationBlocked as exc:
             raise ValidationError({"store": str(exc)}) from exc
+        store.directory_review_state = Store.DirectoryReviewState.APPROVED
+        store.directory_review_note = ""
+        store.save(update_fields=["directory_review_state", "directory_review_note", "updated_at"])
+        DirectoryReview.objects.create(store=store, reviewer=request.user, decision=DirectoryReview.Decision.APPROVED)
+        return Response(self.get_serializer(store).data)
+
+
+class ReviewHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DirectoryReview
+        fields = ["decision", "note", "created_at"]
+
+
+class StaffApplicationSerializer(StaffReviewSerializer):
+    business_type = serializers.CharField(source="vendor.get_business_type_display", read_only=True)
+    registration_number = serializers.CharField(source="vendor.registration_number", read_only=True, allow_null=True)
+    category_name = serializers.CharField(source="category.name", read_only=True, allow_null=True)
+    reviews = ReviewHistorySerializer(source="directory_reviews", many=True, read_only=True)
+    can_decide = serializers.SerializerMethodField()
+
+    class Meta(StaffReviewSerializer.Meta):
+        fields = StaffReviewSerializer.Meta.fields + [
+            "business_type", "registration_number", "category_name", "website_url",
+            "support_email", "support_phone", "logo", "banner", "reviews", "can_decide",
+        ]
+
+    def get_can_decide(self, store) -> bool:
+        return (
+            self.context["request"].user.has_perm("stores.change_store")
+            and store.status == Store.Status.DRAFT
+            and store.directory_submitted_at is not None
+            and store.directory_review_state in (Store.DirectoryReviewState.DRAFT, Store.DirectoryReviewState.SUBMITTED)
+        )
+
+
+class StaffApplication(generics.RetrieveAPIView):
+    permission_classes = [StaffDirectoryPermission]
+    queryset = Store.objects.none()
+    serializer_class = StaffApplicationSerializer
+
+    def get_queryset(self):
+        if not self.request.user.has_perm("vendors.view_vendor"):
+            raise PermissionDenied("You need permission to view vendor details.")
+        return Store.objects.filter(directory_submitted_at__isnull=False).select_related(
+            "vendor", "category",
+        ).prefetch_related("directory_reviews")
+
+
+class DirectoryDecisionSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=DirectoryReview.Decision.choices)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def validate(self, data):
+        if data["decision"] != DirectoryReview.Decision.APPROVED and not data.get("note"):
+            raise serializers.ValidationError({"note": "Explain the decision so the owner knows what to do."})
+        return data
+
+
+class StaffDecision(generics.GenericAPIView):
+    permission_classes = [StaffDirectoryPermission]
+    queryset = Store.objects.none()
+    serializer_class = StaffApplicationSerializer
+
+    @extend_schema(request=DirectoryDecisionSerializer, responses=StaffApplicationSerializer)
+    @transaction.atomic
+    def post(self, request, pk):
+        if not request.user.has_perm("vendors.view_vendor"):
+            raise PermissionDenied("You need permission to view vendor details.")
+        body = DirectoryDecisionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        store = get_object_or_404(review_queue().select_for_update(), pk=pk)
+        vendor = Vendor.objects.select_for_update().get(pk=store.vendor_id)
+        decision = body.validated_data["decision"]
+        note = body.validated_data.get("note", "")
+        if decision == DirectoryReview.Decision.APPROVED:
+            if (
+                vendor.status not in (Vendor.Status.ACTIVE, Vendor.Status.DRAFT)
+                or vendor.verification_status == Vendor.VerificationStatus.REJECTED
+            ):
+                raise ValidationError({"store": "This vendor is restricted or has been rejected."})
+            store.status = Store.Status.ACTIVE
+            store.published_at = store.published_at or timezone.now()
+        store.directory_review_state = decision
+        store.directory_review_note = note
+        store.save(update_fields=[
+            "directory_review_state", "directory_review_note", "status", "published_at", "updated_at",
+        ])
+        DirectoryReview.objects.create(store=store, reviewer=request.user, decision=decision, note=note)
         return Response(self.get_serializer(store).data)

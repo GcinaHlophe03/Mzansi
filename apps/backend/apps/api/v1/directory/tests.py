@@ -179,3 +179,62 @@ class DirectoryTests(TestCase):
         self.assertEqual(published.status_code, 200, published.data)
         self.assertEqual(self.client.get(base + "admin/reviews/").data["count"], 0)
         self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)
+
+    def test_staff_can_review_and_publish_directory_only_without_verifying_vendor(self):
+        staff = User.objects.create_superuser(email="reviewer@example.test", password="Reviewer-test-123!")
+        self.store.status = Store.Status.DRAFT
+        self.store.directory_type = Store.DirectoryType.SERVICES
+        self.store.category = Category.objects.get(slug="professional-services")
+        self.store.city = "Durban"
+        self.store.province = "KwaZulu-Natal"
+        self.store.description = "Accounting services"
+        self.store.support_email = "directory@example.test"
+        self.store.save()
+        self.store.vendor.status = Vendor.Status.DRAFT
+        self.store.vendor.verification_status = Vendor.VerificationStatus.NOT_SUBMITTED
+        self.store.vendor.save()
+        submit = f"/api/v1/directory/my-businesses/{self.store.pk}/submit/"
+        application = f"/api/v1/directory/dashboard/admin/reviews/{self.store.pk}/"
+        decision = application + "decision/"
+
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.post(submit).status_code, 200)
+        self.assertEqual(self.client.get(application).status_code, 403)
+        self.client.force_authenticate(staff)
+        details = self.client.get(application)
+        self.assertEqual(details.data["support_email"], "directory@example.test")
+        self.assertEqual(self.client.post(decision, {"decision": "CHANGES"}, format="json").status_code, 400)
+        changes = self.client.post(decision, {"decision": "CHANGES", "note": "Add opening details."}, format="json")
+        self.assertEqual(changes.status_code, 200, changes.data)
+        self.assertEqual(changes.data["reviews"][0]["note"], "Add opening details.")
+
+        self.client.force_authenticate(self.owner)
+        stored = self.client.get(f"/api/v1/directory/my-businesses/{self.store.pk}/")
+        self.assertEqual(stored.data["directory_review_note"], "Add opening details.")
+        self.assertEqual(self.client.post(submit).status_code, 200)
+        self.client.force_authenticate(staff)
+        approved = self.client.post(decision, {"decision": "APPROVED"}, format="json")
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.assertEqual(len(approved.data["reviews"]), 2)
+        self.store.vendor.refresh_from_db()
+        self.assertEqual(self.store.vendor.verification_status, Vendor.VerificationStatus.NOT_SUBMITTED)
+        self.assertEqual(self.store.vendor.status, Vendor.Status.DRAFT)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)
+
+    def test_activity_counts_profile_contact_and_favorite_without_leaking_owner_scope(self):
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)
+        contact = f"/api/v1/directory/stores/{self.store.slug}/contact-event/"
+        self.assertEqual(self.client.post(contact, {"channel": "phone"}, format="json").status_code, 204)
+        self.client.force_authenticate(self.customer)
+        favorite = f"/api/v1/directory/favorites/{self.store.slug}/"
+        self.assertEqual(self.client.put(favorite).status_code, 204)
+        self.assertEqual(self.client.put(favorite).status_code, 204)
+        activity = "/api/v1/directory/dashboard/business/activity/?days=7"
+        self.assertEqual(self.client.get(activity).data["totals"]["views"], 0)
+        self.client.force_authenticate(self.owner)
+        result = self.client.get(activity)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(len(result.data["daily"]), 7)
+        for metric in ("views", "contact_clicks", "favorites_added"):
+            self.assertEqual(result.data["totals"][metric], 1)

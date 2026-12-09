@@ -7,18 +7,26 @@ from rest_framework import (
     viewsets,
 )
 
+from apps.analytics.models import AnalyticsEvent
+from apps.analytics.services.analytics_service import record_directory_event
+from rest_framework.response import Response
+
 from apps.offerings.models import Offering
 from apps.stores.api.serializers import (
     PublicStoreSerializer,
 )
 from apps.stores.models import Store
+from apps.vendors.models import Vendor
 
 
 def public_stores():
-    return Store.objects.filter(
-        status=Store.Status.ACTIVE,
-        vendor__status="ACTIVE",
-        vendor__verification_status="VERIFIED",
+    verified = Q(vendor__status=Vendor.Status.ACTIVE, vendor__verification_status=Vendor.VerificationStatus.VERIFIED)
+    directory_approved = Q(
+        directory_review_state=Store.DirectoryReviewState.APPROVED,
+        vendor__status__in=[Vendor.Status.DRAFT, Vendor.Status.ACTIVE],
+    ) & ~Q(vendor__verification_status=Vendor.VerificationStatus.REJECTED)
+    return Store.objects.filter(verified | directory_approved, status=Store.Status.ACTIVE).exclude(
+        directory_review_state__in=[Store.DirectoryReviewState.REJECTED, Store.DirectoryReviewState.CHANGES],
     ).select_related("vendor", "category__parent").order_by("name", "pk")
 
 
@@ -38,6 +46,11 @@ class PublicStoreViewSet(
 
     filter_backends = [filters.SearchFilter]
     search_fields = ["name", "short_description", "description", "vendor__trading_name", "city", "province"]
+
+    def retrieve(self, request, *args, **kwargs):
+        store = self.get_object()
+        record_directory_event(event_type=AnalyticsEvent.EventType.STORE_VIEW, store=store)
+        return Response(self.get_serializer(store).data)
 
     def get_queryset(self):
         stores = public_stores()

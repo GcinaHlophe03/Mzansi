@@ -4,6 +4,7 @@ import { ClerkProvider } from '@clerk/react'
 import { ClerkDialog, ClerkLinkDialog, ClerkTasks, useClerkSession } from './clerk'
 import { LegalPage } from './legal'
 import { AdminDashboard, SummaryCards } from './dashboard'
+import { ActivityPanel } from './activity'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
@@ -288,6 +289,7 @@ function BusinessWorkspace({ client, categories }) {
       ['Live stores', summary.data?.live], ['Drafts', summary.data?.drafts],
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
     ]}/>
+    <ActivityPanel client={client}/>
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
       <div className="workspace-actions"><a className="button outline" href="#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
@@ -297,11 +299,17 @@ function BusinessWorkspace({ client, categories }) {
     {!businesses.data && !businesses.error && <p role="status">Loading your businesses…</p>}
     {businesses.data?.results.length === 0 && !showForm && <div className="empty"><Store size={24}/><p>Add a business to create your first listing.</p></div>}
     {businesses.data?.results.map(store => <div className="owner-row" key={store.id}>
-      <div><strong>{store.name}</strong><p>{store.status === 'DRAFT' ? store.directory_submitted_at ? 'Submitted for review' : 'Draft · Unpublished' : store.status.toLowerCase()}</p></div>
+      <div><strong>{store.name}</strong><p>{store.status === 'DRAFT'
+        ? store.directory_review_state === 'CHANGES' ? 'Changes requested'
+          : store.directory_review_state === 'REJECTED' ? 'Application rejected'
+          : store.directory_submitted_at ? 'Submitted for review' : 'Draft · Unpublished'
+        : store.status.toLowerCase()}</p>{store.directory_review_note && <p>{store.directory_review_note}</p>}
+        {store.status === 'DRAFT' && ['DRAFT', 'CHANGES'].includes(store.directory_review_state) && store.missing_for_review?.length > 0 &&
+          <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
       <div className="workspace-actions">
-        <button className="button outline" onClick={() => open(store)}>Edit profile</button>
+        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
         <button className="button outline" onClick={() => setListingStore(store)}>Manage listings</button>
-        {store.status === 'DRAFT' && !store.directory_submitted_at && <button className="button dark" disabled={submitting === store.id} onClick={() => submit(store)}>Submit for review</button>}
+        {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
       </div>
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
@@ -564,6 +572,12 @@ function FavoriteButton({ store, saved, onFavorite }) {
     {error && <span className="favorite-error" role="alert">{error}</span>}</div>
 }
 
+function trackBusinessContact(slug, channel) {
+  request('/directory/stores/' + encodeURIComponent(slug) + '/contact-event/', {
+    method: 'POST', body: { channel }, keepalive: true,
+  }).catch(() => {})
+}
+
 function Business({ slug, onFavorite, onChat, saved }) {
   const page = usePage('/stores/' + slug + '/', request)
   const [error, setError] = useState('')
@@ -584,9 +598,9 @@ function Business({ slug, onFavorite, onChat, saved }) {
         {store.description && <p className="description">{store.description}</p>}
         <div className="actions">
           <button className="button coral" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await onChat(store) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><MessageCircle size={18}/> Message business</button>
-          {store.support_phone && <a className="button outline" href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}
-          {store.website_url && /^https?:\/\//i.test(store.website_url) && <a className="button outline" href={store.website_url} rel="noopener noreferrer" target="_blank">Visit website <ArrowRight size={16}/></a>}
-          {store.support_email && <a className="button outline" href={'mailto:' + store.support_email}><Mail size={17}/> Email</a>}
+          {store.support_phone && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'phone')} href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}
+          {store.website_url && /^https?:\/\//i.test(store.website_url) && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'website')} href={store.website_url} rel="noopener noreferrer" target="_blank">Visit website <ArrowRight size={16}/></a>}
+          {store.support_email && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'email')} href={'mailto:' + store.support_email}><Mail size={17}/> Email</a>}
         </div>
         {error && <p className="notice" role="alert">{error}</p>}
       </div>

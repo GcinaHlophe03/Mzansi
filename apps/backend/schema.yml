@@ -834,6 +834,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffSummary'
           description: ''
+  /api/v1/directory/dashboard/admin/activity/:
+    get:
+      operationId: v1_directory_dashboard_admin_activity_retrieve
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityResponse'
+          description: ''
   /api/v1/directory/dashboard/admin/reviews/:
     get:
       operationId: v1_directory_dashboard_admin_reviews_list
@@ -855,6 +879,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedStaffReviewList'
+          description: ''
+  /api/v1/directory/dashboard/admin/reviews/{id}/:
+    get:
+      operationId: v1_directory_dashboard_admin_reviews_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffApplication'
+          description: ''
+  /api/v1/directory/dashboard/admin/reviews/{id}/decision/:
+    post:
+      operationId: v1_directory_dashboard_admin_reviews_decision_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectoryDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectoryDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectoryDecision'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffApplication'
           description: ''
   /api/v1/directory/dashboard/admin/reviews/{id}/publish/:
     post:
@@ -892,6 +972,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BusinessSummary'
+          description: ''
+  /api/v1/directory/dashboard/business/activity/:
+    get:
+      operationId: v1_directory_dashboard_business_activity_retrieve
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityResponse'
           description: ''
   /api/v1/directory/favorites/:
     get:
@@ -1213,6 +1317,36 @@ paths:
       security:
       - clerkBearer: []
       - bearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/directory/stores/{slug}/contact-event/:
+    post:
+      operationId: v1_directory_stores_contact_event_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactEvent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactEvent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactEvent'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
       responses:
         '204':
           description: No response body
@@ -3059,6 +3193,21 @@ components:
         * `RESTRICTED` - Restricted
         * `SUSPENDED` - Suspended
         * `CLOSED` - Closed
+    ActivityResponse:
+      type: object
+      properties:
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+        daily:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - daily
+      - totals
     BlankEnum:
       enum:
       - ''
@@ -3256,6 +3405,16 @@ components:
       - id
       - name
       - slug
+    ChannelEnum:
+      enum:
+      - phone
+      - email
+      - website
+      type: string
+      description: |-
+        * `phone` - phone
+        * `email` - email
+        * `website` - website
     CheckoutPayment:
       type: object
       properties:
@@ -3346,6 +3505,13 @@ components:
           type: string
           writeOnly: true
           maxLength: 128
+    ContactEvent:
+      type: object
+      properties:
+        channel:
+          $ref: '#/components/schemas/ChannelEnum'
+      required:
+      - channel
     Conversation:
       type: object
       properties:
@@ -3379,6 +3545,16 @@ components:
       description: |-
         * `OPEN` - Open
         * `CLOSED` - Closed
+    DecisionEnum:
+      enum:
+      - APPROVED
+      - CHANGES
+      - REJECTED
+      type: string
+      description: |-
+        * `APPROVED` - Approved
+        * `CHANGES` - Changes requested
+        * `REJECTED` - Rejected
     DigitalAsset:
       type: object
       properties:
@@ -3508,6 +3684,30 @@ components:
         * `ACTIVE` - Active
         * `REVOKED` - Revoked
         * `EXPIRED` - Expired
+    DirectoryDecision:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        note:
+          type: string
+          maxLength: 1000
+      required:
+      - decision
+    DirectoryReviewStateEnum:
+      enum:
+      - DRAFT
+      - SUBMITTED
+      - CHANGES
+      - APPROVED
+      - REJECTED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `SUBMITTED` - Submitted
+        * `CHANGES` - Changes requested
+        * `APPROVED` - Approved
+        * `REJECTED` - Rejected
     DirectoryTypeEnum:
       enum:
       - SHOP
@@ -3940,6 +4140,18 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        directory_review_state:
+          allOf:
+          - $ref: '#/components/schemas/DirectoryReviewStateEnum'
+          readOnly: true
+        directory_review_note:
+          type: string
+          readOnly: true
+        missing_for_review:
+          type: array
+          items:
+            type: string
+          readOnly: true
         legal_name:
           type: string
           maxLength: 255
@@ -3966,9 +4178,12 @@ components:
       required:
       - banner
       - category
+      - directory_review_note
+      - directory_review_state
       - directory_submitted_at
       - id
       - logo
+      - missing_for_review
       - name
       - slug
       - status
@@ -4623,6 +4838,18 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        directory_review_state:
+          allOf:
+          - $ref: '#/components/schemas/DirectoryReviewStateEnum'
+          readOnly: true
+        directory_review_note:
+          type: string
+          readOnly: true
+        missing_for_review:
+          type: array
+          items:
+            type: string
+          readOnly: true
         legal_name:
           type: string
           maxLength: 255
@@ -5118,6 +5345,20 @@ components:
       required:
       - evidence_type
       - file
+    ReviewHistory:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - decision
     SellerInventory:
       type: object
       properties:
@@ -5770,6 +6011,102 @@ components:
         * `ACCEPTED` - Accepted
         * `REJECTED` - Rejected
         * `EXPIRED` - Expired
+    StaffApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        vendor_name:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          maxLength: 150
+        province:
+          type: string
+          maxLength: 150
+        short_description:
+          type: string
+          maxLength: 300
+        description:
+          type: string
+        directory_submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        directory_review_state:
+          allOf:
+          - $ref: '#/components/schemas/DirectoryReviewStateEnum'
+          readOnly: true
+        vendor_ready:
+          type: boolean
+          readOnly: true
+        admin_url:
+          type: string
+          readOnly: true
+        business_type:
+          type: string
+          readOnly: true
+        registration_number:
+          type: string
+          readOnly: true
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        website_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        support_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        support_phone:
+          type: string
+          maxLength: 32
+        logo:
+          type: string
+          format: uri
+          nullable: true
+        banner:
+          type: string
+          format: uri
+          nullable: true
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewHistory'
+          readOnly: true
+        can_decide:
+          type: boolean
+          readOnly: true
+      required:
+      - admin_url
+      - business_type
+      - can_decide
+      - category_name
+      - directory_review_state
+      - directory_submitted_at
+      - id
+      - name
+      - registration_number
+      - reviews
+      - vendor_name
+      - vendor_ready
     StaffReview:
       type: object
       properties:
@@ -5799,6 +6136,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        directory_review_state:
+          allOf:
+          - $ref: '#/components/schemas/DirectoryReviewStateEnum'
+          readOnly: true
         vendor_ready:
           type: boolean
           readOnly: true
@@ -5807,6 +6148,7 @@ components:
           readOnly: true
       required:
       - admin_url
+      - directory_review_state
       - directory_submitted_at
       - id
       - name
