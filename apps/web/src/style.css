@@ -373,7 +373,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
   .header-navigation.menu-open { display: grid; grid-column: 1 / -1; justify-content: stretch; gap: 10px; }
   .header-inner .header-navigation nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
   .header-inner .header-navigation nav a { min-height: 42px; }
-  .header-navigation .account-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+  .header-navigation .account-links { justify-content: flex-start; }
   .header-navigation > .account { justify-self: start; }
 }
 

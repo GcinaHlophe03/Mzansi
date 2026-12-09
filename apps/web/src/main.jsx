@@ -13,7 +13,7 @@ import { SupportThread } from './support'
 import { PromotionCarousel, PromotionEditor } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
-import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, LogOut, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Settings, Store, X } from 'lucide-react'
 import { request } from './api'
 import { useSession } from './session'
 import { usePage } from './use-page'
@@ -82,6 +82,7 @@ function App({ auth, AuthForm }) {
   const user = session?.user
   const favorites = usePage(user ? '/directory/favorites/' : null, authenticated, true)
   const wishlist = usePage(user ? '/directory/wishlist/' : null, authenticated, true)
+  const businessSummary = usePage(user ? '/directory/dashboard/business/' : null, authenticated)
   useEffect(() => {
     function navigate() {
       setRoute(currentRoute())
@@ -154,8 +155,18 @@ function App({ auth, AuthForm }) {
           <a href="/#wishlist" aria-current={active === 'wishlist' ? 'page' : undefined}><Bookmark size={18}/> Wishlist</a>
           <a href="/#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
         </nav>
-        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links"><a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a><a className="button outline" href="/#account">Account settings</a>{user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}<button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
-          <button className="button dark account" onClick={() => { setMenuOpen(false); showAuth() }}><CircleUserRound size={17}/> Sign in</button>}
+        {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links">
+          {businessSummary.data?.stores > 0 && <a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a>}
+          {user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}
+          <a className="icon-button" href="/#account" aria-label="Account settings" title="Account settings"
+            aria-current={active === 'account' ? 'page' : undefined}><Settings size={19} aria-hidden="true"/></a>
+          <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => {
+            setMenuOpen(false)
+            logout()
+          }}><LogOut size={19} aria-hidden="true"/></button>
+        </div> : <button className="button dark account" onClick={() => { setMenuOpen(false); showAuth() }}>
+          <CircleUserRound size={17}/> Sign in
+        </button>}
         </div>
       </div>
     </header>
@@ -169,7 +180,7 @@ function App({ auth, AuthForm }) {
         </section> :
         active === 'categories' ? <Categories page={categories}/> :
         active === 'my-business' ? <section className="inner-page business-dashboard"><h1>Business dashboard</h1>{user ?
-          <BusinessWorkspace client={authenticated} categories={categories}/> :
+          <BusinessWorkspace client={authenticated} categories={categories} summary={businessSummary}/> :
           <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} reportClient={user ? authenticated : null} reportSignIn={() => showAuth('login', businessLink(route.slice(9)))} saved={favorites.data?.results || []} wishlist={wishlist} toggleWishlist={toggleWishlist}/> :
         active === 'account' ? <section className="inner-page business-dashboard"><h1>Account settings</h1>{user ?
           <AccountForm key={user.id} page={account} client={authenticated}/> :
@@ -398,9 +409,8 @@ function Categories({ page, compact = false }) {
   </section>
 }
 
-function BusinessWorkspace({ client, categories }) {
+function BusinessWorkspace({ client, categories, summary }) {
   const businesses = usePage('/directory/my-businesses/', client)
-  const summary = usePage('/directory/dashboard/business/', client)
   const [editing, setEditing] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [editorVersion, setEditorVersion] = useState(0)
