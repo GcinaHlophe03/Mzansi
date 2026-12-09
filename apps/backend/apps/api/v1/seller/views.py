@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 from django.shortcuts import (
     get_object_or_404,
 )
@@ -238,16 +240,19 @@ class SellerStoreViewSet(
             raise_exception=True
         )
 
-        store = replace_store_image(
-            store=store,
-            field_name="logo",
-            file=(
-                serializer
-                .validated_data[
-                    "file"
-                ]
-            ),
-        )
+        try:
+            store = replace_store_image(
+                store=store,
+                field_name="logo",
+                file=(
+                    serializer
+                    .validated_data[
+                        "file"
+                    ]
+                ),
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
 
         return response.Response(
             SellerStoreSerializer(
@@ -306,16 +311,19 @@ class SellerStoreViewSet(
             raise_exception=True
         )
 
-        store = replace_store_image(
-            store=store,
-            field_name="banner",
-            file=(
-                serializer
-                .validated_data[
-                    "file"
-                ]
-            ),
-        )
+        try:
+            store = replace_store_image(
+                store=store,
+                field_name="banner",
+                file=(
+                    serializer
+                    .validated_data[
+                        "file"
+                    ]
+                ),
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
 
         return response.Response(
             SellerStoreSerializer(

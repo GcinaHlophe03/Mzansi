@@ -1,8 +1,10 @@
+from urllib.parse import urlsplit
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.stores.models import Store
+from apps.stores.models import DirectoryPhoto, Store
 from apps.stores.services.store_service import create_store
 from apps.vendor_onboarding.models import VendorOnboardingApplication
 from apps.vendors.models import Vendor, VendorMembership
@@ -96,7 +98,15 @@ class DirectoryTests(TestCase):
         image = SimpleUploadedFile("logo.png", file.getvalue(), content_type="image/png")
         upload = self.client.post(f"/api/v1/seller/stores/{business.pk}/logo/", {"file": image}, format="multipart")
         self.assertEqual(upload.status_code, 200, upload.data)
-        self.assertTrue(upload.data["logo"])
+        photo_url = urlsplit(upload.data["logo"])
+        self.assertTrue(photo_url.path.startswith("/directory-photos/"))
+        self.assertEqual(DirectoryPhoto.objects.count(), 1)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(photo_url.path).status_code, 404)
+        served = self.client.get(f"{photo_url.path}?{photo_url.query}")
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(served["Content-Type"], "image/webp")
+        self.assertEqual(Image.open(BytesIO(served.content)).size, (32, 32))
 
         self.client.force_authenticate(self.outsider)
         edit = self.client.patch(f"/api/v1/directory/my-businesses/{business.pk}/", {"name": "Changed"})

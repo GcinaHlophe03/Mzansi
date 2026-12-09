@@ -536,3 +536,7 @@ PAYFAST_SANDBOX = env.bool("PAYFAST_SANDBOX", default=True)
 PAYFAST_MERCHANT_ID = env("PAYFAST_MERCHANT_ID", default="").strip()
 PAYFAST_MERCHANT_KEY = env("PAYFAST_MERCHANT_KEY", default="").strip()
 PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()
+
+# Only store logos and covers use this backend. Existing object URLs and all
+# other media continue to use their configured storage aliases.
+DIRECTORY_DATABASE_PHOTOS = env.bool("DIRECTORY_DATABASE_PHOTOS", default=True)

@@ -231,7 +231,7 @@ function BusinessWorkspace({ client, categories }) {
     {!businesses.data && !businesses.error && <p role="status">Loading your businesses…</p>}
     {businesses.data?.results.length === 0 && !showForm && <div className="empty"><Store size={24}/><p>Add a business to create your first listing.</p></div>}
     {businesses.data?.results.map(store => <div className="owner-row" key={store.id}>
-      <div><strong>{store.name}</strong><p>{store.status === 'DRAFT' ? 'Draft · Pending review' : store.status.toLowerCase()}</p></div>
+      <div><strong>{store.name}</strong><p>{store.status === 'DRAFT' ? 'Draft · Unpublished' : store.status.toLowerCase()}</p></div>
       <button className="button outline" onClick={() => open(store)}>Edit profile</button>
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}

@@ -10,9 +10,7 @@ from apps.common.files.paths import (
     store_banner_upload_path,
     store_logo_upload_path,
 )
-from apps.common.files.storage import (
-    public_storage,
-)
+from apps.stores.photo_storage import store_photo_storage
 from apps.common.files.validators import (
     validate_public_image,
 )
@@ -107,7 +105,7 @@ class Store(models.Model):
     upload_to=(
         store_logo_upload_path
     ),
-    storage=public_storage,
+    storage=store_photo_storage,
     validators=[
         validate_public_image,
     ],
@@ -119,7 +117,7 @@ class Store(models.Model):
     upload_to=(
         store_banner_upload_path
     ),
-    storage=public_storage,
+    storage=store_photo_storage,
     validators=[
         validate_public_image,
     ],
@@ -305,3 +303,7 @@ class StoreOperatingHour(models.Model):
             f"{self.store.name} - "
             f"{self.get_weekday_display()}"
         )
+
+class DirectoryPhoto(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    data = models.BinaryField(max_length=256 * 1024)

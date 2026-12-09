@@ -13,7 +13,11 @@ from drf_spectacular.views import (
 )
 
 
+from apps.stores.api.photos import directory_photo
+
+
 urlpatterns = [
+    path("directory-photos/<uuid:photo_id>/", directory_photo, name="directory-photo"),
     path(
         "admin/",
         admin.site.urls,

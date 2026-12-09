@@ -33,10 +33,10 @@ Choose **Business** when creating an account, or open **My business** from any s
 
 ### Render business images
 
-The logo and cover fields must contain files uploaded to the storage bucket used by the Render service. Files uploaded to a local development bucket are separate. For an existing broken image, replace it under **My business → Edit profile** or upload it from Django admin connected to Render.
+New directory logos and covers are converted to web-sized WebP images and stored in PostgreSQL by default. They use signed URLs served by Django. Deploy the stores migration before testing new uploads. You can replace a missing or broken photo under **My business → Edit profile** or from Django admin.
 
-The public media storage uses `S3_PUBLIC_BUCKET`, with `S3_ENDPOINT_URL` and the matching storage credentials where required. A web image URL returning 403 usually means direct reads are unavailable. On Render, enable `S3_PUBLIC_SIGNED_URLS=True` if the bucket should remain private and your S3 provider supports presigned GET requests. The app's storage credentials need read and write access to that bucket. If you use a public CDN or a public R2 custom domain, set `S3_PUBLIC_CUSTOM_DOMAIN` to its hostname only. That hostname takes precedence over signed URLs. Neither setting repairs a missing object, which needs to be uploaded again.
+Existing photos saved to object storage still use the original storage backend. Those files need to exist in the bucket associated with Render. If an old object URL returns 403, re-upload the image or restore access to the original bucket. To store new logos and covers on a configured object storage provider, set `DIRECTORY_DATABASE_PHOTOS=False`. That does not migrate previously stored photos. The public storage options are `S3_PUBLIC_BUCKET`, the provider's `S3_ENDPOINT_URL` and credentials, and either `S3_PUBLIC_SIGNED_URLS=True` or `S3_PUBLIC_CUSTOM_DOMAIN` for a public hostname.
 
 The website tries the available business photos and then uses a bundled fallback if an image fails to load.
 
-For local development, logo and cover uploads default to the Django filesystem under `apps/backend/media/public` when `S3_ENDPOINT_URL` is unset. Set `DEV_LOCAL_PUBLIC_MEDIA=True` to explicitly use local storage. Render continues to use its configured object storage.
+If testing the object-storage mode locally, set `DIRECTORY_DATABASE_PHOTOS=False`. With no local S3 endpoint configured, development serves public files under `apps/backend/media/public`. Private verification documents and other media are separate from database-backed directory photos.

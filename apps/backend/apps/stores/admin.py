@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db import transaction
 
 from .models import (
     Store,
@@ -62,6 +63,18 @@ class StoreAdmin(admin.ModelAdmin):
         }),
         ("Record", {"fields": ("id", "created_by", "created_at", "updated_at", "published_at")}),
     )
+
+    def save_model(self, request, obj, form, change):
+        previous = Store.objects.filter(pk=obj.pk).only("logo", "banner").first() if change else None
+        super().save_model(request, obj, form, change)
+        if previous:
+            for field in ("logo", "banner"):
+                old = getattr(previous, field)
+                if old and old.name != getattr(obj, field).name:
+                    transaction.on_commit(
+                        lambda storage=old.storage, name=old.name: storage.delete(name),
+                        robust=True,
+                    )
 
     inlines = [
         StoreOperatingHourInline,
