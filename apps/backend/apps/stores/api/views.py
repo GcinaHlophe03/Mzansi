@@ -37,7 +37,7 @@ class PublicStoreViewSet(
     lookup_field = "slug"
 
     filter_backends = [filters.SearchFilter]
-    search_fields = ["name", "short_description", "description", "vendor__trading_name"]
+    search_fields = ["name", "short_description", "description", "vendor__trading_name", "city", "province"]
 
     def get_queryset(self):
         stores = public_stores()

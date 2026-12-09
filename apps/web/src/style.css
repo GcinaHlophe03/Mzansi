@@ -191,3 +191,17 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
   nav a svg { width: 15px; }
   .category-cover { height: 115px; }
 }
+
+.business-form-section { min-width: 0; display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.business-form-section legend { padding: 0 6px; font-weight: 700; }
+.business-form-section input { min-width: 0; }
+.business-form-section .owner-media { margin: 0; }
+.owner-media-image.banner { height: 120px; }
+.owner-media-image.logo { height: 120px; width: 100%; }
+.owner-media-image.logo img { object-fit: contain; }
+.photo-picker { min-width: 0; }
+.photo-picker-label > span:not(.owner-media-image) { display: flex; align-items: center; gap: 7px; }
+.photo-picker input { width: 100%; }
+.photo-selection { overflow-wrap: anywhere; font-size: .85rem; margin-top: 6px; }
+.photo-selection button { margin-left: 8px; }
+.profile-location { display: inline-flex; gap: 5px; align-items: center; margin-top: 5px; }

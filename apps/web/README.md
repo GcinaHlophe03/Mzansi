@@ -29,7 +29,7 @@ Auth uses the backend's JWT endpoints. The web app keeps session tokens in brows
 
 The categories migration adds nine starter categories and preserves existing category records. New businesses choose a category when they submit a listing. In Django admin, set **Category** on existing stores that have no category. Older stores can also be found through an active offering in a matching category.
 
-Choose **Business** when creating an account, or open **My business** from any signed-in account. Create the profile first, then upload a logo and cover. A new listing starts as a draft. In Django admin, review the vendor and mark it active and verified, then activate the store when its listing is ready. The owner can edit the draft and upload media before publication.
+Choose **Business** when creating an account, or open **My business** from any signed-in account. Enter public listing details, location and contact information, and legal vendor details. Choose a logo and cover before saving and check the previews. The website saves the draft first and uploads the selected images. If one upload fails, keep the form open and save again to retry it. A new listing and its separate vendor onboarding application start as drafts. Saving a directory draft is separate from submitting identity documents or applying for payout approval. In Django admin, review the vendor and mark it active and verified, then activate the store when its listing is ready. The owner can edit the draft and upload media before publication.
 
 ### Render business images
 
@@ -38,3 +38,5 @@ The logo and cover fields must contain files uploaded to the storage bucket used
 The public media storage uses `S3_PUBLIC_BUCKET`, with `S3_ENDPOINT_URL` and the matching storage credentials where required. A web image URL returning 403 usually means direct reads are unavailable. On Render, enable `S3_PUBLIC_SIGNED_URLS=True` if the bucket should remain private and your S3 provider supports presigned GET requests. The app's storage credentials need read and write access to that bucket. If you use a public CDN or a public R2 custom domain, set `S3_PUBLIC_CUSTOM_DOMAIN` to its hostname only. That hostname takes precedence over signed URLs. Neither setting repairs a missing object, which needs to be uploaded again.
 
 The website tries the available business photos and then uses a bundled fallback if an image fails to load.
+
+For local development, logo and cover uploads default to the Django filesystem under `apps/backend/media/public` when `S3_ENDPOINT_URL` is unset. Set `DEV_LOCAL_PUBLIC_MEDIA=True` to explicitly use local storage. Render continues to use its configured object storage.

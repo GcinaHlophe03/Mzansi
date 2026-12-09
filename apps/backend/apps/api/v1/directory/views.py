@@ -16,7 +16,9 @@ from apps.stores.api.serializers import PublicStoreSerializer
 from apps.stores.api.views import public_stores
 from apps.stores.models import Store
 from apps.stores.services.store_service import create_store
-from apps.vendors.models import VendorMembership
+from apps.vendor_onboarding.models import VendorOnboardingApplication
+from apps.vendor_onboarding.services.onboarding_service import start_onboarding
+from apps.vendors.models import Vendor, VendorMembership
 from apps.vendors.services.vendor_service import create_vendor
 
 
@@ -154,13 +156,22 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
     category = serializers.SlugRelatedField(
         slug_field="slug", queryset=Category.objects.filter(is_active=True),
     )
+    legal_name = serializers.CharField(source="vendor.legal_name", max_length=255, required=False)
+    business_type = serializers.ChoiceField(source="vendor.business_type", choices=Vendor.BusinessType.choices, required=False)
+    registration_number = serializers.CharField(
+        source="vendor.registration_number", max_length=100,
+        required=False, allow_blank=True, allow_null=True,
+    )
     logo = serializers.ImageField(read_only=True)
     banner = serializers.ImageField(read_only=True)
 
     class Meta:
         model = Store
-        fields = ["id", "name", "slug", "category", "description", "support_email",
-                  "support_phone", "logo", "banner", "status"]
+        fields = [
+            "id", "name", "slug", "category", "short_description", "description",
+            "city", "province", "website_url", "support_email", "support_phone",
+            "legal_name", "business_type", "registration_number", "logo", "banner", "status",
+        ]
         read_only_fields = ["id", "slug", "status"]
 
     def validate_name(self, name):
@@ -173,7 +184,62 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Use 2,000 characters or fewer.")
         return description
 
+    def validate_website_url(self, url):
+        if url and not url.lower().startswith(("https://", "http://")):
+            raise serializers.ValidationError("Enter a website starting with https:// or http://.")
+        return url
+
+    def validate(self, attrs):
+        legal = attrs.get("vendor", {})
+        if "registration_number" in legal:
+            legal["registration_number"] = legal["registration_number"] or None
+        if self.instance and self.instance.vendor.verification_status == Vendor.VerificationStatus.VERIFIED:
+            if any(value != getattr(self.instance.vendor, field) for field, value in legal.items()):
+                raise serializers.ValidationError({"legal_name": "Contact support to update the legal details of a verified business."})
+        return attrs
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        legal = validated_data.pop("vendor", {})
+        if legal:
+            vendor = Vendor.objects.select_for_update().get(pk=instance.vendor_id)
+            changes = {field: value for field, value in legal.items() if getattr(vendor, field) != value}
+            if changes and vendor.verification_status == Vendor.VerificationStatus.VERIFIED:
+                raise serializers.ValidationError({"legal_name": "Contact support to update the legal details of a verified business."})
+            self.save_legal_details(vendor, changes)
+        store = super().update(instance, validated_data)
+        if {"description", "website_url", "category"} & validated_data.keys():
+            VendorOnboardingApplication.objects.filter(
+                vendor_id=store.vendor_id,
+                is_current=True,
+                status__in=[
+                    VendorOnboardingApplication.Status.DRAFT,
+                    VendorOnboardingApplication.Status.ACTION_REQUIRED,
+                ],
+            ).update(
+                business_description=store.description,
+                website_url=store.website_url,
+                industry=store.category.name if store.category else "",
+            )
+        return store
+
+    def save_legal_details(self, vendor, changes):
+        if not changes:
+            return
+        try:
+            with transaction.atomic():
+                for field, value in changes.items():
+                    setattr(vendor, field, value)
+                vendor.save(update_fields=[*changes, "updated_at"])
+        except IntegrityError as exc:
+            if changes.get("registration_number") and Vendor.objects.exclude(pk=vendor.pk).filter(
+                registration_number=changes["registration_number"],
+            ).exists():
+                raise serializers.ValidationError({"registration_number": "This registration number is already in use."}) from exc
+            raise
+
     def create(self, data):
+        legal = data.pop("vendor", {})
         owner = self.context["request"].user
         name = data["name"]
         try:
@@ -181,17 +247,31 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
                 get_user_model().objects.select_for_update(no_key=True).only("pk").get(pk=owner.pk)
                 if owned_businesses(owner).filter(name__iexact=name).exists():
                     raise serializers.ValidationError({"name": "You already have a listing with this name."})
-                vendor = create_vendor(owner=owner, legal_name=name, trading_name=name)
+                vendor = create_vendor(
+                    owner=owner, legal_name=legal.pop("legal_name", name), trading_name=name,
+                    support_email=data.get("support_email", ""), support_phone=data.get("support_phone", ""),
+                    **legal,
+                )
                 store = create_store(
                     vendor=vendor, created_by=owner, name=name,
                     description=data.get("description", ""),
                     support_email=data.get("support_email", ""),
                     support_phone=data.get("support_phone", ""),
                 )
-                store.category = data["category"]
-                store.save(update_fields=["category"])
+                for field in ("category", "short_description", "city", "province", "website_url"):
+                    if field in data:
+                        setattr(store, field, data[field])
+                store.save(update_fields=["category", "short_description", "city", "province", "website_url"])
+                application = start_onboarding(vendor=vendor, user=owner)
+                application.business_description = store.description
+                application.website_url = store.website_url
+                application.industry = store.category.name
+                application.save(update_fields=["business_description", "website_url", "industry", "updated_at"])
                 return store
         except IntegrityError as exc:
+            registration_number = legal.get("registration_number")
+            if registration_number and Vendor.objects.filter(registration_number=registration_number).exists():
+                raise serializers.ValidationError({"registration_number": "This registration number is already in use."}) from exc
             if Store.objects.filter(slug=slugify(name)).exists():
                 raise serializers.ValidationError({"name": "Try saving again. A matching listing was just created."}) from exc
             raise
@@ -201,7 +281,7 @@ def owned_businesses(user):
     memberships = VendorMembership.objects.filter(
         user=user, role=VendorMembership.Role.OWNER, status=VendorMembership.Status.ACTIVE,
     )
-    return Store.objects.filter(vendor_id__in=memberships.values("vendor_id")).select_related("category").order_by("name", "pk")
+    return Store.objects.filter(vendor_id__in=memberships.values("vendor_id")).select_related("category", "vendor").order_by("name", "pk")
 
 
 class OwnedBusinessList(generics.ListCreateAPIView):

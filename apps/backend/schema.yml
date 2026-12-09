@@ -3422,8 +3422,24 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         category:
           type: string
+        short_description:
+          type: string
+          maxLength: 300
         description:
           type: string
+        city:
+          type: string
+          maxLength: 150
+        province:
+          type: string
+          maxLength: 150
+        website_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
         support_email:
           oneOf:
           - type: string
@@ -3434,6 +3450,15 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        legal_name:
+          type: string
+          maxLength: 255
+        business_type:
+          $ref: '#/components/schemas/BusinessTypeEnum'
+        registration_number:
+          type: string
+          nullable: true
+          maxLength: 100
         logo:
           type: string
           format: uri
@@ -3974,8 +3999,24 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         category:
           type: string
+        short_description:
+          type: string
+          maxLength: 300
         description:
           type: string
+        city:
+          type: string
+          maxLength: 150
+        province:
+          type: string
+          maxLength: 150
+        website_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
         support_email:
           oneOf:
           - type: string
@@ -3986,6 +4027,15 @@ components:
         support_phone:
           type: string
           maxLength: 32
+        legal_name:
+          type: string
+          maxLength: 255
+        business_type:
+          $ref: '#/components/schemas/BusinessTypeEnum'
+        registration_number:
+          type: string
+          nullable: true
+          maxLength: 100
         logo:
           type: string
           format: uri
@@ -4283,6 +4333,19 @@ components:
         vendor_name:
           type: string
           readOnly: true
+        city:
+          type: string
+          maxLength: 150
+        province:
+          type: string
+          maxLength: 150
+        website_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
         support_email:
           oneOf:
           - type: string

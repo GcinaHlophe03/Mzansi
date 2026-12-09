@@ -49,6 +49,20 @@ class StoreAdmin(admin.ModelAdmin):
         "published_at",
     )
 
+    fieldsets = (
+        ("Directory listing", {
+            "fields": ("vendor", "name", "slug", "category", "short_description", "description"),
+        }),
+        ("Photos", {"fields": ("logo", "banner")}),
+        ("Public contact and location", {
+            "fields": ("city", "province", "website_url", "support_email", "support_phone"),
+        }),
+        ("Publication and policies", {
+            "fields": ("status", "is_primary", "return_policy", "shipping_policy", "service_policy"),
+        }),
+        ("Record", {"fields": ("id", "created_by", "created_at", "updated_at", "published_at")}),
+    )
+
     inlines = [
         StoreOperatingHourInline,
     ]

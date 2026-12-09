@@ -30,6 +30,9 @@ class PublicStoreSerializer(
             "logo",
             "banner",
             "vendor_name",
+            "city",
+            "province",
+            "website_url",
             "support_email",
             "support_phone",
         ]

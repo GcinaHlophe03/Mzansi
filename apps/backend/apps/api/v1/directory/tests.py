@@ -4,6 +4,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.stores.models import Store
 from apps.stores.services.store_service import create_store
+from apps.vendor_onboarding.models import VendorOnboardingApplication
 from apps.vendors.models import Vendor, VendorMembership
 from apps.vendors.services.vendor_service import create_vendor
 
@@ -74,12 +75,20 @@ class DirectoryTests(TestCase):
 
         self.client.force_authenticate(self.customer)
         payload = {"name": "Directory Accounting", "category": "professional-services",
-                   "description": "Bookkeeping for local businesses."}
+                   "description": "Bookkeeping for local businesses.", "short_description": "Local bookkeeping",
+                   "city": "Durban", "province": "KwaZulu-Natal", "website_url": "https://example.com/",
+                   "legal_name": "Directory Accounting Pty Ltd", "business_type": "PRIVATE_COMPANY",
+                   "registration_number": "DIR-000001"}
         created = self.client.post("/api/v1/directory/my-businesses/", payload)
         self.assertEqual(created.status_code, 201, created.data)
         self.assertEqual(created.data["status"], "DRAFT")
         slug = created.data["slug"]
         business = Store.objects.get(slug=slug)
+        self.assertEqual(business.city, "Durban")
+        self.assertEqual(business.vendor.legal_name, "Directory Accounting Pty Ltd")
+        application = VendorOnboardingApplication.objects.get(vendor=business.vendor)
+        self.assertEqual(application.status, VendorOnboardingApplication.Status.DRAFT)
+        self.assertEqual(application.industry, "Professional Services")
         self.assertEqual(self.client.get(f"/api/v1/stores/{slug}/").status_code, 404)
 
         file = BytesIO()
@@ -100,3 +109,8 @@ class DirectoryTests(TestCase):
         business.save()
         results = self.client.get("/api/v1/stores/", {"category": "professional-services"}).data["results"]
         self.assertEqual([item["slug"] for item in results], [slug])
+        self.assertEqual(results[0]["city"], "Durban")
+        self.assertNotIn("registration_number", results[0])
+        self.client.force_authenticate(self.customer)
+        edit = self.client.patch(f"/api/v1/directory/my-businesses/{business.pk}/", {"registration_number": "CHANGED"})
+        self.assertEqual(edit.status_code, 400, edit.data)

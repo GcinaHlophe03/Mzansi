@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import (
     include,
@@ -50,3 +52,6 @@ urlpatterns = [
         name="redoc",
     ),
 ]
+
+if settings.DEBUG and getattr(settings, "SERVE_LOCAL_PUBLIC_MEDIA", False):
+    urlpatterns += static(settings.PUBLIC_MEDIA_URL, document_root=settings.PUBLIC_MEDIA_ROOT)

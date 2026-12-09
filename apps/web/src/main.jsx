@@ -219,8 +219,9 @@ function BusinessWorkspace({ client, categories }) {
   const businesses = usePage('/directory/my-businesses/', client)
   const [editing, setEditing] = useState(null)
   const [showForm, setShowForm] = useState(false)
+  const [editorVersion, setEditorVersion] = useState(0)
   const [message, setMessage] = useState('')
-  function open(business) { setEditing(business); setShowForm(true); setMessage('') }
+  function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
   return <div className="business-workspace">
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
       <button className="button dark" onClick={() => open(null)}>Add business</button>
@@ -234,60 +235,137 @@ function BusinessWorkspace({ client, categories }) {
       <button className="button outline" onClick={() => open(store)}>Edit profile</button>
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
-    {showForm && <BusinessForm key={editing?.id || 'new'} store={editing} categories={categories.data?.results || []} client={client}
-      onSave={(store, created) => { setEditing(store); businesses.retry(); setMessage(created ? 'Business saved for review. You can now upload your logo and cover.' : 'Business updated.') }}
+    {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
+      onSave={(store, created) => { setEditing(store); businesses.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
       onClose={() => setShowForm(false)}/>}
+  </div>
+}
+
+const provinces = [
+  'Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo',
+  'Mpumalanga', 'Northern Cape', 'North West', 'Western Cape',
+]
+
+const businessTypes = {
+  SOLE_PROPRIETOR: 'Sole proprietor',
+  PRIVATE_COMPANY: 'Private company',
+  CLOSE_CORPORATION: 'Close corporation',
+  PARTNERSHIP: 'Partnership',
+  NON_PROFIT: 'Non-profit',
+  OTHER: 'Other',
+}
+
+function ImagePicker({ field, existing, selected, disabled, onSelect }) {
+  const [preview, setPreview] = useState('')
+  useEffect(() => {
+    if (!selected) { setPreview(''); return }
+    const url = URL.createObjectURL(selected)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [selected])
+  const label = field === 'logo' ? 'Business logo' : 'Cover photo'
+  return <div className="photo-picker">
+    <label className="photo-picker-label">
+      <span className={'owner-media-image ' + field}><DirectoryImage src={preview || existing} lazy={false}/></span>
+      <span><ImagePlus size={17}/> {label}</span>
+      <input aria-label={label} type="file" disabled={disabled} accept="image/jpeg,image/png,image/webp,image/gif"
+        onChange={event => { const file = event.target.files[0]; if (file) onSelect(field, file); event.target.value = '' }}/>
+    </label>
+    {selected && <div className="photo-selection"><span>{selected.name}</span><button type="button" className="text-link" disabled={disabled} onClick={() => onSelect(field, null)}>Clear selection</button></div>}
   </div>
 }
 
 function BusinessForm({ store, categories, client, onSave, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [mediaMessage, setMediaMessage] = useState('')
-  async function upload(field, file) {
-    setBusy(true); setError(''); setMediaMessage('')
+  const [files, setFiles] = useState({})
+
+  function selectImage(field, file) {
+    setError('')
+    if (file && file.size > 10 * 1024 * 1024) {
+      setError('Choose an image under 10 MB.')
+      return
+    }
+    setFiles(current => ({ ...current, [field]: file }))
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    const data = Object.fromEntries(new FormData(event.currentTarget))
+    setBusy(true)
+    setError('')
     try {
-      const body = new FormData()
-      body.set('file', file)
-      const result = await client('/seller/stores/' + store.id + '/' + field + '/', { method: 'POST', body })
-      onSave({ ...store, [field]: result[field] }, false)
-      setMediaMessage(field === 'logo' ? 'Logo uploaded.' : 'Cover uploaded.')
+      let saved = await client('/directory/my-businesses/' + (store ? store.id + '/' : ''), {
+        method: store ? 'PATCH' : 'POST', body: data,
+      })
+      const failed = []
+      for (const field of ['logo', 'banner']) {
+        if (!files[field]) continue
+        const body = new FormData()
+        body.set('file', files[field])
+        try {
+          const result = await client('/seller/stores/' + saved.id + '/' + field + '/', { method: 'POST', body })
+          saved = { ...saved, [field]: result[field] }
+          setFiles(current => ({ ...current, [field]: null }))
+        } catch (err) {
+          failed.push((field === 'logo' ? 'Logo' : 'Cover photo') + ' upload failed. ' + err.message)
+        }
+      }
+      onSave(saved, !store)
+      if (failed.length) setError(failed.join(' ') + ' Your profile was saved. Save changes to retry the selected images.')
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
   return <section className="business-editor">
     <div className="section-heading"><h2>{store ? 'Edit business' : 'Register your business'}</h2>
-      <button className="icon-button" aria-label="Close business form" onClick={onClose}><X size={19}/></button>
+      <button className="icon-button" aria-label="Close business form" disabled={busy} onClick={onClose}><X size={19}/></button>
     </div>
-    <form onSubmit={async event => {
-      event.preventDefault(); setBusy(true); setError('')
-      const data = Object.fromEntries(new FormData(event.currentTarget))
-      try {
-        const result = await client('/directory/my-businesses/' + (store ? store.id + '/' : ''), { method: store ? 'PATCH' : 'POST', body: data })
-        onSave(result, !store)
-      } catch (err) { setError(err.message) } finally { setBusy(false) }
-    }}>
-      <label>Business name<input name="name" required maxLength={255} defaultValue={store?.name}/></label>
-      <label>Category<select name="category" aria-label="Category" required defaultValue={store?.category || ''}>
-        <option value="" disabled>Choose a category</option>
-        {categories.map(category => <option value={category.slug} key={category.id}>{category.name}</option>)}
-      </select></label>
-      <label>Description<textarea name="description" rows={4} maxLength={2000} defaultValue={store?.description}/></label>
-      <div className="contact-fields">
-        <label>Public email<input name="support_email" type="email" defaultValue={store?.support_email}/></label>
-        <label>Public phone<input name="support_phone" type="tel" maxLength={32} defaultValue={store?.support_phone}/></label>
-      </div>
-      <button className="button dark" disabled={busy}>{store ? 'Save changes' : 'Submit for review'}</button>
+    <form onSubmit={save}>
+      <fieldset className="business-form-section">
+        <legend>Public listing</legend>
+        <div className="contact-fields">
+          <label>Business display name<input name="name" required maxLength={255} defaultValue={store?.name}/></label>
+          <label>Category<select name="category" aria-label="Category" required defaultValue={store?.category || ''}>
+            <option value="" disabled>Choose a category</option>
+            {categories.map(category => <option value={category.slug} key={category.id}>{category.name}</option>)}
+          </select></label>
+        </div>
+        <label>Short summary<input name="short_description" maxLength={300} defaultValue={store?.short_description} placeholder="A brief introduction for your directory card"/></label>
+        <label>About your business<textarea name="description" rows={4} maxLength={2000} defaultValue={store?.description}/></label>
+      </fieldset>
+      <fieldset className="business-form-section">
+        <legend>Photos</legend>
+        <p>Choose a logo and cover photo. JPG, PNG, WebP or GIF, up to 10 MB each.</p>
+        <div className="owner-media">{['logo', 'banner'].map(field => <ImagePicker key={field} field={field}
+          existing={store?.[field]} selected={files[field]} disabled={busy} onSelect={selectImage}/>)}</div>
+      </fieldset>
+      <fieldset className="business-form-section">
+        <legend>Location and contact</legend>
+        <div className="contact-fields">
+          <label>Town or city<input name="city" maxLength={150} defaultValue={store?.city}/></label>
+          <label>Province<select name="province" aria-label="Province" defaultValue={store?.province || ''}>
+            <option value="">Choose a province</option>
+            {provinces.map(name => <option key={name}>{name}</option>)}
+          </select></label>
+          <label>Public email<input name="support_email" type="email" defaultValue={store?.support_email}/></label>
+          <label>Public phone<input name="support_phone" type="tel" maxLength={32} defaultValue={store?.support_phone}/></label>
+        </div>
+        <label>Website<input name="website_url" type="url" maxLength={200} placeholder="https://example.co.za" defaultValue={store?.website_url}/></label>
+      </fieldset>
+      <fieldset className="business-form-section">
+        <legend>Legal business details</legend>
+        <p>These details are used for vendor review.</p>
+        <label>Legal name<input name="legal_name" required maxLength={255} defaultValue={store?.legal_name}/></label>
+        <div className="contact-fields">
+          <label>Business type<select name="business_type" aria-label="Business type" defaultValue={store?.business_type || 'SOLE_PROPRIETOR'}>
+            {Object.entries(businessTypes).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select></label>
+          <label>Registration number, if applicable<input name="registration_number" maxLength={100} defaultValue={store?.registration_number || ''}/></label>
+        </div>
+      </fieldset>
+      {error && <p className="notice" role="alert">{error}</p>}
+      <button className="button dark" disabled={busy}>{busy ? 'Saving…' : store ? 'Save changes' : 'Save business draft'}</button>
     </form>
-    {store && <div className="owner-media">
-      {['logo', 'banner'].map(field => <label key={field}>
-        <span className="owner-media-image"><DirectoryImage src={store[field]}/></span>
-        <span><ImagePlus size={17}/> Upload {field === 'logo' ? 'logo' : 'cover'}</span>
-        <input type="file" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files[0]; event.target.value = ''; if (file) upload(field, file) }}/>
-      </label>)}
-    </div>}
-    {mediaMessage && <p role="status">{mediaMessage}</p>}
-    {error && <p className="notice" role="alert">{error}</p>}
   </section>
 }
 
@@ -331,13 +409,15 @@ function Business({ slug, onFavorite, onChat, saved }) {
       <div className="profile-banner"><DirectoryImage src={store.banner} fallback={categoryPhoto(store.category)} lazy={false}/></div>
       <div className="profile-content">
         <div className="profile-heading"><span className="profile-icon"><DirectoryImage src={store.logo}/></span>
-          <div><h1>{store.name}</h1><p>{store.short_description}</p></div>
+          <div><h1>{store.name}</h1><p>{store.short_description}</p>
+          {(store.city || store.province) && <p className="profile-location"><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</p>}</div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
         {store.description && <p className="description">{store.description}</p>}
         <div className="actions">
           <button className="button coral" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await onChat(store) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><MessageCircle size={18}/> Message business</button>
           {store.support_phone && <a className="button outline" href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}
+          {store.website_url && /^https?:\/\//i.test(store.website_url) && <a className="button outline" href={store.website_url} rel="noopener noreferrer" target="_blank">Visit website <ArrowRight size={16}/></a>}
           {store.support_email && <a className="button outline" href={'mailto:' + store.support_email}><Mail size={17}/> Email</a>}
         </div>
         {error && <p className="notice" role="alert">{error}</p>}
