@@ -13,7 +13,7 @@ import { SupportThread } from './support'
 import { PromotionCarousel, PromotionEditor } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
-import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, LogOut, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Settings, Store, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, LogOut, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Settings, ShieldCheck, Store, X } from 'lucide-react'
 import { request } from './api'
 import { useSession } from './session'
 import { usePage } from './use-page'
@@ -157,7 +157,9 @@ function App({ auth, AuthForm }) {
         </nav>
         {checking ? <span role="status">Connecting account…</span> : user ? <div className="account-links">
           {businessSummary.data?.stores > 0 && <a className="button outline" href="/dashboard/business/"><Store size={17}/> Business dashboard</a>}
-          {user.is_staff && <a className="button outline" href="/dashboard/admin/">Admin dashboard</a>}
+          {user.is_staff && <a className="button outline nav-admin" href="/dashboard/admin/" aria-label="Admin dashboard" title="Admin dashboard">
+            <span>Admin dashboard</span><ShieldCheck size={19} aria-hidden="true"/>
+          </a>}
           <a className="icon-button" href="/#account" aria-label="Account settings" title="Account settings"
             aria-current={active === 'account' ? 'page' : undefined}><Settings size={19} aria-hidden="true"/></a>
           <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => {
