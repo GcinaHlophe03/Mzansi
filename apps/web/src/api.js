@@ -1,13 +1,14 @@
 const base = (import.meta.env.VITE_API_BASE_URL || 'https://mzansi-vvfu.onrender.com/api/v1').replace(/\/$/, '')
 
 export class ApiError extends Error {
-  constructor(status, data) {
+  constructor(status, data, retryAfter) {
     const detail = data?.error?.details
     const fields = detail && typeof detail === 'object'
       ? Object.values(detail).flat().filter(value => typeof value === 'string')
       : []
     super(fields.join(' ') || data?.detail || data?.error?.message || 'Something went wrong. Please try again.')
     this.status = status
+    this.retryAfter = Number(retryAfter) || 0
   }
 }
 
@@ -30,7 +31,7 @@ export async function request(path, { method = 'GET', body, token, signal } = {}
     throw new Error('We could not reach Mzansi. Check your connection and try again.')
   }
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, data)
+  if (!response.ok) throw new ApiError(response.status, data, response.headers.get('Retry-After'))
   return data
 }
 

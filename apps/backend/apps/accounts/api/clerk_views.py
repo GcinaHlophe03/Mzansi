@@ -2,6 +2,7 @@ from django.db import IntegrityError, transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, permissions, serializers
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.api.serializers import UserSerializer
@@ -14,10 +15,20 @@ class ClerkLinkSerializer(serializers.Serializer):
     legacy_password = serializers.CharField(required=False, write_only=True, trim_whitespace=False, max_length=128)
 
 
+class ClerkLinkThrottle(SimpleRateThrottle):
+    scope = "clerk_link"
+
+    def get_rate(self):
+        return self.THROTTLE_RATES.get(self.scope, "20/hour")
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": request.clerk_link_subject}
+
+
 class ClerkLinkView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
-    throttle_scope = "clerk_link"
+    throttle_classes = []
 
     def get_authenticate_header(self, request):
         return "Bearer"
@@ -32,6 +43,10 @@ class ClerkLinkView(APIView):
             return Response(UserSerializer(existing).data)
         body = ClerkLinkSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        request.clerk_link_subject = subject
+        throttle = ClerkLinkThrottle()
+        if not throttle.allow_request(request, self):
+            self.throttled(request, throttle.wait())
         profile, email = get_clerk_profile(subject)
         try:
             with transaction.atomic():

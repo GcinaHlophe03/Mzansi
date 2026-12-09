@@ -14,12 +14,14 @@ export function useClerkSession() {
   const { isLoaded, isSignedIn, userId, getToken, signOut } = useAuth()
   const [profile, setProfile] = useState(null)
   const [problem, setProblem] = useState(null)
+  const tokenReader = useRef(getToken)
+  useEffect(() => { tokenReader.current = getToken }, [getToken])
 
   const authenticated = useCallback(async (path, options = {}) => {
-    const token = await getToken()
+    const token = await tokenReader.current()
     if (!token) throw new Error('Sign in to continue.')
     return request(path, { ...options, token })
-  }, [getToken])
+  }, [])
 
   const connect = useCallback(async (password, signal) => {
     const user = await authenticated('/auth/clerk/link/', {
@@ -55,19 +57,41 @@ export function ClerkLinkDialog({ error, connect, logout }) {
   const dialog = useRef(null)
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
+  const [retryUntil, setRetryUntil] = useState(() => Date.now() + error.retryAfter * 1000)
+  const [now, setNow] = useState(Date.now)
   useEffect(() => { dialog.current.showModal() }, [])
+  useEffect(() => {
+    if (!(retryUntil > Date.now())) return
+    const timer = window.setInterval(() => {
+      const time = Date.now()
+      setNow(time)
+      if (time >= retryUntil) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [retryUntil])
+  const remaining = Math.max(0, Math.ceil((retryUntil - now) / 1000)) || 0
+  const wait = Math.ceil(remaining / 60)
   const needsPassword = error.status === 409
   return <dialog ref={dialog} onCancel={event => event.preventDefault()}>
     <h2>Connect your Mzansi account</h2><p>{error.message}</p>
     <form onSubmit={async event => {
       event.preventDefault()
+      if (remaining || busy) return
       const password = new FormData(event.currentTarget).get('password')
       setBusy(true); setFeedback('')
-      try { await connect(password) } catch (failure) { setFeedback(failure.message) } finally { setBusy(false) }
+      try { await connect(password) } catch (failure) {
+        setFeedback(failure.message)
+        if (failure.status === 429 && failure.retryAfter > 0) {
+          const time = Date.now()
+          setNow(time)
+          setRetryUntil(time + failure.retryAfter * 1000)
+        }
+      } finally { setBusy(false) }
     }}>
       {needsPassword && <label>Existing Mzansi password<input name="password" type="password" required autoComplete="current-password"/></label>}
       {feedback && <p role="alert">{feedback}</p>}
-      <button className="button dark" disabled={busy}>{needsPassword ? 'Connect account' : 'Try again'}</button>
+      {remaining > 0 && <p role="status">You can retry in {wait} {wait === 1 ? 'minute' : 'minutes'}.</p>}
+      <button className="button dark" disabled={busy || remaining > 0}>{needsPassword ? 'Connect account' : 'Try again'}</button>
       <button className="text-link" type="button" disabled={busy} onClick={() => logout()}>Sign out</button>
     </form>
   </dialog>

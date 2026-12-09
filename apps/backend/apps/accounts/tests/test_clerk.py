@@ -78,3 +78,28 @@ class ClerkAccountTests(TestCase):
         self.assertIn("authorization_invalid", logs.output[0])
         self.assertNotIn("private provider details", logs.output[0])
         self.assertNotIn("sk_test_local_fixture", logs.output[0])
+
+    @patch("apps.accounts.api.clerk_views.get_clerk_profile")
+    @patch("apps.accounts.api.clerk_views.verified_session")
+    @patch("apps.accounts.api.clerk_views.ClerkLinkThrottle.get_rate", return_value="1/hour")
+    def test_link_throttle_is_scoped_to_verified_subject(self, rate, verify, profile):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        existing = User.objects.create_user(email="existing@example.test", password="Existing123!")
+        profile.return_value = ({}, existing.email)
+        route = "/api/v1/auth/clerk/link/"
+        client = APIClient()
+        verify.return_value = {"sub": "user_limit_a"}
+        self.assertEqual(client.post(route, {}, format="json").status_code, 409)
+        blocked = client.post(route, {}, format="json")
+        self.assertEqual(blocked.status_code, 429)
+        self.assertGreater(int(blocked["Retry-After"]), 0)
+        self.assertEqual(profile.call_count, 1)
+
+        verify.return_value = {"sub": "user_limit_b"}
+        profile.return_value = ({}, "new@example.test")
+        self.assertEqual(client.post(route, {}, format="json").status_code, 200)
+        self.assertEqual(client.post(route, {}, format="json").status_code, 200)
+        self.assertEqual(profile.call_count, 2)

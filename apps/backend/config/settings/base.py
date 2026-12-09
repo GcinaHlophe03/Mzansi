@@ -543,6 +543,8 @@ PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()
 DIRECTORY_DATABASE_PHOTOS = env.bool("DIRECTORY_DATABASE_PHOTOS", default=True)
 
 
+CORS_EXPOSE_HEADERS = ["Retry-After"]
+
 CLERK_ISSUER = env("CLERK_ISSUER", default="").strip().rstrip("/")
 CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="").strip()
 CLERK_ALLOWED_ORIGINS = [
