@@ -1,6 +1,8 @@
 import json
+import logging
 from functools import lru_cache
 from urllib.parse import quote, urlsplit
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import jwt
@@ -11,9 +13,16 @@ from rest_framework import authentication, exceptions
 from apps.accounts.models import User
 
 
+logger = logging.getLogger(__name__)
+
+
 class ClerkUnavailable(exceptions.APIException):
     status_code = 503
     default_detail = "Account service is temporarily unavailable."
+
+    def __init__(self, reference, reason):
+        logger.warning("Clerk sign-in unavailable [%s]: %s", reference, reason)
+        super().__init__(f"{self.default_detail} Reference: {reference}.")
 
 
 @lru_cache(maxsize=4)
@@ -26,7 +35,7 @@ def verified_session(request, *, optional=False):
     if not issuer:
         if optional:
             return None
-        raise ClerkUnavailable()
+        raise ClerkUnavailable("CLERK_CONFIG", "CLERK_ISSUER is missing")
     parts = authentication.get_authorization_header(request).split()
     if len(parts) != 2 or parts[0].lower() != b"bearer":
         if optional:
@@ -41,8 +50,17 @@ def verified_session(request, *, optional=False):
         raise exceptions.AuthenticationFailed("Invalid Clerk session.") from exc
     if unverified.get("iss") != issuer and optional:
         return None
-    if urlsplit(issuer).scheme != "https" or not settings.CLERK_ALLOWED_ORIGINS:
-        raise ClerkUnavailable()
+    parsed_issuer = urlsplit(issuer)
+    if (
+        parsed_issuer.scheme != "https" or not parsed_issuer.hostname
+        or parsed_issuer.username is not None or parsed_issuer.path
+        or parsed_issuer.query or parsed_issuer.fragment
+    ):
+        raise ClerkUnavailable("CLERK_CONFIG", "CLERK_ISSUER must be an HTTPS origin")
+    if not settings.CLERK_ALLOWED_ORIGINS:
+        raise ClerkUnavailable("CLERK_CONFIG", "CLERK_ALLOWED_ORIGINS is missing")
+    if unverified.get("iss") != issuer:
+        raise ClerkUnavailable("CLERK_ISSUER_MISMATCH", "Clerk session issuer differs from CLERK_ISSUER")
     try:
         key = clerk_keys(issuer).get_signing_key_from_jwt(token)
         claims = jwt.decode(
@@ -50,7 +68,7 @@ def verified_session(request, *, optional=False):
             options={"require": ["iss", "sub", "exp", "iat", "nbf", "sid", "azp"], "verify_aud": False},
         )
     except jwt.PyJWKClientConnectionError as exc:
-        raise ClerkUnavailable() from exc
+        raise ClerkUnavailable("CLERK_KEYS", "Clerk signing keys could not be fetched") from exc
     except jwt.PyJWTError as exc:
         raise exceptions.AuthenticationFailed("Invalid or expired Clerk session.") from exc
     if claims["azp"] not in settings.CLERK_ALLOWED_ORIGINS or not isinstance(claims["sub"], str):
@@ -83,7 +101,7 @@ class ClerkAuthentication(authentication.BaseAuthentication):
 
 def get_clerk_profile(subject):
     if not settings.CLERK_SECRET_KEY:
-        raise ClerkUnavailable()
+        raise ClerkUnavailable("CLERK_CONFIG", "CLERK_SECRET_KEY is missing")
     request = Request(
         "https://api.clerk.com/v1/users/" + quote(subject, safe=""),
         headers={"Accept": "application/json"},
@@ -92,8 +110,11 @@ def get_clerk_profile(subject):
     try:
         with urlopen(request, timeout=5) as response:
             profile = json.load(response)
+    except HTTPError as exc:
+        reference = "CLERK_API_KEY" if exc.code in {401, 403, 404} else "CLERK_API"
+        raise ClerkUnavailable(reference, f"Clerk user lookup returned HTTP {exc.code}") from exc
     except (OSError, ValueError) as exc:
-        raise ClerkUnavailable() from exc
+        raise ClerkUnavailable("CLERK_API", f"Clerk user lookup failed ({type(exc).__name__})") from exc
     for address in profile.get("email_addresses", []):
         if (
             address.get("id") == profile.get("primary_email_address_id")

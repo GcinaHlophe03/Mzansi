@@ -543,6 +543,9 @@ PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()
 DIRECTORY_DATABASE_PHOTOS = env.bool("DIRECTORY_DATABASE_PHOTOS", default=True)
 
 
-CLERK_ISSUER = env("CLERK_ISSUER", default="").rstrip("/")
-CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="")
-CLERK_ALLOWED_ORIGINS = env.list("CLERK_ALLOWED_ORIGINS", default=[])
+CLERK_ISSUER = env("CLERK_ISSUER", default="").strip().rstrip("/")
+CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="").strip()
+CLERK_ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in env.list("CLERK_ALLOWED_ORIGINS", default=[]) if origin.strip()
+]

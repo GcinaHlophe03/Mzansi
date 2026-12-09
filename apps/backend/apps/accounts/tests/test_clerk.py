@@ -43,3 +43,19 @@ class ClerkAccountTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.clerk_subject, "user_clerk_account")
         self.assertEqual(client.get("/api/v1/auth/me/").status_code, 200)
+
+    @override_settings(CLERK_ISSUER="")
+    def test_missing_issuer_reports_configuration_reference(self):
+        response = APIClient().post("/api/v1/auth/clerk/link/", {}, format="json")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("CLERK_CONFIG", response.data["error"]["message"])
+
+    @override_settings(CLERK_ISSUER="https://different.example.test")
+    @patch("apps.accounts.clerk_auth.clerk_keys")
+    def test_issuer_mismatch_is_reported_without_a_key_fetch(self, keys):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token())
+        response = client.post("/api/v1/auth/clerk/link/", {}, format="json")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("CLERK_ISSUER_MISMATCH", response.data["error"]["message"])
+        keys.assert_not_called()
