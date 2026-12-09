@@ -66,3 +66,12 @@ For business memberships and recurring charges, use the [business launch guide](
 5. Before accepting real payments, verify duplicate callbacks, declines, expired reservations, reconciliation and refunds, email and file flows, monitoring, and backups in staging. Ozow fallback is outstanding. Keep the live service disabled for incoming payments until those release checks pass.
 
 [Backend deployment runbook](backend-deployment.md) · [Frontend API handoff](frontend-api.md) · [Render Django guide](https://render.com/docs/deploy-django) · [Payfast documentation](https://developers.payfast.co.za/docs)
+
+
+## Directory email notifications
+
+Clerk sends verification emails for Clerk accounts. Mzansi queues email for directory application submissions and decisions, new customer and business messages, and staff support replies. Message alerts use verified email addresses and at most one alert per recipient and conversation in ten minutes. The email contains a link to sign in and read the message.
+
+On Render Free, use an HTTPS email provider because outbound SMTP ports are blocked. This project supports Resend over HTTPS. Verify a sender domain in Resend, create a sending API key, and in Render **Environment** set `RESEND_API_KEY` and `DEFAULT_FROM_EMAIL` (for example `Mzansi <notifications@YOUR-VERIFIED-DOMAIN>`). Keep the API key on Render. On a Render plan that permits SMTP, you can use the SMTP variables above instead.
+
+Run the Celery worker with the same email settings as the web service and keep the periodic recovery task running with Celery Beat. For a low-volume single-service trial without a worker, set `CELERY_TASK_ALWAYS_EAGER=True` on the web service. Delivery then runs after the request’s database transaction commits, so email provider delays can slow responses. A worker and Beat provide background delivery and pending-email recovery; use those for production. Verify by sending a message between two staging accounts with verified email addresses and checking the recipient inbox.

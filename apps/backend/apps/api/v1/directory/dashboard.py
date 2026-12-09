@@ -11,13 +11,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Category
-from apps.notifications.services.notification_service import create_notification
 from apps.stores.exceptions import StorePublicationBlocked
 from apps.stores.api.views import public_stores
 from apps.stores.models import DirectoryListing, DirectoryReview, Store
 from apps.stores.services.store_service import activate_store
 from apps.vendors.models import Vendor, VendorMembership
 
+from .email_updates import notify_application
 from .hours import OperatingDaySerializer
 from .views import owned_businesses
 
@@ -261,9 +261,5 @@ class StaffDecision(generics.GenericAPIView):
             vendor=vendor, role=VendorMembership.Role.OWNER, status=VendorMembership.Status.ACTIVE,
         ).select_related("user")
         for membership in owners:
-            transaction.on_commit(lambda user=membership.user: create_notification(
-                user=user, event_key="directory.application_reviewed", title="Mzansi application update",
-                body=f"{store.name}: {state} Sign in to your business dashboard for details.",
-                data={"store_id": str(store.pk), "decision": decision},
-            ), robust=True)
+            notify_application(membership.user, store, "directory.application_reviewed", state, decision=decision)
         return Response(self.get_serializer(store).data)

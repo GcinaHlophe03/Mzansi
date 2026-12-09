@@ -65,6 +65,9 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+RESEND_API_KEY = env("RESEND_API_KEY", default="").strip()
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "apps.notifications.resend.ResendEmailBackend"
 
 
 CACHES = {

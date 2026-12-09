@@ -382,3 +382,11 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 @media (max-width: 480px) {
   .profile-heading .profile-icon { width: 44px; height: 44px; }
 }
+
+.premium-directory .section-heading { align-items: center; flex-direction: row; flex-wrap: wrap; }
+.premium-track { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(235px, 31vw, 355px); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 3px 3px 12px; }
+.premium-track .card { min-width: 0; scroll-snap-align: start; }
+.premium-track .card-copy > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .premium-track { grid-auto-columns: min(83%, 325px); }
+}

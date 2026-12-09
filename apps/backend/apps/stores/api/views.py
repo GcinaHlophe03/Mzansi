@@ -77,7 +77,7 @@ class DirectorySearchFilter(filters.SearchFilter):
         )
 
 
-@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city", "featured", "ordering", "letter")]))
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter(name, str) for name in ("category", "province", "city", "featured", "premium", "ordering", "letter")]))
 class PublicStoreViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
@@ -107,6 +107,8 @@ class PublicStoreViewSet(
             location = self.request.query_params.get(field, "").strip()
             if location:
                 stores = stores.filter(**{f"{field}__iexact": location})
+        if self.request.query_params.get("premium") == "1":
+            stores = premium_stores(stores).filter(premium=True)
         if self.request.query_params.get("ordering") == "name":
             stores = stores.order_by(Lower("name"), "pk")
             letter = self.request.query_params.get("letter", "")

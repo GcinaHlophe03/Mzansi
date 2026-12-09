@@ -4054,6 +4054,10 @@ paths:
         schema:
           type: integer
       - in: query
+        name: premium
+        schema:
+          type: string
+      - in: query
         name: province
         schema:
           type: string

@@ -291,6 +291,7 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   if (city) params.set('city', city)
   const page = usePage('/stores/' + (params.size ? '?' + params : ''), request)
   const promotions = usePage(!browse ? '/directory/promotions/' : null, request)
+  const premium = usePage(!browse ? '/stores/?premium=1' : null, request)
   const selectedCategory = categories.data?.results.find(item => item.slug === category)
   function search(event) {
     event.preventDefault()
@@ -317,6 +318,7 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
           <a className="button outline" key={cityName} href={browseLink({ city: cityName, province: provinceName })}>{cityName}</a>,
         )}</div>
       </section>
+      <PremiumBusinesses page={premium} saved={saved} onFavorite={onFavorite}/>
     </>}
     <section className="directory">
       <div className="section-heading">
@@ -833,17 +835,48 @@ function ManageListings({ store, client, close }) {
   </section>
 }
 
+function PremiumBusinesses({ page, saved, onFavorite }) {
+  const track = useRef(null)
+  const items = page.data?.results || []
+  function move(direction) {
+    const container = track.current
+    const step = container.firstElementChild?.getBoundingClientRect().width || container.clientWidth
+    container.scrollBy({ left: direction * (step + 16),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }
+
+  return <section className="directory premium-directory" aria-labelledby="premium-directory-title">
+    <div className="section-heading">
+      <h2 id="premium-directory-title">Explore premium businesses</h2>
+      {items.length > 1 && <div className="workspace-actions">
+        <button className="icon-button" type="button" aria-label="Previous premium business" onClick={() => move(-1)}><ArrowLeft size={18}/></button>
+        <button className="icon-button" type="button" aria-label="Next premium business" onClick={() => move(1)}><ArrowRight size={18}/></button>
+      </div>}
+    </div>
+    {page.error && <p className="notice" role="alert">Premium businesses could not load. <button className="text-link" onClick={page.retry}>Try again</button></p>}
+    {!page.data && !page.error && <p role="status">Loading premium businesses…</p>}
+    {page.data && !items.length && <p>No premium businesses are listed yet.</p>}
+    {items.length > 0 && <div className="premium-track" ref={track} tabIndex={0} aria-label="Premium business carousel">
+      {items.map(store => <StoreCard key={store.id} store={store} saved={saved} onFavorite={onFavorite}/>)}
+    </div>}
+  </section>
+}
+
+function StoreCard({ store, saved, onFavorite }) {
+  return <article className="card">
+    <a className="card-image" href={businessLink(store)}><DirectoryImage src={store.banner} alternative={store.logo} fallback={categoryPhoto(store.category)}/></a>
+    <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
+    <a className="card-copy" href={businessLink(store)}><div><h3>{store.name}</h3><p>{store.short_description || store.vendor_name}</p></div><ArrowRight size={20}/></a>
+  </article>
+}
+
 function StoreResults({ page, saved, onFavorite, empty }) {
   const items = page.data?.results || []
   return <>
     {page.error && <div className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></div>}
     {!page.data && !page.error && <div className="loading-grid" role="status" aria-label="Loading businesses"><i/><i/><i/></div>}
     {page.data && !items.length && <div className="empty"><Store size={25}/><p>{empty}</p></div>}
-    <div className="cards">{items.map(store => <article className="card" key={store.id}>
-      <a className="card-image" href={businessLink(store)}><DirectoryImage src={store.banner} alternative={store.logo} fallback={categoryPhoto(store.category)}/></a>
-      <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
-      <a className="card-copy" href={businessLink(store)}><div><h3>{store.name}</h3><p>{store.short_description || store.vendor_name}</p></div><ArrowRight size={20}/></a>
-    </article>)}</div>
+    <div className="cards">{items.map(store => <StoreCard key={store.id} store={store} saved={saved} onFavorite={onFavorite}/>)}</div>
     {page.data?.next && <button className="button outline load-more" onClick={page.loadMore} disabled={page.more}>Load more <ArrowDown size={16}/></button>}
   </>
 }

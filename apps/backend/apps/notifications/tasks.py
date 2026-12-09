@@ -2,6 +2,7 @@ from celery import shared_task
 
 from django.core.mail import send_mail
 from django.conf import settings
+from django.db import transaction
 
 from apps.notifications.models import (
     NotificationDelivery,
@@ -16,6 +17,7 @@ from apps.notifications.models import (
         "max_retries": 3,
     },
 )
+@transaction.atomic
 def deliver_notification(
     delivery_id,
 ):
@@ -33,6 +35,7 @@ def deliver_notification(
                 "notification",
                 "notification__user",
             )
+            .select_for_update(of=("self",))
             .get(
                 pk=delivery_id
             )

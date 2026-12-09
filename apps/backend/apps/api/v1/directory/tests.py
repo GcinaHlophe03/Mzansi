@@ -153,6 +153,33 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.delete(favorite).status_code, 204)
         self.assertEqual(self.client.get(favorites).data["count"], 0)
 
+    def test_directory_message_emails_verified_recipients_once_per_thread_burst(self):
+        from django.core import mail
+        from apps.notifications.models import NotificationPreference
+
+        self.owner.email_verified = True
+        self.owner.save(update_fields=["email_verified"])
+        self.customer.email_verified = True
+        self.customer.save(update_fields=["email_verified"])
+        NotificationPreference.objects.create(
+            user=self.owner, event_key="directory.new_message", push_enabled=False,
+        )
+        self.client.force_authenticate(self.customer)
+        started = self.client.post("/api/v1/directory/conversations/", {"store_slug": self.store.slug})
+        path = f"/api/v1/directory/conversations/{started.data['id']}/messages/"
+        with self.captureOnCommitCallbacks(execute=True):
+            for _ in range(2):
+                self.assertEqual(self.client.post(path, {"body": "Private message contents."}).status_code, 201)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.owner.email])
+        self.assertNotIn("Private message contents.", mail.outbox[0].body)
+        self.assertIn(started.data["id"], mail.outbox[0].body)
+        self.client.force_authenticate(self.owner)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(path, {"body": "Private reply."}).status_code, 201)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[1].to, [self.customer.email])
+
     def test_customer_and_vendor_can_reply_and_outsiders_cannot(self):
         self.client.force_authenticate(self.customer)
         conversations = "/api/v1/directory/conversations/"
@@ -311,6 +338,7 @@ class DirectoryTests(TestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(promotions).data["results"][0]["title"], "Summer sale")
         self.assertEqual(self.client.get("/api/v1/stores/", {"featured": 1}).data["count"], 0)
+        self.assertEqual(self.client.get("/api/v1/stores/", {"premium": 1}).data["count"], 1)
 
     def test_site_map_lists_public_profiles_only(self):
         self.assertContains(self.client.get("/api/v1/directory/sitemap.xml"), "/sitemap-1.xml")

@@ -31,6 +31,9 @@ from apps.vendors.models import Vendor, VendorMembership
 from apps.vendors.services.vendor_service import create_vendor
 
 
+from .email_updates import notify_application, notify_directory_message
+
+
 class FavoriteList(generics.ListAPIView):
     queryset = public_stores().none()
     permission_classes = [permissions.IsAuthenticated]
@@ -160,6 +163,7 @@ class MessageList(generics.ListAPIView):
             raise PermissionDenied(str(exc)) from exc
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
+        notify_directory_message(conversation, request.user)
         return Response(self.get_serializer(message).data, status=status.HTTP_201_CREATED)
 
 
@@ -371,6 +375,10 @@ class DirectorySubmission(generics.GenericAPIView):
             store.directory_submitted_at = timezone.now()
             store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
             store.save(update_fields=["directory_submitted_at", "directory_review_state", "updated_at"])
+            notify_application(
+                request.user, store, "directory.application_submitted",
+                "We received your business application. You can check its status in the business dashboard.",
+            )
         return Response(self.get_serializer(store).data)
 
 
