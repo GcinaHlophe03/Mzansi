@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from functools import lru_cache
 from urllib.parse import quote, urlsplit
 from urllib.error import HTTPError
@@ -104,15 +105,25 @@ def get_clerk_profile(subject):
         raise ClerkUnavailable("CLERK_CONFIG", "CLERK_SECRET_KEY is missing")
     request = Request(
         "https://api.clerk.com/v1/users/" + quote(subject, safe=""),
-        headers={"Accept": "application/json"},
+        headers={"Accept": "application/json", "User-Agent": "MzansiBackend/1.0"},
     )
     request.add_unredirected_header("Authorization", "Bearer " + settings.CLERK_SECRET_KEY)
     try:
         with urlopen(request, timeout=5) as response:
             profile = json.load(response)
     except HTTPError as exc:
-        reference = "CLERK_API_KEY" if exc.code in {401, 403, 404} else "CLERK_API"
-        raise ClerkUnavailable(reference, f"Clerk user lookup returned HTTP {exc.code}") from exc
+        provider_code = clerk_error_code(exc)
+        if exc.code == 401:
+            reference = "CLERK_API_KEY"
+        elif exc.code == 404:
+            reference = "CLERK_USER_LOOKUP"
+        elif exc.code == 403:
+            reference = "CLERK_API_FORBIDDEN"
+        else:
+            reference = "CLERK_API"
+        raise ClerkUnavailable(
+            reference, f"Clerk user lookup returned HTTP {exc.code}; provider code: {provider_code}",
+        ) from exc
     except (OSError, ValueError) as exc:
         raise ClerkUnavailable("CLERK_API", f"Clerk user lookup failed ({type(exc).__name__})") from exc
     for address in profile.get("email_addresses", []):
@@ -122,6 +133,17 @@ def get_clerk_profile(subject):
         ):
             return profile, address["email_address"].strip().lower()
     raise exceptions.PermissionDenied("Confirm your primary email address before connecting Mzansi.")
+
+
+def clerk_error_code(response):
+    try:
+        body = json.loads(response.read(4096))
+        code = body["errors"][0]["code"]
+    except (OSError, ValueError, IndexError, KeyError, TypeError):
+        return "not_provided"
+    if isinstance(code, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", code):
+        return code
+    return "not_provided"
 
 
 class ClerkAuthenticationSchema(OpenApiAuthenticationExtension):

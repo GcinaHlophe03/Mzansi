@@ -59,3 +59,22 @@ class ClerkAccountTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn("CLERK_ISSUER_MISMATCH", response.data["error"]["message"])
         keys.assert_not_called()
+
+    @override_settings(CLERK_SECRET_KEY="sk_test_local_fixture")
+    @patch("apps.accounts.clerk_auth.urlopen")
+    def test_forbidden_lookup_logs_provider_code_without_response_details(self, lookup):
+        from io import BytesIO
+        from urllib.error import HTTPError
+
+        from apps.accounts.clerk_auth import ClerkUnavailable, get_clerk_profile
+
+        lookup.side_effect = HTTPError(
+            "https://api.clerk.com/v1/users/user_clerk_account", 403, "Forbidden", {},
+            BytesIO(b'{"errors":[{"code":"authorization_invalid","message":"private provider details"}]}'),
+        )
+        with self.assertLogs("apps.accounts.clerk_auth", level="WARNING") as logs:
+            with self.assertRaisesMessage(ClerkUnavailable, "CLERK_API_FORBIDDEN"):
+                get_clerk_profile("user_clerk_account")
+        self.assertIn("authorization_invalid", logs.output[0])
+        self.assertNotIn("private provider details", logs.output[0])
+        self.assertNotIn("sk_test_local_fixture", logs.output[0])
