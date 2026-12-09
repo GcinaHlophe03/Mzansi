@@ -31,7 +31,10 @@ def public_stores():
         vendor__status__in=[Vendor.Status.DRAFT, Vendor.Status.ACTIVE],
     ) & ~Q(vendor__verification_status=Vendor.VerificationStatus.REJECTED)
     return Store.objects.filter(verified | directory_approved, status=Store.Status.ACTIVE).exclude(
-        directory_review_state__in=[Store.DirectoryReviewState.REJECTED, Store.DirectoryReviewState.CHANGES],
+        directory_review_state__in=[
+            Store.DirectoryReviewState.SUBMITTED, Store.DirectoryReviewState.REJECTED,
+            Store.DirectoryReviewState.CHANGES,
+        ],
     ).select_related("vendor", "category__parent").order_by("name", "pk")
 
 

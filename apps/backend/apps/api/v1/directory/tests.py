@@ -385,6 +385,38 @@ class DirectoryTests(TestCase):
         self.assertEqual(history["results"][0]["directory_review_state"], "APPROVED")
         self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)
 
+    def test_submitted_application_stays_in_queue_when_publication_status_differs(self):
+        staff = User.objects.create_superuser(email="queue-reviewer@example.test", password="Reviewer-test-123!")
+        self.store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
+        self.store.directory_submitted_at = None
+        self.store.save(update_fields=["directory_review_state", "directory_submitted_at"])
+        self.assertEqual(self.store.status, Store.Status.ACTIVE)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 404)
+
+        queue = "/api/v1/directory/dashboard/admin/reviews/"
+        application = f"{queue}{self.store.pk}/"
+        self.client.force_authenticate(staff)
+        for path in (queue, queue + "?state=ALL"):
+            response = self.client.get(path)
+            self.assertEqual([row["id"] for row in response.data["results"]], [str(self.store.pk)])
+            self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertTrue(self.client.get(application).data["can_decide"])
+
+        self.store.status = Store.Status.PAUSED
+        self.store.save(update_fields=["status"])
+        self.assertEqual(self.client.get(queue).data["count"], 1)
+        self.assertFalse(self.client.get(application).data["can_decide"])
+        self.assertEqual(self.client.post(application + "decision/", {"decision": "APPROVED"}).status_code, 400)
+
+        self.store.status = Store.Status.ACTIVE
+        self.store.save(update_fields=["status"])
+        decision = self.client.post(application + "decision/", {"decision": "APPROVED"})
+        self.assertEqual(decision.status_code, 200, decision.data)
+        self.store.refresh_from_db()
+        self.assertIsNotNone(self.store.directory_submitted_at)
+        self.assertEqual(self.client.get(queue).data["count"], 0)
+        self.assertEqual(self.client.get(queue + "?state=ALL").data["count"], 1)
+
     def test_staff_can_review_and_publish_directory_only_without_verifying_vendor(self):
         staff = User.objects.create_superuser(email="reviewer@example.test", password="Reviewer-test-123!")
         self.store.status = Store.Status.DRAFT
