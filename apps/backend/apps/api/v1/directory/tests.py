@@ -1,0 +1,67 @@
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.stores.models import Store
+from apps.stores.services.store_service import create_store
+from apps.vendors.models import Vendor, VendorMembership
+from apps.vendors.services.vendor_service import create_vendor
+
+
+class DirectoryTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(email="owner@example.com")
+        self.customer = User.objects.create_user(email="customer@example.com")
+        self.outsider = User.objects.create_user(email="outsider@example.com")
+        vendor = create_vendor(owner=self.owner, legal_name="The Directory Shop")
+        vendor.status = Vendor.Status.ACTIVE
+        vendor.verification_status = Vendor.VerificationStatus.VERIFIED
+        vendor.save()
+        self.store = create_store(vendor=vendor, created_by=self.owner, name="The Directory Shop")
+        self.store.status = Store.Status.ACTIVE
+        self.store.save()
+        self.client = APIClient()
+
+    def test_store_search_and_user_scoped_favorites(self):
+        results = self.client.get("/api/v1/stores/", {"search": "Directory"}).data["results"]
+        self.assertEqual([item["slug"] for item in results], [self.store.slug])
+        favorite = f"/api/v1/directory/favorites/{self.store.slug}/"
+        favorites = "/api/v1/directory/favorites/"
+        self.assertEqual(self.client.put(favorite).status_code, 401)
+        self.client.force_authenticate(self.customer)
+        for _ in range(2):
+            self.assertEqual(self.client.put(favorite).status_code, 204)
+        self.assertEqual(self.client.get(favorites).data["count"], 1)
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.delete(favorite).status_code, 204)
+        self.assertEqual(self.client.get(favorites).data["count"], 0)
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get(favorites).data["count"], 1)
+        self.assertEqual(self.client.delete(favorite).status_code, 204)
+        self.assertEqual(self.client.get(favorites).data["count"], 0)
+
+    def test_customer_and_vendor_can_reply_and_outsiders_cannot(self):
+        self.client.force_authenticate(self.customer)
+        conversations = "/api/v1/directory/conversations/"
+        payload = {"store_slug": self.store.slug}
+        first = self.client.post(conversations, payload)
+        self.assertEqual(first.status_code, 201, first.data)
+        replay = self.client.post(conversations, payload)
+        self.assertEqual(replay.status_code, 200)
+        self.assertEqual(first.data["id"], replay.data["id"])
+        messages = conversations + first.data["id"] + "/messages/"
+        self.assertEqual(self.client.post(messages, {"body": "Hello!"}).status_code, 201)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(conversations).data["count"], 1)
+        self.assertFalse(self.client.get(messages).data["results"][0]["is_mine"])
+        self.assertEqual(self.client.post(messages, {"body": "How can I help?"}).status_code, 201)
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get(conversations).data["count"], 0)
+        self.assertEqual(self.client.get(messages).status_code, 404)
+        self.assertEqual(self.client.post(messages, {"body": "Hello"}).status_code, 404)
+        VendorMembership.objects.filter(user=self.owner).update(status=VendorMembership.Status.SUSPENDED)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(messages).status_code, 404)
+        self.client.force_authenticate(self.customer)
+        history = self.client.get(messages).data["results"]
+        self.assertEqual([item["body"] for item in history], ["How can I help?", "Hello!"])

@@ -173,6 +173,7 @@ router.register(
 
 
 urlpatterns = [
+    path("directory/", include("apps.api.v1.directory.urls")),
     path("payments/payfast/notify/", payfast_notify, name="payfast-notify"),
     path(
         "auth/",

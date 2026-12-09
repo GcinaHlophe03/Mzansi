@@ -1,4 +1,5 @@
 from rest_framework import (
+    filters,
     permissions,
     viewsets,
 )
@@ -7,6 +8,14 @@ from apps.stores.api.serializers import (
     PublicStoreSerializer,
 )
 from apps.stores.models import Store
+
+
+def public_stores():
+    return Store.objects.filter(
+        status=Store.Status.ACTIVE,
+        vendor__status="ACTIVE",
+        vendor__verification_status="VERIFIED",
+    ).select_related("vendor").order_by("name", "pk")
 
 
 class PublicStoreViewSet(
@@ -22,19 +31,8 @@ class PublicStoreViewSet(
 
     lookup_field = "slug"
 
-    def get_queryset(
-        self,
-    ):
-        return (
-            Store.objects
-            .filter(
-                status="ACTIVE",
-                vendor__status="ACTIVE",
-                vendor__verification_status=(
-                    "VERIFIED"
-                ),
-            )
-            .select_related(
-                "vendor"
-            )
-        )
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["name", "short_description", "description", "vendor__trading_name"]
+
+    def get_queryset(self):
+        return public_stores()
