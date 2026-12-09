@@ -76,6 +76,14 @@ function FallbackImage({ candidates, alt, lazy }) {
 const businessLink = store => typeof store === 'string' ? '#business/' + encodeURIComponent(store) :
   store.directory_path || '#business/' + encodeURIComponent(store.slug)
 
+function browseLink({ category, search, province, city } = {}) {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries({ search, province, city })) {
+    if (value) params.set(name, value)
+  }
+  return '#browse' + (category ? '/' + encodeURIComponent(category) : '') + (params.size ? '?' + params : '')
+}
+
 const legalPages = new Set(['privacy', 'terms', 'guidelines', 'contact'])
 function currentRoute() {
   if (window.location.hash) return window.location.hash.slice(1)
@@ -142,7 +150,9 @@ function App({ auth, AuthForm }) {
   }
 
   const emailAction = ['/verify-email', '/reset-password'].includes(window.location.pathname)
-  const active = route.split('/')[0]
+  const queryStart = route.indexOf('?')
+  const routePath = queryStart < 0 ? route : route.slice(0, queryStart)
+  const [active, routeSlug] = routePath.split('/')
   return <>
     <header className="header">
       <div className="container header-inner">
@@ -170,7 +180,7 @@ function App({ auth, AuthForm }) {
         active === 'messages' ? <section className="inner-page"><h1>Messages</h1>{user ?
           <Inbox id={route.split('/')[1]} client={authenticated}/> :
           <SignInCard label="Sign in to talk to businesses and see your conversations." onSignIn={() => showAuth('login', '#messages')}/>}</section> :
-        <Discover key={route} onFavorite={favorite} saved={favorites.data?.results || []} browse={active === 'browse'} category={route.split('/')[1]} categories={categories}/>}
+        <Discover key={route} onFavorite={favorite} saved={favorites.data?.results || []} browse={active === 'browse'} category={active === 'browse' ? routeSlug : undefined} filters={new URLSearchParams(queryStart < 0 ? '' : route.slice(queryStart + 1))} categories={categories}/>}
     </main>
     <footer><div className="container footer-inner"><a className="brand small" href="#discover">mzansi<span className="brand-dot">.</span></a><div className="footer-links"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/guidelines/">Listing rules</a><a href="/contact/">Contact</a></div></div></footer>
     {authMode && <AuthForm mode={authMode} setMode={setAuthMode} close={() => setAuthMode('')}
@@ -188,11 +198,11 @@ function App({ auth, AuthForm }) {
   </>
 }
 
-function Discover({ onFavorite, saved, browse, category, categories }) {
-  const [input, setInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [province, setProvince] = useState('')
-  const [city, setCity] = useState('')
+function Discover({ onFavorite, saved, browse, category, filters, categories }) {
+  const query = browse ? filters.get('search') || '' : ''
+  const province = browse ? filters.get('province') || '' : ''
+  const city = browse ? filters.get('city') || '' : ''
+  const [input, setInput] = useState(query)
   const params = new URLSearchParams()
   if (query) params.set('search', query)
   if (category) params.set('category', category)
@@ -200,11 +210,9 @@ function Discover({ onFavorite, saved, browse, category, categories }) {
   if (city) params.set('city', city)
   const page = usePage('/stores/' + (params.size ? '?' + params : ''), request)
   const selectedCategory = categories.data?.results.find(item => item.slug === category)
-  const results = useRef(null)
   function search(event) {
     event.preventDefault()
-    setQuery(input.trim())
-    results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.location.hash = browseLink({ category, search: input.trim(), province, city })
   }
   return <>
     {!browse && <>
@@ -220,9 +228,9 @@ function Discover({ onFavorite, saved, browse, category, categories }) {
       </section>
       <Categories page={categories} compact/>
     </>}
-    <section className="directory" ref={results}>
+    <section className="directory">
       <div className="section-heading">
-        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{query ? 'Search results' : selectedCategory?.name || 'Explore businesses'}</h2></div>
+        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{selectedCategory?.name || (query ? 'Search results' : 'Explore businesses')}{city || province ? ' in ' + (city || province) : ''}</h2></div>
         {!browse && <a className="text-link" href="#browse">Browse directory <ArrowRight size={17}/></a>}
       </div>
       {category && <a className="text-link category-back" href="#categories"><ArrowLeft size={16}/> All categories</a>}
@@ -230,8 +238,9 @@ function Discover({ onFavorite, saved, browse, category, categories }) {
       {browse && <form className="location-filters" onSubmit={event => {
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
-        setProvince(fields.get('province'))
-        setCity(fields.get('city').trim())
+        window.location.hash = browseLink({ category, search: query,
+          province: fields.get('province'), city: fields.get('city').trim(),
+        })
       }}>
         <label>Province<select name="province" aria-label="Filter by province" defaultValue={province}>
           <option value="">All provinces</option>{provinces.map(name => <option key={name}>{name}</option>)}
@@ -239,7 +248,8 @@ function Discover({ onFavorite, saved, browse, category, categories }) {
         <label>Town or city<input name="city" defaultValue={city} placeholder="All towns and cities"/></label>
         <button className="button outline">Apply location</button>
       </form>}
-      {query && <p className="query-label">Showing results for “{query}” <button className="text-link" onClick={() => { setInput(''); setQuery('') }}>Clear search</button></p>}
+      {query && <p className="query-label">Showing results for “{query}” <a className="text-link" href={browseLink({ category, province, city })}>Clear search</a></p>}
+      {(province || city) && <p className="query-label">Location: {[city, province].filter(Boolean).join(', ')} <a className="text-link" href={browseLink({ category, search: query })}>Clear location</a></p>}
       <StoreResults page={page} saved={saved} onFavorite={onFavorite} empty={query || city || province ? 'No businesses match your search.' : category ? 'No published businesses in this category yet.' : 'There are no published businesses to browse yet.'}/>
     </section>
   </>
@@ -610,7 +620,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved 
       <div className="profile-content">
         <div className="profile-heading"><span className="profile-icon"><DirectoryImage src={store.logo}/></span>
           <div><h1>{store.name}</h1><p>{store.short_description}</p>
-          {(store.city || store.province) && <p className="profile-location"><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</p>}</div>
+          {(store.city || store.province) && <a className="profile-location text-link" href={'/' + browseLink({ city: store.city, province: store.province })}><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</a>}</div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
         {store.description && <p className="description">{store.description}</p>}
