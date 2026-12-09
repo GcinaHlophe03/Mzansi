@@ -257,6 +257,7 @@ class DirectoryTests(TestCase):
         from apps.subscriptions.services.subscription_service import change_subscription
 
         premium = SubscriptionPlan.objects.get(code="DIRECTORY_PREMIUM")
+        self.assertEqual(str(premium.monthly_price), "299.00")
         premium.is_active = True
         premium.save(update_fields=["is_active"])
         change_subscription(vendor=self.store.vendor, new_plan=premium,
