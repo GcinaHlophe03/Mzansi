@@ -12,6 +12,7 @@ export class ApiError extends Error {
 }
 
 export async function request(path, { method = 'GET', body, token, signal } = {}) {
+  const form = body instanceof FormData
   let response
   try {
     response = await fetch(base + path, {
@@ -19,10 +20,10 @@ export async function request(path, { method = 'GET', body, token, signal } = {}
       signal,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && !form && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: 'Bearer ' + token }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: form || body === undefined ? body : JSON.stringify(body),
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error

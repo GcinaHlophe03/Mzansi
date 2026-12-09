@@ -306,6 +306,7 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
         "SellerOrderStatusEnum": "apps.orders.models.SellerOrder.Status",
+        "SellerStoreStatusEnum": "apps.stores.models.Store.Status",
     },
 }
 

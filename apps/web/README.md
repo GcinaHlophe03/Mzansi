@@ -24,3 +24,17 @@ Open `http://localhost:3000`. Django's development CORS configuration allows tha
 4. Verify browsing, registration, and a conversation with a staging customer and vendor account. Registration and password reset email delivery require the backend worker and SMTP provider.
 
 Auth uses the backend's JWT endpoints. The web app keeps session tokens in browser tab storage. Favorites and conversations persist in PostgreSQL. Ecommerce endpoints are outside this web release.
+
+## Categories and business registration
+
+The categories migration adds nine starter categories and preserves existing category records. New businesses choose a category when they submit a listing. In Django admin, set **Category** on existing stores that have no category. Older stores can also be found through an active offering in a matching category.
+
+Choose **Business** when creating an account, or open **My business** from any signed-in account. Create the profile first, then upload a logo and cover. A new listing starts as a draft. In Django admin, review the vendor and mark it active and verified, then activate the store when its listing is ready. The owner can edit the draft and upload media before publication.
+
+### Render business images
+
+The logo and cover fields must contain files uploaded to the storage bucket used by the Render service. Files uploaded to a local development bucket are separate. For an existing broken image, replace it under **My business → Edit profile** or upload it from Django admin connected to Render.
+
+The public media storage uses `S3_PUBLIC_BUCKET`, with `S3_ENDPOINT_URL` and the matching storage credentials where required. A web image URL returning 403 usually means direct reads are unavailable. On Render, enable `S3_PUBLIC_SIGNED_URLS=True` if the bucket should remain private and your S3 provider supports presigned GET requests. The app's storage credentials need read and write access to that bucket. If you use a public CDN or a public R2 custom domain, set `S3_PUBLIC_CUSTOM_DOMAIN` to its hostname only. That hostname takes precedence over signed URLs. Neither setting repairs a missing object, which needs to be uploaded again.
+
+The website tries the available business photos and then uses a bundled fallback if an image fails to load.

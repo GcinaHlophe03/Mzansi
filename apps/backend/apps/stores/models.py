@@ -64,6 +64,14 @@ class Store(models.Model):
         related_name="stores",
     )
 
+    category = models.ForeignKey(
+        "catalog.Category",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="directory_stores",
+    )
+
     name = models.CharField(
         max_length=255,
     )

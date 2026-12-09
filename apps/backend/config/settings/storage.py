@@ -38,6 +38,14 @@ def s3_storages(env, *, development=False):
                 "querystring_auth": alias == "private",
             },
         }
+    public_options = storages["public"]["OPTIONS"]
+    public_domain = env("S3_PUBLIC_CUSTOM_DOMAIN", default="").strip()
+    if public_domain:
+        public_options["custom_domain"] = public_domain
+        public_options["url_protocol"] = "https:"
+    else:
+        public_options["querystring_auth"] = env.bool("S3_PUBLIC_SIGNED_URLS", default=False)
+
     if not development:
         buckets = {storage["OPTIONS"]["bucket_name"] for storage in storages.values()}
         if len(buckets) != len(bucket_defaults) or not all(buckets):

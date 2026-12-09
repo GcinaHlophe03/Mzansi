@@ -15,6 +15,8 @@ class PublicStoreSerializer(
         )
     )
 
+    category = serializers.SlugField(source="category.slug", read_only=True, allow_null=True)
+
     class Meta:
         model = Store
 
@@ -22,6 +24,7 @@ class PublicStoreSerializer(
             "id",
             "name",
             "slug",
+            "category",
             "short_description",
             "description",
             "logo",

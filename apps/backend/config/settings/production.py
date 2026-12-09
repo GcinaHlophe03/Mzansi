@@ -80,6 +80,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": env.int("DJANGO_TRUSTED_PROXY_COUNT", default=0),
     "DEFAULT_THROTTLE_RATES": {
         "register": "10/hour",
+        "directory_listing": "60/hour",
         "login": "20/minute",
         "refresh": "60/minute",
         "verify_email": "30/hour",

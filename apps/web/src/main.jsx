@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
 import { nextPage, request } from './api'
 import { useSession } from './session'
 import './style.css'
@@ -40,6 +40,27 @@ function usePage(path, client, all = false) {
   return { data, error, loadMore, more, retry: () => setRevision(value => value + 1) }
 }
 
+const categoryPhotos = new Set([
+  'food-dining', 'home-services', 'beauty-wellness', 'automotive', 'technology',
+  'health', 'fashion-retail', 'education', 'professional-services',
+])
+
+function categoryPhoto(slug) {
+  return categoryPhotos.has(slug) ? '/categories/' + slug + '.webp' : '/directory-hero.webp'
+}
+
+function DirectoryImage({ src, alternative, fallback, alt = '', lazy = true }) {
+  const candidates = [...new Set([src, alternative, fallback].filter(Boolean))]
+  return <FallbackImage key={candidates.join('|')} candidates={candidates} alt={alt} lazy={lazy}/>
+}
+
+function FallbackImage({ candidates, alt, lazy }) {
+  const [index, setIndex] = useState(0)
+  return candidates[index]
+    ? <img src={candidates[index]} alt={alt} loading={lazy ? 'lazy' : 'eager'} onError={() => setIndex(index + 1)}/>
+    : <Store size={32} aria-hidden="true"/>
+}
+
 const businessLink = slug => '#business/' + encodeURIComponent(slug)
 
 function App() {
@@ -47,6 +68,7 @@ function App() {
   const [authMode, setAuthMode] = useState('')
   const [notice, setNotice] = useState('')
   const [returnTo, setReturnTo] = useState('')
+  const categories = usePage('/categories/', request, true)
   const { session, save, authenticated } = useSession()
   const user = session?.user
   const favorites = usePage(user ? '/directory/favorites/' : null, authenticated, true)
@@ -95,34 +117,43 @@ function App() {
         <a className="brand" href="#discover" aria-label="Mzansi home"><span className="brand-icon"><MapPin size={21} strokeWidth={2.5}/></span>mzansi<span className="brand-dot">.</span></a>
         <nav aria-label="Main navigation">
           <a href="#discover" aria-current={['discover', 'business', 'browse'].includes(active) ? 'page' : undefined}><Compass size={18}/> Explore</a>
+          <a href="#categories" aria-current={active === 'categories' ? 'page' : undefined}><Grid2X2 size={18}/> Categories</a>
           <a href="#favorites" aria-current={active === 'favorites' ? 'page' : undefined}><Heart size={18}/> Favorites</a>
           <a href="#messages" aria-current={active === 'messages' ? 'page' : undefined}><MessageCircle size={18}/> Messages</a>
         </nav>
-        {user ? <button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button> :
+        {user ? <div className="account-links"><a className="button outline" href="#my-business"><Store size={17}/> My business</a><button className="button outline account" onClick={logout}><CircleUserRound size={17}/> Sign out</button></div> :
           <button className="button dark account" onClick={() => showAuth()}><CircleUserRound size={17}/> Sign in</button>}
       </div>
     </header>
     <main className="container main">
       {notice && <p role="status" className="notice">{notice}</p>}
-      {emailAction ? <EmailAction/> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} saved={favorites.data?.results || []}/> :
+      {emailAction ? <EmailAction/> :
+        active === 'categories' ? <Categories page={categories}/> :
+        active === 'my-business' ? <section className="inner-page"><h1>My business</h1>{user ?
+          <BusinessWorkspace client={authenticated} categories={categories}/> :
+          <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} saved={favorites.data?.results || []}/> :
         active === 'favorites' ? <section className="inner-page"><h1>Your favorites</h1>{user ?
           <StoreResults page={favorites} saved={favorites.data?.results || []} onFavorite={favorite} empty="Save businesses you like and find them here."/> :
           <SignInCard label="Sign in to see your saved businesses." onSignIn={() => showAuth('login', '#favorites')}/>}</section> :
         active === 'messages' ? <section className="inner-page"><h1>Messages</h1>{user ?
           <Inbox id={route.split('/')[1]} client={authenticated}/> :
           <SignInCard label="Sign in to talk to businesses and see your conversations." onSignIn={() => showAuth('login', '#messages')}/>}</section> :
-        <Discover onFavorite={favorite} saved={favorites.data?.results || []} browse={active === 'browse'}/>}
+        <Discover key={route} onFavorite={favorite} saved={favorites.data?.results || []} browse={active === 'browse'} category={route.split('/')[1]} categories={categories}/>}
     </main>
     <footer><div className="container footer-inner"><a className="brand small" href="#discover">mzansi<span className="brand-dot">.</span></a><span>Local businesses across South Africa</span></div></footer>
     {authMode && <AuthDialog mode={authMode} setMode={setAuthMode} close={() => setAuthMode('')}
-      onLogin={value => { save(value); setAuthMode(''); if (returnTo) window.location.hash = returnTo }}/>}
+      onLogin={(value, business) => { save(value); setAuthMode(''); if (business || returnTo) window.location.hash = business ? '#my-business' : returnTo }}/>}
   </>
 }
 
-function Discover({ onFavorite, saved, browse }) {
+function Discover({ onFavorite, saved, browse, category, categories }) {
   const [input, setInput] = useState('')
   const [query, setQuery] = useState('')
-  const page = usePage('/stores/' + (query ? '?search=' + encodeURIComponent(query) : ''), request)
+  const params = new URLSearchParams()
+  if (query) params.set('search', query)
+  if (category) params.set('category', category)
+  const page = usePage('/stores/' + (params.size ? '?' + params : ''), request)
+  const selectedCategory = categories.data?.results.find(item => item.slug === category)
   const results = useRef(null)
   function search(event) {
     event.preventDefault()
@@ -130,28 +161,134 @@ function Discover({ onFavorite, saved, browse }) {
     results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   return <>
-    {!browse && <section className="hero">
-      <div className="hero-copy">
+    {!browse && <>
+      <section className="directory-hero">
         <span className="eyebrow"><MapPin size={15}/> SOUTH AFRICA</span>
-        <h1>Find your<br/>new <em>local.</em></h1>
-        <p>Discover independent businesses across South Africa, save your favorites, and start a conversation.</p>
+        <h1>Discover local businesses</h1>
+        <p>Find services, shops and independent businesses near you.</p>
         <form className="search" onSubmit={search}>
           <Search size={20}/><input aria-label="Search businesses" placeholder="Try a business name or service" value={input} onChange={event => setInput(event.target.value)}/>
           <button className="button coral">Search <ArrowRight size={17}/></button>
         </form>
-      </div>
-      <div className="hero-image" role="img" aria-label="Two small business owners outside their shop"/>
-    </section>}
+        <a className="list-business-link" href="#my-business">List your business <ArrowRight size={16}/></a>
+      </section>
+      <Categories page={categories} compact/>
+    </>}
     <section className="directory" ref={results}>
       <div className="section-heading">
-        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{query ? 'Search results' : 'Explore businesses'}</h2></div>
+        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{query ? 'Search results' : selectedCategory?.name || 'Explore businesses'}</h2></div>
         {!browse && <a className="text-link" href="#browse">Browse directory <ArrowRight size={17}/></a>}
       </div>
+      {category && <a className="text-link category-back" href="#categories"><ArrowLeft size={16}/> All categories</a>}
       {browse && <form className="search browse-search" onSubmit={search}><Search size={19}/><input aria-label="Search businesses" placeholder="Search by name or service" value={input} onChange={event => setInput(event.target.value)}/><button className="button coral">Search</button></form>}
       {query && <p className="query-label">Showing results for “{query}” <button className="text-link" onClick={() => { setInput(''); setQuery('') }}>Clear search</button></p>}
-      <StoreResults page={page} saved={saved} onFavorite={onFavorite} empty={query ? 'No businesses match your search.' : 'There are no published businesses to browse yet.'}/>
+      <StoreResults page={page} saved={saved} onFavorite={onFavorite} empty={query ? 'No businesses match your search.' : category ? 'No published businesses in this category yet.' : 'There are no published businesses to browse yet.'}/>
     </section>
   </>
+}
+
+function Categories({ page, compact = false }) {
+  const rows = page.data?.results || []
+  const roots = rows.filter(item => item.parent === null)
+  return <section className={compact ? 'directory category-directory' : 'inner-page category-directory'}>
+    <div className="section-heading">
+      {compact ? <h2>Browse categories</h2> : <h1>Business categories</h1>}
+      {compact && <a className="text-link" href="#categories">All categories <ArrowRight size={17}/></a>}
+    </div>
+    {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
+    {!page.data && !page.error && <p role="status">Loading categories…</p>}
+    {page.data && !roots.length && <p>No categories are available yet.</p>}
+    <div className="category-grid">
+      {(compact ? roots.slice(0, 8) : roots).map(category => <article className="category-card" key={category.id}>
+        <a className="category-cover" href={'#browse/' + category.slug}>
+          <DirectoryImage src={category.image} fallback={categoryPhoto(category.slug)}/>
+          <span>{category.name} <ArrowRight size={16}/></span>
+        </a>
+        {!compact && <div className="category-details">
+          {category.description && <p>{category.description}</p>}
+          <div className="category-children">{rows.filter(item => item.parent === category.id).map(item =>
+            <a key={item.id} href={'#browse/' + item.slug}>{item.name}</a>
+          )}</div>
+        </div>}
+      </article>)}
+    </div>
+  </section>
+}
+
+function BusinessWorkspace({ client, categories }) {
+  const businesses = usePage('/directory/my-businesses/', client)
+  const [editing, setEditing] = useState(null)
+  const [showForm, setShowForm] = useState(false)
+  const [message, setMessage] = useState('')
+  function open(business) { setEditing(business); setShowForm(true); setMessage('') }
+  return <div className="business-workspace">
+    <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
+      <button className="button dark" onClick={() => open(null)}>Add business</button>
+    </div>
+    {message && <p className="notice" role="status">{message}</p>}
+    {businesses.error && <p className="notice" role="alert">{businesses.error} <button className="text-link" onClick={businesses.retry}>Try again</button></p>}
+    {!businesses.data && !businesses.error && <p role="status">Loading your businesses…</p>}
+    {businesses.data?.results.length === 0 && !showForm && <div className="empty"><Store size={24}/><p>Add a business to create your first listing.</p></div>}
+    {businesses.data?.results.map(store => <div className="owner-row" key={store.id}>
+      <div><strong>{store.name}</strong><p>{store.status === 'DRAFT' ? 'Draft · Pending review' : store.status.toLowerCase()}</p></div>
+      <button className="button outline" onClick={() => open(store)}>Edit profile</button>
+    </div>)}
+    {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
+    {showForm && <BusinessForm key={editing?.id || 'new'} store={editing} categories={categories.data?.results || []} client={client}
+      onSave={(store, created) => { setEditing(store); businesses.retry(); setMessage(created ? 'Business saved for review. You can now upload your logo and cover.' : 'Business updated.') }}
+      onClose={() => setShowForm(false)}/>}
+  </div>
+}
+
+function BusinessForm({ store, categories, client, onSave, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [mediaMessage, setMediaMessage] = useState('')
+  async function upload(field, file) {
+    setBusy(true); setError(''); setMediaMessage('')
+    try {
+      const body = new FormData()
+      body.set('file', file)
+      const result = await client('/seller/stores/' + store.id + '/' + field + '/', { method: 'POST', body })
+      onSave({ ...store, [field]: result[field] }, false)
+      setMediaMessage(field === 'logo' ? 'Logo uploaded.' : 'Cover uploaded.')
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+
+  return <section className="business-editor">
+    <div className="section-heading"><h2>{store ? 'Edit business' : 'Register your business'}</h2>
+      <button className="icon-button" aria-label="Close business form" onClick={onClose}><X size={19}/></button>
+    </div>
+    <form onSubmit={async event => {
+      event.preventDefault(); setBusy(true); setError('')
+      const data = Object.fromEntries(new FormData(event.currentTarget))
+      try {
+        const result = await client('/directory/my-businesses/' + (store ? store.id + '/' : ''), { method: store ? 'PATCH' : 'POST', body: data })
+        onSave(result, !store)
+      } catch (err) { setError(err.message) } finally { setBusy(false) }
+    }}>
+      <label>Business name<input name="name" required maxLength={255} defaultValue={store?.name}/></label>
+      <label>Category<select name="category" aria-label="Category" required defaultValue={store?.category || ''}>
+        <option value="" disabled>Choose a category</option>
+        {categories.map(category => <option value={category.slug} key={category.id}>{category.name}</option>)}
+      </select></label>
+      <label>Description<textarea name="description" rows={4} maxLength={2000} defaultValue={store?.description}/></label>
+      <div className="contact-fields">
+        <label>Public email<input name="support_email" type="email" defaultValue={store?.support_email}/></label>
+        <label>Public phone<input name="support_phone" type="tel" maxLength={32} defaultValue={store?.support_phone}/></label>
+      </div>
+      <button className="button dark" disabled={busy}>{store ? 'Save changes' : 'Submit for review'}</button>
+    </form>
+    {store && <div className="owner-media">
+      {['logo', 'banner'].map(field => <label key={field}>
+        <span className="owner-media-image"><DirectoryImage src={store[field]}/></span>
+        <span><ImagePlus size={17}/> Upload {field === 'logo' ? 'logo' : 'cover'}</span>
+        <input type="file" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files[0]; event.target.value = ''; if (file) upload(field, file) }}/>
+      </label>)}
+    </div>}
+    {mediaMessage && <p role="status">{mediaMessage}</p>}
+    {error && <p className="notice" role="alert">{error}</p>}
+  </section>
 }
 
 function StoreResults({ page, saved, onFavorite, empty }) {
@@ -161,7 +298,7 @@ function StoreResults({ page, saved, onFavorite, empty }) {
     {!page.data && !page.error && <div className="loading-grid" role="status" aria-label="Loading businesses"><i/><i/><i/></div>}
     {page.data && !items.length && <div className="empty"><Store size={25}/><p>{empty}</p></div>}
     <div className="cards">{items.map(store => <article className="card" key={store.id}>
-      <a className="card-image" href={businessLink(store.slug)}>{store.banner || store.logo ? <img src={store.banner || store.logo} alt="" loading="lazy"/> : <Store size={34}/>}</a>
+      <a className="card-image" href={businessLink(store.slug)}><DirectoryImage src={store.banner} alternative={store.logo} fallback={categoryPhoto(store.category)}/></a>
       <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
       <a className="card-copy" href={businessLink(store.slug)}><div><h3>{store.name}</h3><p>{store.short_description || store.vendor_name}</p></div><ArrowRight size={20}/></a>
     </article>)}</div>
@@ -191,9 +328,9 @@ function Business({ slug, onFavorite, onChat, saved }) {
     {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!store && !page.error && <p role="status">Loading business…</p>}
     {store && <article className="profile">
-      {store.banner && <img className="profile-banner" src={store.banner} alt=""/>}
+      <div className="profile-banner"><DirectoryImage src={store.banner} fallback={categoryPhoto(store.category)} lazy={false}/></div>
       <div className="profile-content">
-        <div className="profile-heading">{store.logo ? <img className="logo" src={store.logo} alt=""/> : <span className="profile-icon"><Store size={26}/></span>}
+        <div className="profile-heading"><span className="profile-icon"><DirectoryImage src={store.logo}/></span>
           <div><h1>{store.name}</h1><p>{store.short_description}</p></div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
@@ -209,8 +346,8 @@ function Business({ slug, onFavorite, onChat, saved }) {
   </section>
 }
 
-function SignInCard({ label, onSignIn }) {
-  return <div className="empty"><Bookmark size={25}/><p>{label}</p><button className="button dark" onClick={onSignIn}>Sign in</button></div>
+function SignInCard({ label, onSignIn, action = 'Sign in' }) {
+  return <div className="empty"><Bookmark size={25}/><p>{label}</p><button className="button dark" onClick={onSignIn}>{action}</button></div>
 }
 
 function Inbox({ id, client }) {
@@ -301,7 +438,8 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { dialog.current.showModal() }, [])
-  const register = mode === 'register'
+  const [business, setBusiness] = useState(mode === 'business-register')
+  const register = mode === 'register' || mode === 'business-register'
   const reset = mode === 'reset'
   return <dialog ref={dialog} onCancel={close}>
     <div className="dialog-top"><span className="brand small">mzansi<span className="brand-dot">.</span></span><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>
@@ -310,6 +448,7 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
     <form onSubmit={async event => {
       event.preventDefault()
       const body = Object.fromEntries(new FormData(event.target))
+      delete body.account_type
       setBusy(true); setError(''); setNotice('')
       try {
         if (reset) {
@@ -318,10 +457,14 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
           return
         }
         const result = await request('/auth/' + (register ? 'register' : 'login') + '/', { method: 'POST', body })
-        if (register) { setMode('login'); setNotice('Account created. Sign in with your email and password.'); event.target.reset() }
-        else onLogin(result)
+        if (register) { setMode('login'); setNotice(business ? 'Account created. Sign in to set up your business listing.' : 'Account created. Sign in with your email and password.'); event.target.reset() }
+        else onLogin(result, business)
       } catch (err) { setError(err.message) } finally { setBusy(false) }
     }}>
+      {register && <fieldset className="account-type"><legend>Account type</legend>
+        <label><input type="radio" name="account_type" checked={!business} onChange={() => setBusiness(false)}/> Personal</label>
+        <label><input type="radio" name="account_type" checked={business} onChange={() => setBusiness(true)}/> Business</label>
+      </fieldset>}
       <label>Email<input name="email" type="email" required autoComplete="email"/></label>
       {!reset && <label>Password<input name="password" type="password" required autoComplete={register ? 'new-password' : 'current-password'}/></label>}
       {error && <p className="notice" role="alert">{error}</p>}

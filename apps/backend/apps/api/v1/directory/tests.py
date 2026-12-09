@@ -65,3 +65,38 @@ class DirectoryTests(TestCase):
         self.client.force_authenticate(self.customer)
         history = self.client.get(messages).data["results"]
         self.assertEqual([item["body"] for item in history], ["How can I help?", "Hello!"])
+
+    def test_business_registration_category_search_and_owner_upload(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        self.client.force_authenticate(self.customer)
+        payload = {"name": "Directory Accounting", "category": "professional-services",
+                   "description": "Bookkeeping for local businesses."}
+        created = self.client.post("/api/v1/directory/my-businesses/", payload)
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["status"], "DRAFT")
+        slug = created.data["slug"]
+        business = Store.objects.get(slug=slug)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{slug}/").status_code, 404)
+
+        file = BytesIO()
+        Image.new("RGB", (32, 32), "green").save(file, format="PNG")
+        image = SimpleUploadedFile("logo.png", file.getvalue(), content_type="image/png")
+        upload = self.client.post(f"/api/v1/seller/stores/{business.pk}/logo/", {"file": image}, format="multipart")
+        self.assertEqual(upload.status_code, 200, upload.data)
+        self.assertTrue(upload.data["logo"])
+
+        self.client.force_authenticate(self.outsider)
+        edit = self.client.patch(f"/api/v1/directory/my-businesses/{business.pk}/", {"name": "Changed"})
+        self.assertEqual(edit.status_code, 404)
+
+        business.vendor.status = Vendor.Status.ACTIVE
+        business.vendor.verification_status = Vendor.VerificationStatus.VERIFIED
+        business.vendor.save()
+        business.status = Store.Status.ACTIVE
+        business.save()
+        results = self.client.get("/api/v1/stores/", {"category": "professional-services"}).data["results"]
+        self.assertEqual([item["slug"] for item in results], [slug])
