@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -104,6 +104,9 @@ class StaffReviewSerializer(serializers.ModelSerializer):
         return self.context["request"].build_absolute_uri(reverse("admin:stores_store_change", args=[store.pk]))
 
 
+@extend_schema_view(get=extend_schema(parameters=[
+    OpenApiParameter("state", str, enum=["SUBMITTED", "ALL", "APPROVED", "REJECTED", "CHANGES"], default="SUBMITTED"),
+]))
 class StaffReviewList(generics.ListAPIView):
     permission_classes = [StaffDirectoryPermission]
     queryset = Store.objects.none()
@@ -113,10 +116,12 @@ class StaffReviewList(generics.ListAPIView):
         state = self.request.query_params.get("state", "SUBMITTED")
         if state == "SUBMITTED":
             queryset = review_queue()
+        elif state == "ALL":
+            queryset = Store.objects.filter(directory_submitted_at__isnull=False)
         elif state in {"APPROVED", "REJECTED", "CHANGES"}:
             queryset = Store.objects.filter(directory_review_state=state)
         else:
-            raise ValidationError({"state": "Choose submitted, approved, changes, or rejected."})
+            raise ValidationError({"state": "Choose all, submitted, approved, changes, or rejected."})
         return queryset.select_related("vendor").order_by("-directory_submitted_at", "pk")
 
 

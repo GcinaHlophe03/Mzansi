@@ -380,6 +380,9 @@ class DirectoryTests(TestCase):
         published = self.client.post(publish)
         self.assertEqual(published.status_code, 200, published.data)
         self.assertEqual(self.client.get(base + "admin/reviews/").data["count"], 0)
+        history = self.client.get(base + "admin/reviews/", {"state": "ALL"}).data
+        self.assertEqual(history["count"], 1)
+        self.assertEqual(history["results"][0]["directory_review_state"], "APPROVED")
         self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.slug}/").status_code, 200)
 
     def test_staff_can_review_and_publish_directory_only_without_verifying_vendor(self):

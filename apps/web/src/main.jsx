@@ -14,49 +14,10 @@ import { PromotionCarousel, PromotionEditor } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, Mail, MapPin, MessageCircle, Phone, Search, Send, Store, X } from 'lucide-react'
-import { nextPage, request } from './api'
+import { request } from './api'
 import { useSession } from './session'
+import { usePage } from './use-page'
 import './style.css'
-
-function usePage(path, client, all = false) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [errorStatus, setErrorStatus] = useState(null)
-  const [revision, setRevision] = useState(0)
-  const [more, setMore] = useState(false)
-  useEffect(() => {
-    setData(null)
-    setError('')
-    setErrorStatus(null)
-    if (!path) return
-    const controller = new AbortController()
-    async function load() {
-      let page = await client(path, { signal: controller.signal })
-      while (all && page.next) {
-        const next = await client(nextPage(page.next), { signal: controller.signal })
-        page = { ...next, results: [...page.results, ...next.results] }
-      }
-      if (!controller.signal.aborted) setData(page)
-    }
-    load().catch(err => {
-      if (!controller.signal.aborted) {
-        setError(err.message)
-        setErrorStatus(err.status ?? null)
-      }
-    })
-    return () => controller.abort()
-  }, [path, client, revision, all])
-
-  async function loadMore() {
-    if (!data?.next || more) return
-    setMore(true)
-    try {
-      const page = await client(nextPage(data.next))
-      setData(old => old === data ? { ...page, results: [...old.results, ...page.results] } : old)
-    } catch (err) { setError(err.message) } finally { setMore(false) }
-  }
-  return { data, error, errorStatus, loadMore, more, retry: () => setRevision(value => value + 1) }
-}
 
 const categoryPhotos = new Set([
   'food-dining', 'home-services', 'beauty-wellness', 'automotive', 'technology',

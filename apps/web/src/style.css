@@ -333,3 +333,16 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .promotion-slide .button { justify-self: start; margin-top: 6px; }
 .promotion-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 20px 15px; }
 .promotion-controls .button { padding: 7px 11px; }
+
+.staff-layout { display: grid; grid-template-columns: minmax(185px, 225px) minmax(0, 1fr); gap: 26px; align-items: start; }
+.staff-sidebar { position: sticky; top: 18px; display: grid; gap: 4px; padding: 8px; margin: 0; width: auto; background: #fffefa; border: 1px solid var(--line); border-radius: 13px; }
+.staff-sidebar a { justify-content: flex-start; font-weight: 600; padding: 10px; }
+.staff-sidebar svg { flex-shrink: 0; }
+.staff-content { min-width: 0; }
+.staff-section-heading { margin-bottom: 14px; }
+.staff-queue-count { margin-bottom: 8px; }
+.staff-application { scroll-margin-top: 20px; }
+@media (max-width: 760px) {
+  .staff-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .staff-sidebar { position: static; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+}
