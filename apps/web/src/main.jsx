@@ -419,18 +419,23 @@ function BusinessWorkspace({ client, categories, summary }) {
   const [showForm, setShowForm] = useState(false)
   const [editorVersion, setEditorVersion] = useState(0)
   const [message, setMessage] = useState('')
-  const [listingStore, setListingStore] = useState(null)
-  const [hoursStore, setHoursStore] = useState(null)
-  const [billingStore, setBillingStore] = useState(null)
   const [selectedStoreId, setSelectedStoreId] = useState('')
-  const [supportStore, setSupportStore] = useState(null)
-  const [promotionStore, setPromotionStore] = useState(null)
-  const [teamStore, setTeamStore] = useState(null)
+  const [tool, setTool] = useState(null)
+  const listingStore = tool?.panel === 'catalogue' ? tool.store : null
+  const hoursStore = tool?.panel === 'hours' ? tool.store : null
+  const billingStore = tool?.panel === 'billing' ? tool.store : null
+  const supportStore = tool?.panel === 'support' ? tool.store : null
+  const promotionStore = tool?.panel === 'promotions' ? tool.store : null
+  const teamStore = tool?.panel === 'team' ? tool.store : null
+
   const billingReturn = new URLSearchParams(window.location.search).get('billing')
-  function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
-  function openBilling(store) {
-    setBillingStore(current => current?.id === store.id ? null : store)
-    setHoursStore(null); setListingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null)
+  function open(business) {
+    setTool({ panel: 'businesses' })
+    setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('')
+  }
+  function openTool(panel, store) {
+    setShowForm(false)
+    setTool(current => current?.panel === panel && current.store?.id === store?.id ? null : { panel, store })
   }
   const rows = businesses.data?.results || []
   const pending = rows.filter(store => store.directory_review_state === 'SUBMITTED')
@@ -442,47 +447,44 @@ function BusinessWorkspace({ client, categories, summary }) {
       {message && <p className="notice" role="status">{message}</p>}
       {['return', 'cancelled'].includes(billingReturn) && <p>Check billing to see whether Payfast confirmed your payment.</p>}
       <div className="workspace-actions">{pending.map(store => <button type="button" className="button outline" key={store.id}
-        onClick={() => openBilling(store)}>{pending.length === 1 ? 'Manage billing' : 'Billing for ' + store.name}</button>)}</div>
-      {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setBillingStore(null)}/>}
+        onClick={() => openTool('billing', store)}>{pending.length === 1 ? 'Manage billing' : 'Billing for ' + store.name}</button>)}</div>
+      {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setTool(null)}/>}
       <button className="button outline" onClick={businesses.retry}>Refresh application status</button>
       <a className="text-link" href="/directory/">Browse businesses</a>
     </section>
   }
   const published = rows.filter(store => store.status === 'ACTIVE')
   const selected = published.find(store => store.id === selectedStoreId) || published[0]
-  function workspacePanel(panel) {
-    setShowForm(false)
-    setListingStore(panel === 'catalogue' ? selected : null)
-    setHoursStore(panel === 'hours' ? selected : null)
-    setBillingStore(panel === 'billing' ? selected : null)
-    setSupportStore(panel === 'support' ? selected : null)
-    setPromotionStore(panel === 'promotions' ? selected : null)
-    setTeamStore(panel === 'team' ? selected : null)
-  }
-  return <div className={'workspace-layout' + (selected ? ' with-sidebar' : '')}>
+  const view = tool?.panel || 'overview'
+  const tabs = [
+    ['overview', 'Overview'], ['businesses', 'Business profiles'], ['catalogue', 'Catalogue'],
+    ['promotions', 'Promotions'], ['team', 'Employees'], ['hours', 'Hours'],
+    ['billing', 'Billing'], ['support', 'Support'],
+  ]
+  return <div className={'workspace-layout' + (selected ? ' with-sidebar' : '')} data-view={view}>
     {selected && <aside className="business-sidebar" aria-label="Business tools">
       {published.length > 1 ? <label>Business<select value={selected.id} onChange={event => {
-        workspacePanel('overview'); setSelectedStoreId(event.target.value)
+        setTool(null); setShowForm(false); setSelectedStoreId(event.target.value)
       }}>{published.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label> :
         <strong>{selected.name}</strong>}
-      <button className="button outline" onClick={() => workspacePanel('overview')}>Overview and analytics</button>
-      <button className="button outline" onClick={() => workspacePanel('catalogue')}>Catalogue</button>
-      <button className="button outline" onClick={() => workspacePanel('promotions')}>Promotions</button>
-      <button className="button outline" onClick={() => workspacePanel('team')}>Employees</button>
-      {selected.inventory_enabled && <button className="button outline" onClick={() => workspacePanel('catalogue')}>Stock</button>}
-      <button className="button outline" onClick={() => workspacePanel('hours')}>Opening hours</button>
-      <button className="button outline" onClick={() => workspacePanel('billing')}>Subscription billing</button>
-      <a className="button outline" href="/#messages">Messages</a>
-      <button className="button outline" onClick={() => workspacePanel('support')}>Chat with Mzansi</button>
+      <nav className="owner-tool-nav" aria-label="Business dashboard sections">
+        {tabs.map(([panel, label]) => <button type="button" className="button outline" key={panel}
+          aria-current={view === panel ? 'page' : undefined} onClick={() => {
+            setShowForm(false)
+            setTool(panel === 'overview' ? null : { panel, store: selected })
+          }}>{label}</button>)}
+        <a className="button outline" href="/#messages">Messages</a>
+      </nav>
     </aside>}
     <div className="business-workspace">
-    {!listingStore && !hoursStore && !billingStore && !supportStore && !promotionStore && !teamStore && <><SummaryCards cards={[
+    {(!tool || tool.panel === 'businesses') && <section className="workspace-overview"><SummaryCards cards={[
       ['Live stores', summary.data?.live], ['Drafts', summary.data?.drafts],
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
     ]}/>
-    <ActivityPanel client={client}/></>}
+    <ActivityPanel client={client}/></section>}
     {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from Payfast. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
+    <section className="workspace-businesses">
     <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
       <div className="workspace-actions"><a className="button outline" href="/#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
     </div>
@@ -499,11 +501,11 @@ function BusinessWorkspace({ client, categories, summary }) {
         {store.status === 'DRAFT' && ['DRAFT', 'CHANGES'].includes(store.directory_review_state) && store.missing_for_review?.length > 0 &&
           <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
       {store.directory_review_state === 'SUBMITTED' ? <button className="button outline" type="button"
-        aria-expanded={billingStore?.id === store.id} onClick={() => openBilling(store)}>Manage billing</button> : <div className="workspace-actions">
+        aria-expanded={billingStore?.id === store.id} onClick={() => openTool('billing', store)}>Manage billing</button> : <div className="workspace-actions">
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
-        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Opening hours</button>
-        <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Manage listings</button>
-        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => openBilling(store)}>Billing</button>
+        <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => openTool('hours', store)}>Opening hours</button>
+        <button className="button outline" onClick={() => openTool('catalogue', store)}>Manage listings</button>
+        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => openTool('billing', store)}>Billing</button>
         {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" onClick={() => open(store)}>{store.directory_review_state === 'CHANGES' ? 'Review and resubmit' : 'Review and submit'}</button>}
       </div>}
     </div>)}
@@ -512,15 +514,16 @@ function BusinessWorkspace({ client, categories, summary }) {
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
       onSubmitted={(billingMessage) => { setShowForm(false); businesses.retry(); summary.retry(); setMessage(billingMessage || 'Application submitted for approval.') }}
       onClose={() => setShowForm(false)}/>}
+    </section>
     {teamStore && <OwnerTeam key={teamStore.id} store={teamStore} client={client}/>}
     {promotionStore && <OwnerPromotions key={promotionStore.id} store={promotionStore} client={client}/>}
     {supportStore && <section className="business-editor">
-      <div className="section-heading"><h2>Chat with Mzansi</h2><button className="button outline" onClick={() => setSupportStore(null)}>Close chat</button></div>
+      <div className="section-heading"><h2>Chat with Mzansi</h2><button className="button outline" onClick={() => setTool(null)}>Close chat</button></div>
       <SupportThread key={supportStore.id} path={'/directory/my-businesses/' + supportStore.id + '/support/'} client={client}/>
     </section>}
-    {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setBillingStore(null)}/>}
-    {hoursStore && <OwnerHours key={hoursStore.id} store={hoursStore} client={client} close={() => setHoursStore(null)}/>}
-    {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setListingStore(null); summary.retry() }}/>}
+    {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setTool(null)}/>}
+    {hoursStore && <OwnerHours key={hoursStore.id} store={hoursStore} client={client} close={() => setTool(null)}/>}
+    {listingStore && <ManageListings key={listingStore.id} store={listingStore} client={client} close={() => { setTool(null); summary.retry() }}/>}
     </div>
   </div>
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, BarChart3, CircleUserRound, ClipboardList, Flag, Megaphone, MessageCircle, Star, Store, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, CircleUserRound, ClipboardList, Flag, Megaphone, MessageCircle, Star, Store, Users, Wallet } from 'lucide-react'
 import { request } from './api'
 import { useSession } from './session'
 import { usePage } from './use-page'
@@ -10,11 +10,13 @@ import { StaffPeoplePanel } from './staff-people'
 import { StaffSupportPanel } from './support'
 import { PromotionEditor } from './promotions'
 import { FeaturedPlacement } from './featured'
+import { SubscriptionLedger } from './subscription-ledger'
 
 const adminPath = '/directory/dashboard/admin/'
 const sections = [
   ['applications', 'Business applications', ClipboardList],
   ['overview', 'Overview', BarChart3],
+  ['finance', 'Subscription finances', Wallet],
   ['accounts', 'User accounts', Users],
   ['support', 'Business support', MessageCircle],
   ['promotions', 'Homepage promotions', Megaphone],
@@ -102,6 +104,7 @@ export function AdminDashboard() {
 
 function StaffSection({ section, client }) {
   switch (section) {
+    case 'finance': return <SubscriptionLedger client={client}/>
     case 'overview': return <AdminOverview client={client}/>
     case 'accounts': return <><h2>User accounts</h2><StaffPeoplePanel client={client}/></>
     case 'support': return <><h2>Business support</h2><StaffSupportPanel client={client}/></>

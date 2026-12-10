@@ -11,6 +11,7 @@ from apps.subscriptions.models import (
 from apps.subscriptions.selectors.subscription_selectors import (
     get_current_subscription,
     get_plan_limit,
+    subscription_in_other_payfast_mode,
 )
 from apps.subscriptions.services.subscription_service import (
     assign_default_subscription,
@@ -37,6 +38,8 @@ def _get_subscription(vendor):
 
 def _entitlement_plan(vendor):
     subscription = _get_subscription(vendor)
+    if subscription_in_other_payfast_mode(subscription):
+        return get_default_plan()
     if subscription.provider_subscription_reference and subscription.current_period_end:
         if subscription.current_period_end <= timezone.now():
             return get_default_plan()

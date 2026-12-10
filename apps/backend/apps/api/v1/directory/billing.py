@@ -18,7 +18,7 @@ from apps.payments.services.payment_service import get_gateway, missing_payfast_
 from apps.stores.api.views import public_stores
 from apps.stores.models import Store
 from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
-from apps.subscriptions.selectors.subscription_selectors import get_current_subscription
+from apps.subscriptions.selectors.subscription_selectors import get_current_subscription, subscription_in_other_payfast_mode
 from apps.subscriptions.services.payfast_billing import (
     SA, billing_configuration_status, cancel_at_payfast, checkout_form, monthly_plans, next_month, record_charge,
 )
@@ -93,6 +93,8 @@ def plan_availability(offers):
 
 def billing_summary(store):
     current = get_current_subscription(store.vendor)
+    if subscription_in_other_payfast_mode(current):
+        current = None
     mandate = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=settings.PAYFAST_SANDBOX).order_by("-created_at").first()
     pending = mandate is not None and not mandate.subscription_id and not mandate.cancelled_at
     paid_through = current.current_period_end if current and current.provider_subscription_reference else None
@@ -168,7 +170,7 @@ class OwnerBilling(generics.GenericAPIView):
         offer = monthly_plans().filter(code=choice.get("plan_code")).first()
         summary = billing_summary(store)
         if not offer or not summary["offers"] or PayfastMandate.objects.filter(
-            vendor_id=store.vendor_id, cancelled_at__isnull=True,
+            vendor_id=store.vendor_id, cancelled_at__isnull=True, sandbox=settings.PAYFAST_SANDBOX,
         ).exists():
             raise ValidationError("A new monthly checkout is currently unavailable for this business.")
         if choice.get("plan_code") != offer.code or choice.get("amount") != offer.monthly_price:

@@ -406,3 +406,17 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .business-map address { font-style: normal; overflow-wrap: anywhere; }
 .business-map .button { white-space: normal; }
 .map-preview { width: min(100%, 420px); height: 210px; border: 1px solid var(--line); border-radius: 10px; }
+
+.ledger-filters { margin-block: 12px; }
+.ledger-filters label { display: grid; gap: 4px; }
+.ledger-filters input, .ledger-filters select { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+
+.owner-tool-nav { display: grid; gap: 8px; }
+.owner-tool-nav .button[aria-current] { background: var(--green); color: white; }
+@media (max-width: 760px) {
+  .business-sidebar { display: grid; min-width: 0; }
+  .owner-tool-nav { display: flex; width: 100%; overflow-x: auto; padding: 3px 3px 8px; scroll-snap-type: x proximity; }
+  .owner-tool-nav .button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; padding: 9px 12px; }
+  .with-sidebar:not([data-view="overview"]) .workspace-overview,
+  .with-sidebar:not([data-view="businesses"]) .workspace-businesses { display: none; }
+}

@@ -954,6 +954,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeaturedPlacement'
           description: ''
+  /api/v1/directory/dashboard/admin/finance/subscriptions/:
+    get:
+      operationId: v1_directory_dashboard_admin_finance_subscriptions_retrieve
+      parameters:
+      - in: query
+        name: mode
+        schema:
+          type: string
+          enum:
+          - live
+          - sandbox
+          default: live
+      - in: query
+        name: month
+        schema:
+          type: string
+        description: South African calendar month in YYYY-MM format.
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number within the ledger.
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyLedger'
+          description: ''
   /api/v1/directory/dashboard/admin/promotions/:
     get:
       operationId: v1_directory_dashboard_admin_promotions_list
@@ -5043,6 +5077,39 @@ components:
         * `APPROVED` - Approved
         * `REJECTED` - Rejected
         * `FLAGGED` - Flagged
+    MonthlyLedger:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        month:
+          type: string
+        mode:
+          type: string
+        gross_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubscriptionCharge'
+      required:
+      - count
+      - gross_received
+      - mode
+      - month
+      - next
+      - previous
+      - results
     Notification:
       type: object
       properties:
@@ -8123,6 +8190,33 @@ components:
           maxLength: 2000
       required:
       - reason
+    SubscriptionCharge:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        business:
+          type: string
+        plan:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_reference:
+          type: string
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - business
+      - id
+      - payment_reference
+      - plan
+      - received_at
     TeamMember:
       type: object
       properties:

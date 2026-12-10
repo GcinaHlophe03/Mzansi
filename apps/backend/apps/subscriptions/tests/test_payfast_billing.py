@@ -51,6 +51,36 @@ class PayfastBusinessBillingTests(TestCase):
         fields["signature"] = signature(encode_fields(fields.items()))
         return self.client.post(self.callback_url, urlencode(fields), content_type="application/x-www-form-urlencoded")
 
+    @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
+    def test_live_checkout_and_finance_are_separate_from_sandbox(self, confirm):
+        self.client.force_authenticate(self.owner)
+        order = {"action": "ENROL", "plan_code": "DIRECTORY", "amount": "99.00"}
+        self.assertEqual(self.client.post(self.billing_url, order).status_code, 200)
+        sandbox = PayfastMandate.objects.get(sandbox=True)
+        self.assertEqual(self.notify(sandbox, "444").status_code, 200)
+        with override_settings(PAYFAST_SANDBOX=False):
+            billing = self.client.get(self.billing_url).data
+            self.assertEqual(billing["status"], "FREE")
+            self.assertIsNone(billing["paid_through"])
+            self.assertNotEqual(_entitlement_plan(self.vendor), self.plan)
+            checkout = self.client.post(self.billing_url, order)
+            self.assertEqual(checkout.status_code, 200, checkout.data)
+            self.assertEqual(checkout.data["checkout_form"]["url"], "https://www.payfast.co.za/eng/process")
+            live = PayfastMandate.objects.get(sandbox=False)
+            self.assertEqual(self.notify(live, "444", token=str(uuid4())).status_code, 200)
+
+        ledger = "/api/v1/directory/dashboard/admin/finance/subscriptions/"
+        self.assertEqual(self.client.get(ledger).status_code, 403)
+        staff = User.objects.create_superuser(email="finance-test@example.test", password="Finance-test-123!")
+        self.client.force_authenticate(staff)
+        for mode in ("live", "sandbox"):
+            response = self.client.get(ledger, {"mode": mode})
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["count"], 1)
+            self.assertEqual(response.data["gross_received"], "99.00")
+            self.assertEqual(response.data["results"][0]["payment_reference"], "444")
+            self.assertEqual(response.data["results"][0]["business"], self.vendor.legal_name)
+
     @override_settings(PAYFAST_BUSINESS_PLAN_CODE="", PAYFAST_BUSINESS_PLAN_CODES=[])
     @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
     def test_onboarding_offers_and_checkout_before_publication(self, confirm):

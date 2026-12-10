@@ -102,12 +102,18 @@ def record_charge(mandate_id, reference, token, gross):
     mandate = PayfastMandate.objects.select_related("plan").get(pk=mandate_id)
     Vendor.objects.select_for_update().get(pk=mandate.vendor_id)
     mandate.refresh_from_db()
-    event, _ = PaymentWebhookEvent.objects.get_or_create(
+    event = PaymentWebhookEvent.objects.filter(
         provider="PAYFAST", provider_event_id=reference,
-        defaults={"event_type": "SUBSCRIPTION_COMPLETE", "payload": {
-            "mandate_id": str(mandate_id), "amount": str(gross),
-        }},
-    )
+        event_type="SUBSCRIPTION_COMPLETE", payload__mandate_id=str(mandate_id),
+    ).first()
+    if event is None:
+        mode = "sandbox" if mandate.sandbox else "live"
+        event, _ = PaymentWebhookEvent.objects.get_or_create(
+            provider="PAYFAST", provider_event_id=f"subscription:{mode}:{reference}",
+            defaults={"event_type": "SUBSCRIPTION_COMPLETE", "payload": {
+                "mandate_id": str(mandate_id), "amount": str(gross),
+            }},
+        )
     if event.payload.get("mandate_id") != str(mandate_id):
         raise ValueError("Payment reference already assigned.")
     subscription = mandate.subscription

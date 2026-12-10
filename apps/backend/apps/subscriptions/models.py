@@ -780,7 +780,7 @@ class PayfastMandate(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["vendor"], condition=Q(cancelled_at__isnull=True),
-                name="one_open_payfast_mandate_per_vendor",
+                fields=["vendor", "sandbox"], condition=Q(cancelled_at__isnull=True),
+                name="one_open_payfast_mandate_per_mode",
             ),
         ]
