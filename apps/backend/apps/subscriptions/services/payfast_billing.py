@@ -1,7 +1,9 @@
+import logging
 from calendar import monthrange
 from datetime import datetime, time, timedelta
 from hashlib import md5
 from json import loads
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from zoneinfo import ZoneInfo
 
@@ -17,6 +19,7 @@ from apps.subscriptions.models import PayfastMandate, SubscriptionEvent, Subscri
 from apps.subscriptions.services.subscription_service import change_subscription
 from apps.vendors.models import Vendor
 
+logger = logging.getLogger(__name__)
 SA = ZoneInfo("Africa/Johannesburg")
 
 
@@ -80,16 +83,34 @@ def cancel_at_payfast(token):
     headers = {
         "merchant-id": settings.PAYFAST_MERCHANT_ID,
         "version": "v1",
-        "timestamp": timezone.now().astimezone(SA).isoformat(timespec="seconds"),
+        "timestamp": timezone.now().astimezone(SA).strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
     headers["signature"] = signature_for_api(headers)
     url = f"https://api.payfast.co.za/subscriptions/{token}/cancel"
     if settings.PAYFAST_SANDBOX:
         url += "?testing=true"
     request = Request(url, headers=headers, method="PUT")
-    with build_opener(NoRedirect()).open(request, timeout=8) as response:
-        data = loads(response.read(16384))
-    return isinstance(data, dict) and data.get("code") == 200 and data.get("status") == "success"
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=8) as response:
+            http_status = response.status
+            data = loads(response.read(16384))
+    except HTTPError as error:
+        logger.warning("Payfast subscription cancellation returned HTTP %s", error.code)
+        return False
+    except (OSError, ValueError) as error:
+        logger.warning("Payfast subscription cancellation response unavailable (%s)", type(error).__name__)
+        return False
+
+    # Payfast's SDK uses the status field; the numeric code can be absent.
+    confirmed = (
+        200 <= http_status < 300
+        and isinstance(data, dict)
+        and data.get("status") == "success"
+        and data.get("code", 200) in (200, "200")
+    )
+    if not confirmed:
+        logger.warning("Payfast subscription cancellation not confirmed in HTTP %s response", http_status)
+    return confirmed
 
 
 def signature_for_api(headers):

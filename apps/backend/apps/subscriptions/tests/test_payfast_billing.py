@@ -1,6 +1,7 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc_timezone
 from urllib.parse import urlencode
 from unittest.mock import patch
+from urllib.error import HTTPError
 from uuid import uuid4
 
 from django.test import TestCase, override_settings
@@ -50,6 +51,34 @@ class PayfastBusinessBillingTests(TestCase):
         }
         fields["signature"] = signature(encode_fields(fields.items()))
         return self.client.post(self.callback_url, urlencode(fields), content_type="application/x-www-form-urlencoded")
+
+    @patch("apps.subscriptions.services.payfast_billing.build_opener")
+    @patch("apps.subscriptions.services.payfast_billing.timezone.now")
+    def test_cancel_request_matches_payfast_sdk_and_requires_confirmed_success(self, now, opener):
+        from apps.subscriptions.services.payfast_billing import cancel_at_payfast
+
+        now.return_value = datetime(2026, 12, 10, 8, 30, tzinfo=utc_timezone.utc)
+        client = opener.return_value
+        response = client.open.return_value.__enter__.return_value
+        response.status = 200
+        response.read.return_value = b'{"status":"success"}'
+        self.assertTrue(cancel_at_payfast(self.token))
+        request = client.open.call_args.args[0]
+        headers = {name.lower(): value for name, value in request.header_items()}
+        self.assertEqual(request.get_method(), "PUT")
+        self.assertEqual(request.full_url, f"https://api.payfast.co.za/subscriptions/{self.token}/cancel?testing=true")
+        self.assertEqual(headers["timestamp"], "2026-12-10T10:30:00+0200")
+        self.assertEqual(headers["signature"], "86a353afb3bdcba2c098a82b6c53bc36")
+
+        response.read.return_value = b'{"status":"failed","code":200}'
+        self.assertFalse(cancel_at_payfast(self.token))
+        response.read.return_value = b'{"status":"success","code":400}'
+        self.assertFalse(cancel_at_payfast(self.token))
+        client.open.side_effect = HTTPError(request.full_url, 401, "Unauthorized", None, None)
+        with self.assertLogs("apps.subscriptions.services.payfast_billing", level="WARNING") as logs:
+            self.assertFalse(cancel_at_payfast(self.token))
+        self.assertIn("HTTP 401", logs.output[0])
+        self.assertNotIn(self.token, logs.output[0])
 
     @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
     def test_live_checkout_and_finance_are_separate_from_sandbox(self, confirm):
