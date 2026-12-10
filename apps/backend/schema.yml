@@ -4645,9 +4645,13 @@ components:
           type: string
           format: date-time
           readOnly: true
+        participant_name:
+          type: string
+          readOnly: true
       required:
       - business
       - id
+      - participant_name
       - store_slug
       - updated_at
     ConversationStatusEnum:

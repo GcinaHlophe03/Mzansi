@@ -1,47 +1,29 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { nextPage } from './api'
+import React, { useState } from 'react'
+import { usePage } from './use-page'
 
 export function SupportThread({ path, client }) {
-  const [page, setPage] = useState(null)
+  const messages = usePage(path, client, false, 10000)
+  const page = messages.data
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [revision, setRevision] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    client(path, { signal: controller.signal }).then(result => {
-      if (!controller.signal.aborted) setPage(result)
-    }).catch(failure => { if (!controller.signal.aborted) setError(failure.message) })
-    return () => controller.abort()
-  }, [client, path, revision])
-
-  const refresh = useCallback(() => { setError(''); setRevision(value => value + 1) }, [])
-
   async function send(event) {
     event.preventDefault()
-    if (!text.trim()) return
+    if (busy || !text.trim()) return
     setBusy(true)
     setError('')
     try {
       await client(path, { method: 'POST', body: { body: text } })
       setText('')
-      refresh()
-    } catch (failure) { setError(failure.message) } finally { setBusy(false) }
-  }
-
-  async function older() {
-    setBusy(true)
-    try {
-      const result = await client(nextPage(page.next))
-      setPage({ ...result, results: [...page.results, ...result.results] })
+      messages.retry()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
 
   return <div className="support-thread">
-    <button type="button" className="text-link" disabled={busy} onClick={refresh}>Refresh messages</button>
-    {error && <p role="alert" className="notice">{error}</p>}
-    {!page && !error && <p role="status">Loading messages…</p>}
-    {page?.next && <button type="button" className="button outline" disabled={busy} onClick={older}>Older messages</button>}
+    <button type="button" className="text-link" disabled={busy} onClick={messages.retry}>Refresh messages</button>
+    {(error || messages.error) && <p role="alert" className="notice">{error || messages.error}</p>}
+    {!page && !messages.error && <p role="status">Loading messages…</p>}
+    {page?.next && <button type="button" className="button outline" disabled={busy || messages.more} onClick={messages.loadMore}>Older messages</button>}
     {page?.count === 0 && <p>Send a message to start the conversation.</p>}
     <ol aria-label="Support conversation">{[...(page?.results || [])].reverse().map(message => <li key={message.id}>
       <strong>{message.is_mine ? 'You' : 'Other participant'}</strong>
@@ -56,32 +38,19 @@ export function SupportThread({ path, client }) {
 }
 
 export function StaffSupportPanel({ client }) {
-  const [page, setPage] = useState(null)
+  const inbox = usePage('/directory/dashboard/admin/support/', client, false, 20000)
+  const page = inbox.data
   const [thread, setThread] = useState(null)
-  const [error, setError] = useState('')
-  const [revision, setRevision] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    client('/directory/dashboard/admin/support/', { signal: controller.signal }).then(result => {
-      if (!controller.signal.aborted) setPage(result)
-    }).catch(failure => { if (!controller.signal.aborted) setError(failure.message) })
-    return () => controller.abort()
-  }, [client, revision])
   return <section aria-label="Business support inbox">
-    <button type="button" className="text-link" onClick={() => { setError(''); setThread(null); setRevision(value => value + 1) }}>Refresh support inbox</button>
-    {error && <p className="notice" role="alert">{error}</p>}
-    {!page && !error && <p role="status">Loading support inbox…</p>}
+    <button type="button" className="text-link" onClick={inbox.retry}>Refresh support inbox</button>
+    {inbox.error && <p className="notice" role="alert">{inbox.error}</p>}
+    {!page && !inbox.error && <p role="status">Loading support inbox…</p>}
     {page?.count === 0 && <p>No business support messages yet.</p>}
     {page?.results.map(entry => <article className="owner-row" key={entry.id}>
       <div><strong>{entry.business}</strong><p>{entry.owner}</p></div>
       <button className="button outline" type="button" onClick={() => setThread(entry)}>Open support chat</button>
     </article>)}
-    {page?.next && <button className="button outline" type="button" onClick={async () => {
-      try {
-        const next = await client(nextPage(page.next))
-        setPage({ ...next, results: [...page.results, ...next.results] })
-      } catch (failure) { setError(failure.message) }
-    }}>More conversations</button>}
+    {page?.next && <button className="button outline" type="button" disabled={inbox.more} onClick={inbox.loadMore}>More conversations</button>}
     {thread && <div className="business-editor">
       <h3>Support conversation with {thread.business}</h3>
       <SupportThread key={thread.id} client={client} path={'/directory/dashboard/admin/support/' + thread.id + '/'}/>

@@ -65,10 +65,16 @@ class FavoriteDetail(generics.GenericAPIView):
 class ConversationSerializer(serializers.ModelSerializer):
     business = serializers.CharField(source="store.name", read_only=True)
     store_slug = serializers.SlugField(source="store.slug", read_only=True)
+    participant_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Conversation
-        fields = ["id", "business", "store_slug", "status", "updated_at"]
+        fields = ["id", "business", "store_slug", "status", "updated_at", "participant_name"]
+
+    def get_participant_name(self, conversation) -> str:
+        if conversation.created_by_id == self.context["request"].user.pk:
+            return ""
+        return conversation.created_by.first_name.strip() or "Customer"
 
 
 class StartConversationSerializer(serializers.Serializer):
@@ -89,7 +95,7 @@ def directory_conversations(user):
         store__isnull=False,
         participants__user=user,
         participants__is_active=True,
-    ).select_related("store").order_by("-updated_at", "-pk")
+    ).select_related("store", "created_by").order_by("-updated_at", "-pk")
 
 
 class ConversationList(generics.ListAPIView):

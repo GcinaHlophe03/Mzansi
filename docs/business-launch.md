@@ -14,8 +14,7 @@ The directory accepts free business applications. An owner registers, verifies t
 2. In the staging Render service, set `PAYFAST_ENABLED=True`, `PAYFAST_SANDBOX=True`, and `PAYFAST_BUSINESS_BILLING_ENABLED=True`. Keep the sandbox `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, and `PAYFAST_PASSPHRASE` together on Render. Set `PUBLIC_API_URL` to the HTTPS Render origin and `WEB_URL` to the HTTPS Cloudflare Pages origin. Leave `PAYFAST_BUSINESS_PLAN_CODE` and `PAYFAST_BUSINESS_PLAN_CODES` blank to show all three built-in packages. If a single-plan override is already set, remove it or replace it with a comma-separated list in `PAYFAST_BUSINESS_PLAN_CODES`.
 3. Create a test business. In **Choose a plan**, select a plan, confirm the price and terms, and click **Submit and continue to Payfast**. Enter the test card on Payfast. Payfast posts notifications to `PUBLIC_API_URL/api/v1/directory/billing/payfast/notify/`. After returning, use **Manage billing** to check confirmation. A paid business still requires separate directory approval. Applicants can cancel renewals in Billing while awaiting review. If a paid application is declined, handle any refund through the existing billing support process.
 4. Confirm an initial payment and its token in the provider dashboard. Verify a renewal notification with a distinct payment reference, its replay, and automatic cancellation through the owner dashboard. Confirm that a cancelled member keeps access until the paid period ends. If the sandbox cannot simulate a renewal, verify the provider's actual recurring notification contract with Payfast before taking money.
-5. In your live Payfast dashboard, confirm the merchant account is verified and enabled for recurring card payments. In **Render → backend web service → Environment**, replace the sandbox values of `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, and `PAYFAST_PASSPHRASE` with the matching live integration values. Set `PAYFAST_SANDBOX=False`, `PAYFAST_ENABLED=True`, and `PAYFAST_BUSINESS_BILLING_ENABLED=True` together, then deploy. Keep `PUBLIC_API_URL` and `WEB_URL` set to the live HTTPS origins. The plans endpoint should report `sandbox: false`.
-6. From a separate buyer account, complete an authorized payment for your chosen plan. Confirm it appears in **Admin dashboard → Subscription finances → Live payments** and verify cancellation through the owner dashboard. Check the Payfast dashboard for actual settlement. Sandbox and live business mandates, entitlements, and subscription ledger totals are kept in separate modes.
+5. Follow [Switch sandbox billing to live](#switch-sandbox-billing-to-live) when the sandbox checks pass.
 
 The directory offers Basic (`DIRECTORY_BASIC`, R99 monthly, five catalogue entries) and Growth (`DIRECTORY_GROWTH`, R199 monthly, 30 catalogue entries). Premium (`DIRECTORY_PREMIUM`) costs R299 monthly and has an unlimited catalogue cap. Existing free and custom plans keep their current catalogue limit unless a plan limit is configured.
 
@@ -55,3 +54,30 @@ For a failed verification upload, use **Render → your backend web service → 
 The staff ledger requires permission to view payment webhook events. It reports confirmed subscription charges by South African calendar month. Use the mode selector to inspect sandbox history. Gross subscription charges are before provider fees, refunds and bank payouts. Reconcile those in Payfast.
 
 Set `VITE_SUPPORT_EMAIL` in Cloudflare Pages to the public business inbox you want customers to use. Set up a verified sender separately if the application will send email through an email provider.
+
+## Switch sandbox billing to live
+
+Use the Render service that the public Cloudflare Pages site already calls. Keep a separate sandbox service if you still need to test after switching. Sandbox subscriptions and their cancellation tokens cannot be used in live mode. Use a fresh test business or one without a current sandbox mandate for the live checkout check.
+
+| Where | Setting or action |
+| --- | --- |
+| Payfast live dashboard | Complete merchant verification, confirm payouts are configured, and confirm recurring card subscriptions are enabled for your account. Copy the live merchant ID and merchant key and use the live integration passphrase. |
+| Render → backend service → Environment | Set `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, and `PAYFAST_PASSPHRASE` to the matching live values together. Keep these values on Render. |
+| Render → backend service → Environment | Set `PAYFAST_ENABLED=True`, `PAYFAST_BUSINESS_BILLING_ENABLED=True`, and `PAYFAST_SANDBOX=False`. |
+| Render → backend service → Environment | Set `PUBLIC_API_URL=https://mzansi-vvfu.onrender.com` and `WEB_URL=https://mzansi-1oo.pages.dev` if these are still the public origins. Use origins without `/api/v1`. |
+| Render → backend service → Environment | Remove plan-code overrides to offer all three directory plans. Save and deploy. |
+
+1. Open [the Render plans endpoint](https://mzansi-vvfu.onrender.com/api/v1/directory/business-plans/). Expect `availability: AVAILABLE`, `sandbox: false`, and the R99, R199, and R299 plans. The endpoint checks configuration and plan availability. It cannot verify that Payfast accepts your live credentials.
+2. Using a separate, authorized buyer account and payment method, complete one real R99 checkout through the owner dashboard. Payfast hosts the card entry. The checkout already sends the notification URL `https://mzansi-vvfu.onrender.com/api/v1/directory/billing/payfast/notify/`.
+3. Match the Payfast payment reference to **Admin dashboard → Subscription finances → Live payments** and confirm the plan in **Business dashboard → Billing**. Check that Payfast received the recurring mandate and confirm the expected next billing date. If you cancel the test renewal, verify cancellation in both dashboards. Cancellation stops future renewals and does not refund the initial charge.
+
+[Payfast developer documentation](https://developers.payfast.co.za/docs)
+
+## Publish location pages to Google
+
+1. Deploy the updated backend to Render and the same branch to Cloudflare Pages. Keep `WEB_URL` in Render and `PUBLIC_WEB_ORIGIN` in Cloudflare Pages set to the same public origin. If you attach a custom domain, update both settings and use it in Search Console.
+2. In Google Search Console, add a URL-prefix property for the public site. Verify ownership using a method Search Console offers for that property. If you own a custom domain, you can use a Domain property and the provided DNS TXT record.
+3. Open **Sitemaps** and submit `sitemap.xml`. The sitemap index includes location-category pages backed by published listings. Open **URL Inspection**, paste the [Durban cafés page](https://mzansi-1oo.pages.dev/directory/food-dining-cafes/?city=Durban&province=KwaZulu-Natal), run **Test live URL**, then request indexing once it has published cafés.
+4. Add real Durban cafés with the Cafés category, accurate Durban and KwaZulu-Natal fields, correct street addresses and contact information, and original descriptions and photos. Check the Search Console performance report for queries such as `cafes in durban` and see which pages receive impressions and clicks. Google determines ranking and indexing.
+
+[Google Search Console](https://search.google.com/search-console) · [Google sitemap documentation](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)

@@ -312,6 +312,7 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   const promotions = usePage(!browse ? '/directory/promotions/' : null, request)
   const premium = usePage(!browse ? '/stores/?premium=1' : null, request)
   const selectedCategory = categories.data?.results.find(item => item.slug === category)
+  const Heading = browse ? 'h1' : 'h2'
   function search(event) {
     event.preventDefault()
     window.location.assign(browseLink({ category, search: input.trim(), province, city }))
@@ -347,7 +348,7 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
     </>}
     <section className="directory">
       <div className="section-heading">
-        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><h2>{selectedCategory?.name || (query ? 'Search results' : 'Explore businesses')}{city || province ? ' in ' + (city || province) : ''}</h2></div>
+        <div><span className="eyebrow"><span className="dot"/> THE DIRECTORY</span><Heading>{selectedCategory?.name || (query ? 'Search results' : browse ? 'Businesses' : 'Explore businesses')}{city || province ? ' in ' + (city || province) : ''}</Heading></div>
         {!browse && <a className="text-link" href="/directory/">Browse directory <ArrowRight size={17}/></a>}
       </div>
       {category && <a className="text-link category-back" href="/#categories"><ArrowLeft size={16}/> All categories</a>}
@@ -1098,14 +1099,14 @@ function SignInCard({ label, onSignIn, action = 'Sign in' }) {
 }
 
 function Inbox({ id, client }) {
-  const chats = usePage('/directory/conversations/', client)
-  return <div className="inbox">
+  const chats = usePage('/directory/conversations/', client, false, 20000)
+  return <div className={id ? 'inbox inbox-open' : 'inbox'}>
     <aside aria-label="Conversations">
       <h2>Conversations</h2>
       {chats.error && <p role="alert">{chats.error} <button className="text-link" onClick={chats.retry}>Retry</button></p>}
       {!chats.data && !chats.error && <p role="status">Loading conversations…</p>}
       {chats.data?.results.length === 0 && <p>Start a conversation from a business profile.</p>}
-      {chats.data?.results.map(chat => <a className={id === chat.id ? 'current' : ''} href={'#messages/' + chat.id} key={chat.id}><MessageCircle size={17}/> {chat.business}</a>)}
+      {chats.data?.results.map(chat => <a className={id === chat.id ? 'current' : ''} href={'#messages/' + chat.id} key={chat.id} aria-current={id === chat.id ? 'page' : undefined}><MessageCircle size={17}/> <span>{chat.participant_name || chat.business}{chat.participant_name && <small>{chat.business}</small>}</span></a>)}
       {chats.data?.next && <button className="button outline" disabled={chats.more} onClick={chats.loadMore}>More conversations</button>}
     </aside>
     {id ? <Thread key={id} id={id} client={client} chat={chats.data?.results.find(item => item.id === id)}/> :
@@ -1115,21 +1116,25 @@ function Inbox({ id, client }) {
 
 function Thread({ id, client, chat }) {
   const path = '/directory/conversations/' + encodeURIComponent(id) + '/messages/'
-  const messages = usePage(path, client)
+  const messages = usePage(path, client, false, 10000)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const end = useRef(null)
+  const history = useRef(null)
   const scrollToLatest = useRef(true)
+  const latestMessage = messages.data?.results[0]?.id
   useEffect(() => {
-    if (messages.data && scrollToLatest.current) {
-      end.current?.scrollIntoView({ block: 'nearest' })
-      scrollToLatest.current = false
+    if (latestMessage && history.current && scrollToLatest.current) {
+      history.current.scrollTop = history.current.scrollHeight
     }
-  }, [messages.data])
+  }, [latestMessage])
   return <section className="thread">
-    <div className="thread-heading"><h2>{chat?.business || 'Conversation'}</h2><button className="text-link" onClick={messages.retry}>Refresh</button></div>
-    <div className="thread-history" aria-label="Messages">
+    <a className="text-link inbox-back" href="#messages"><ArrowLeft size={16}/> Conversations</a>
+    <div className="thread-heading"><h2>{chat?.participant_name || chat?.business || 'Conversation'}</h2><button className="text-link" onClick={messages.retry}>Refresh</button></div>
+    <div className="thread-history" aria-label="Messages" ref={history} onScroll={event => {
+      const panel = event.currentTarget
+      scrollToLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 72
+    }}>
       {messages.error && <p role="alert">{messages.error}</p>}
       {!messages.data && !messages.error && <p role="status">Loading messages…</p>}
       {messages.data?.next && <button className="text-link" disabled={messages.more} onClick={messages.loadMore}>Earlier messages</button>}
@@ -1137,7 +1142,6 @@ function Thread({ id, client, chat }) {
       {[...(messages.data?.results || [])].reverse().map(message => <div className={'bubble' + (message.is_mine ? ' mine' : '')} key={message.id}>
         <p>{message.body}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('en-ZA', { dateStyle: 'short', timeStyle: 'short' })}</time>
       </div>)}
-      <div ref={end}/>
     </div>
     {messages.data && (chat?.status === 'CLOSED' ? <p className="notice">This conversation is closed.</p> : <form className="composer" onSubmit={async event => {
       event.preventDefault()

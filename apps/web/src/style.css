@@ -431,3 +431,10 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .business-workspace-actions { margin-bottom: 16px; }
 .homepage-promotions { scroll-margin-top: 20px; }
 .homepage-promotions > h2 { margin-bottom: 12px; }
+
+.inbox aside a small { display: block; }
+.inbox-back { display: none; }
+@media (max-width: 760px) {
+  .inbox-open > aside { display: none; }
+  .inbox-back { display: inline-flex; margin: 14px 16px 0; }
+}

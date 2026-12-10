@@ -19,7 +19,7 @@ from .views import (
 from .people import StaffPeople
 from .promos import OwnerPromotionDetail, OwnerPromotions, PublicPromotions, StaffPromotionDetail, StaffPromotions
 from .reviews import PublishedStoreReviews
-from .sitemaps import sitemap_index, sitemap_page
+from .sitemaps import location_sitemap, sitemap_index, sitemap_page
 from .support import OwnerSupportThread, StaffSupportList, StaffSupportThread
 from .team import OwnerTeam
 from .wishlist import Wishlist, WishlistItem
@@ -45,6 +45,7 @@ urlpatterns = [
     path("dashboard/admin/support/", StaffSupportList.as_view(), name="directory-staff-support"),
     path("dashboard/admin/support/<uuid:conversation_id>/", StaffSupportThread.as_view(), name="directory-staff-support-thread"),
     path("sitemap.xml", sitemap_index, name="directory-sitemap"),
+    path("sitemap-locations-<int:page>.xml", location_sitemap, name="directory-location-sitemap"),
     path("sitemap-<int:page>.xml", sitemap_page, name="directory-sitemap-page"),
     path("dashboard/admin/users/", StaffPeople.as_view(), name="directory-staff-users"),
     path("stores/<slug:slug>/reviews/", PublishedStoreReviews.as_view(), name="directory-public-reviews"),

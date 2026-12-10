@@ -15,14 +15,55 @@ function list(entries) {
   ).join('') + '</ul>'
 }
 
-export function locationPath(city, province) {
-  return '/directory/?' + new URLSearchParams({ city, province })
+export function locationPath(city, province, category) {
+  const query = new URLSearchParams()
+  if (city) query.set('city', city)
+  if (province) query.set('province', province)
+  return '/directory/' + (category && slug.test(category) ? category + '/' : '') + (query.size ? '?' + query : '')
+}
+
+function httpsUrl(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function storeSchema(store, url, description, image) {
+  const address = {
+    '@type': 'PostalAddress',
+    streetAddress: store.street_address || undefined,
+    addressLocality: store.city || undefined,
+    addressRegion: store.province || undefined,
+    addressCountry: 'ZA',
+  }
+  return {
+    '@context': 'https://schema.org',
+    '@type': store.category === 'food-dining-cafes' ? 'CafeOrCoffeeShop' : 'LocalBusiness',
+    '@id': url + '#business',
+    url, name: store.name, description, image, address,
+    telephone: store.support_phone || undefined,
+    sameAs: httpsUrl(store.website_url),
+  }
+}
+
+function listingCards(stores, parentCategory) {
+  if (!stores.length) return '<p>No published businesses match these filters.</p>'
+  return '<ul>' + stores.map(store => {
+    const details = [store.city, store.province].filter(Boolean).join(', ')
+    const nearby = details && locationPath(store.city, store.province, parentCategory)
+    return '<li><h2><a href="' + escapeHtml(store.directory_path) + '">' + escapeHtml(store.name) + '</a></h2>' +
+      (nearby ? '<p><a href="' + escapeHtml(nearby) + '">' + escapeHtml(details) + '</a></p>' : '') +
+      (store.short_description ? '<p>' + escapeHtml(store.short_description) + '</p>' : '') + '</li>'
+  }).join('') + '</ul>'
 }
 
 async function lookup(api, path) {
   const response = await fetch(api + path, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(15000),
   })
   if (response.status === 404) return null
   if (!response.ok) throw new Error('Directory temporarily unavailable.')
@@ -46,6 +87,8 @@ function renderShell(shell, page, url, origin) {
     '<meta property="og:title" content="' + title + '">' +
     '<meta property="og:description" content="' + description + '">' +
     '<meta property="og:url" content="' + canonical + '">' +
+    (page.image ? '<meta property="og:image" content="' + escapeHtml(page.image) + '">' : '') +
+    (page.schema ? '<script type="application/ld+json">' + JSON.stringify(page.schema).replaceAll('<', '\\u003c') + '</script>' : '') +
     (page.noindex ? '<meta name="robots" content="noindex,follow">' : '')
   return shell
     .replace(/<title>.*?<\/title>/, () => '<title>' + title + '</title>')
@@ -67,9 +110,9 @@ export async function onRequest(context) {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     })
   }
-  if (/^\/sitemap(?:-[1-9][0-9]{0,7})?\.xml$/.test(url.pathname)) {
+  if (/^\/sitemap(?:-(?:locations-)?[1-9][0-9]{0,7})?\.xml$/.test(url.pathname)) {
     try {
-      const file = await fetch(api + '/directory' + url.pathname, { signal: AbortSignal.timeout(4500) })
+      const file = await fetch(api + '/directory' + url.pathname, { signal: AbortSignal.timeout(15000) })
       return new Response(request.method === 'HEAD' ? null : file.body, {
         status: file.status,
         headers: { 'Content-Type': 'application/xml', 'Cache-Control': file.ok ? 'public, max-age=900' : 'no-store' },
@@ -100,12 +143,19 @@ export async function onRequest(context) {
         return Response.redirect(new URL(store.directory_path, origin).href, 301)
       } else {
         const location = [store.city, store.province].filter(Boolean).join(', ')
+        const description = (store.short_description || store.description || store.name + ' on Mzansi').slice(0, 180)
+        const image = httpsUrl(store.banner) || httpsUrl(store.logo)
+        const nearby = location ? list([
+          [location, locationPath(store.city, store.province)],
+          ['Browse this category in ' + (store.city || store.province), locationPath(store.city, store.province, store.category)],
+        ]) : ''
         page = {
           title: store.name + (location ? ' in ' + location : '') + ' | Mzansi',
-          heading: store.name,
-          description: (store.short_description || store.description || store.name + ' on Mzansi').slice(0, 180),
-          content: (location ? list([[location, locationPath(store.city || '', store.province || '')]]) : '') +
-            (store.description ? '<p>' + escapeHtml(store.description) + '</p>' : ''),
+          heading: store.name, description, image,
+          schema: storeSchema(store, origin + store.directory_path, description, image),
+          content: nearby + (store.description ? '<p>' + escapeHtml(store.description) + '</p>' : '') +
+            (store.street_address ? '<address>' + escapeHtml([store.street_address, location].filter(Boolean).join(', ')) + '</address>' : '') +
+            (store.support_phone ? '<p>Phone ' + escapeHtml(store.support_phone) + '</p>' : ''),
         }
         url.search = ''
       }
@@ -137,14 +187,25 @@ export async function onRequest(context) {
       if (!isAlphabetical) query.delete('category')
       query.delete('featured')
       url.search = query.toString()
+      const published = (stores?.results || []).filter(store => businessPath.test(store.directory_path))
+      const categoryLocations = isBrowse && category && !place
+        ? [...new Map(published.filter(store => store.city && store.province)
+          .map(store => [locationPath(store.city, store.province, category.slug), category.name + ' in ' + store.city]))]
+          .map(([path, label]) => [label, path]) : []
+      const locationLinks = categoryLocations.length ? '<h2>Browse ' + escapeHtml(category.name) + ' by city</h2>' + list(categoryLocations) : locations
       page = {
         title: heading + ' | Mzansi', heading,
+        schema: published.length ? {
+          '@context': 'https://schema.org', '@type': 'ItemList',
+          itemListElement: published.map((store, index) => ({
+            '@type': 'ListItem', position: index + 1, name: store.name, url: origin + store.directory_path,
+          })),
+        } : undefined,
         description: isHome ? 'Discover and connect with independent businesses across South Africa.' :
           'Browse ' + heading + ' on Mzansi. Explore products and services and contact local businesses.',
-        content: list((stores?.results || []).filter(store => businessPath.test(store.directory_path))
-          .map(store => [store.name, store.directory_path])) +
+        content: listingCards(published, category?.slug) +
           (categories ? '<h2>Categories</h2>' + list(categories.results.filter(item => item.parent === null && slug.test(item.slug))
-            .map(item => [item.name, '/directory/' + item.slug + '/'])) : '') + locations,
+            .map(item => [item.name, '/directory/' + item.slug + '/'])) : '') + locationLinks,
         noindex: (isAlphabetical && query.size > 0) || query.has('search') || ((isBrowse || isFeatured) && !stores?.results?.length),
       }
     }
@@ -163,6 +224,7 @@ export async function onRequest(context) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': status === 200 ? 'public, max-age=300' : 'no-store',
+      ...(status === 503 ? { 'Retry-After': '60' } : {}),
     },
   })
 }

@@ -181,18 +181,23 @@ class DirectoryTests(TestCase):
         self.assertEqual(mail.outbox[1].to, [self.customer.email])
 
     def test_customer_and_vendor_can_reply_and_outsiders_cannot(self):
+        self.customer.first_name = "Lindiwe"
+        self.customer.save(update_fields=["first_name"])
         self.client.force_authenticate(self.customer)
         conversations = "/api/v1/directory/conversations/"
         payload = {"store_slug": self.store.slug}
         first = self.client.post(conversations, payload)
         self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(first.data["participant_name"], "")
         replay = self.client.post(conversations, payload)
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(first.data["id"], replay.data["id"])
         messages = conversations + first.data["id"] + "/messages/"
         self.assertEqual(self.client.post(messages, {"body": "Hello!"}).status_code, 201)
         self.client.force_authenticate(self.owner)
-        self.assertEqual(self.client.get(conversations).data["count"], 1)
+        inbox = self.client.get(conversations).data
+        self.assertEqual(inbox["count"], 1)
+        self.assertEqual(inbox["results"][0]["participant_name"], "Lindiwe")
         self.assertFalse(self.client.get(messages).data["results"][0]["is_mine"])
         self.assertEqual(self.client.post(messages, {"body": "How can I help?"}).status_code, 201)
         self.client.force_authenticate(self.outsider)
@@ -351,12 +356,24 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/stores/", {"premium": 1}).data["count"], 1)
 
     def test_site_map_lists_public_profiles_only(self):
-        self.assertContains(self.client.get("/api/v1/directory/sitemap.xml"), "/sitemap-1.xml")
+        self.store.city = "Durban"
+        self.store.province = "KwaZulu-Natal"
+        self.store.category = Category.objects.get(slug="food-dining-cafes")
+        self.store.save(update_fields=["city", "province", "category"])
+        index = "/api/v1/directory/sitemap.xml"
+        locations = "/api/v1/directory/sitemap-locations-1.xml"
+        self.assertContains(self.client.get(index), "/sitemap-1.xml")
+        self.assertContains(self.client.get(index), "/sitemap-locations-1.xml")
+        self.assertContains(
+            self.client.get(locations), "/directory/food-dining-cafes/?city=Durban&amp;province=KwaZulu-Natal",
+        )
         sitemap = "/api/v1/directory/sitemap-1.xml"
         self.assertContains(self.client.get(sitemap), self.store.slug)
         self.store.status = Store.Status.DRAFT
         self.store.save(update_fields=["status"])
         self.assertNotContains(self.client.get(sitemap), self.store.slug)
+        self.assertNotContains(self.client.get(index), "/sitemap-locations-1.xml")
+        self.assertEqual(self.client.get(locations).status_code, 404)
 
     def test_directory_package_counts_products_and_services_together(self):
         from apps.subscriptions.models import SubscriptionPlan, VendorSubscription
