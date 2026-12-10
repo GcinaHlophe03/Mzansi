@@ -213,6 +213,9 @@ function Applications({ client }) {
       </div>
       <dl>
         <dt>Legal business name</dt><dd>{application.vendor_name}</dd>
+        <dt>Permission to register</dt><dd>{application.directory_authorized_at
+          ? 'Confirmed ' + new Date(application.directory_authorized_at).toLocaleDateString('en-ZA')
+          : 'No confirmation recorded'}</dd>
         <dt>Business type</dt><dd>{application.business_type}</dd>
         <dt>Registration number</dt><dd>{application.registration_number || 'Not provided'}</dd>
         <dt>Category</dt><dd>{application.category_name || 'Not provided'}</dd>

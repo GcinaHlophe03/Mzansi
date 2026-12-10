@@ -359,13 +359,22 @@ class OwnedBusinessDetail(generics.RetrieveUpdateAPIView):
         return owned_businesses(self.request.user)
 
 
+class DirectorySubmissionConfirmation(serializers.Serializer):
+    authorized_representative = serializers.BooleanField()
+
+    def validate_authorized_representative(self, value):
+        if not value:
+            raise serializers.ValidationError("Confirm that you own this business or have permission to register it.")
+        return value
+
+
 class DirectorySubmission(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
     queryset = Store.objects.none()
     serializer_class = OwnedBusinessSerializer
     throttle_scope = "directory_listing"
 
-    @extend_schema(request=None, responses={200: OwnedBusinessSerializer})
+    @extend_schema(request=DirectorySubmissionConfirmation, responses={200: OwnedBusinessSerializer})
     @transaction.atomic
     def post(self, request, pk):
         store = get_object_or_404(owned_businesses(request.user).select_for_update(of=("self",)), pk=pk)
@@ -377,9 +386,12 @@ class DirectorySubmission(generics.GenericAPIView):
         if store.directory_review_state in (Store.DirectoryReviewState.APPROVED, Store.DirectoryReviewState.REJECTED):
             raise ValidationError("This application is closed. Contact Mzansi support for help.")
         if store.directory_review_state != Store.DirectoryReviewState.SUBMITTED:
+            confirmation = DirectorySubmissionConfirmation(data=request.data)
+            confirmation.is_valid(raise_exception=True)
             store.directory_submitted_at = timezone.now()
+            store.directory_authorized_at = store.directory_submitted_at
             store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
-            store.save(update_fields=["directory_submitted_at", "directory_review_state", "updated_at"])
+            store.save(update_fields=["directory_submitted_at", "directory_authorized_at", "directory_review_state", "updated_at"])
             notify_application(
                 request.user, store, "directory.application_submitted",
                 "We received your business application. You can check its status in the business dashboard.",

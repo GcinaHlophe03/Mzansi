@@ -386,7 +386,7 @@ CELERY_TASK_ALWAYS_EAGER = env.bool(
 WEB_URL = env(
     "WEB_URL",
     default="http://localhost:3000",
-)
+).strip()
 
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL",
@@ -531,7 +531,7 @@ S3_QUARANTINE_BUCKET = os.environ.get(
 
 ALLOW_FAKE_PAYMENTS = False
 
-PUBLIC_API_URL = env("PUBLIC_API_URL", default="")
+PUBLIC_API_URL = env("PUBLIC_API_URL", default="").strip()
 PAYFAST_ENABLED = env.bool("PAYFAST_ENABLED", default=False)
 PAYFAST_SANDBOX = env.bool("PAYFAST_SANDBOX", default=True)
 PAYFAST_MERCHANT_ID = env("PAYFAST_MERCHANT_ID", default="").strip()

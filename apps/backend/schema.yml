@@ -1755,6 +1755,18 @@ paths:
         required: true
       tags:
       - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectorySubmissionConfirmation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectorySubmissionConfirmation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectorySubmissionConfirmation'
+        required: true
       security:
       - clerkBearer: []
       - bearerAuth: []
@@ -4267,8 +4279,13 @@ components:
           type: boolean
         availability:
           type: string
+        missing_settings:
+          type: array
+          items:
+            type: string
       required:
       - availability
+      - missing_settings
       - offers
       - sandbox
     BusinessSummary:
@@ -4770,6 +4787,13 @@ components:
         * `CHANGES` - Changes requested
         * `APPROVED` - Approved
         * `REJECTED` - Rejected
+    DirectorySubmissionConfirmation:
+      type: object
+      properties:
+        authorized_representative:
+          type: boolean
+      required:
+      - authorized_representative
     DirectoryTypeEnum:
       enum:
       - SHOP
@@ -6906,6 +6930,9 @@ components:
     Register:
       type: object
       properties:
+        terms_accepted:
+          type: boolean
+          writeOnly: true
         email:
           type: string
           format: email
@@ -6919,6 +6946,7 @@ components:
       required:
       - email
       - password
+      - terms_accepted
     RegisterResponse:
       type: object
       properties:
@@ -7790,6 +7818,11 @@ components:
         can_decide:
           type: boolean
           readOnly: true
+        directory_authorized_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         verification_documents:
           type: array
           items:
@@ -7800,6 +7833,7 @@ components:
       - business_type
       - can_decide
       - category_name
+      - directory_authorized_at
       - directory_review_state
       - directory_submitted_at
       - hours

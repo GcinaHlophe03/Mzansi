@@ -214,7 +214,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .legal-page h2 { margin-bottom: 6px; }
 .legal-page section { margin: 25px 0; }
 .listing-editor { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
-.business-editor .inline-check { display: flex; align-items: center; }
+.business-editor .inline-check, dialog .inline-check { display: flex; align-items: center; gap: 8px; }
 .listing-copy { padding: 14px; }
 .listing-copy p { margin: 5px 0 10px; white-space: pre-wrap; }
 .business-catalog { max-width: 900px; }

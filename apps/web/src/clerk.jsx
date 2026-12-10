@@ -1,3 +1,4 @@
+import { RegistrationTerms } from './registration-terms'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { TaskChooseOrganization, TaskResetPassword, TaskSetupMFA, useAuth, useClerk, useSignIn, useSignUp } from '@clerk/react'
 import { X } from 'lucide-react'
@@ -155,7 +156,7 @@ export function ClerkDialog({ mode, setMode, close, onLogin }) {
         await finishSignIn()
       } else if (register) {
         await checked(signUp.password({
-          emailAddress: values.email, password: values.password,
+          emailAddress: values.email, password: values.password, legalAccepted: values.terms_accepted === 'on',
           firstName: values.first_name || undefined, lastName: values.last_name || undefined,
         }))
         if (signUp.status === 'complete') await activate(signUp)
@@ -191,7 +192,7 @@ export function ClerkDialog({ mode, setMode, close, onLogin }) {
       {step && step !== 'new-password' && <label>Verification code<input name="code" required inputMode="numeric" autoComplete="one-time-code"/></label>}
       {(!step && !reset || step === 'new-password') && <label>{step === 'new-password' ? 'New password' : 'Password'}
         <input name="password" type="password" required autoComplete={register || reset ? 'new-password' : 'current-password'}/></label>}
-      {!step && register && <><div id="clerk-captcha"/><p>By creating an account you agree to the <a className="text-link" href="/terms/" target="_blank" rel="noreferrer">Terms</a>. Read our <a className="text-link" href="/privacy/" target="_blank" rel="noreferrer">Privacy policy</a>.</p></>}
+      {!step && register && <><div id="clerk-captcha"/><RegistrationTerms/></>}
       {error && <p role="alert" className="notice">{error}</p>}
       <button className="button dark" disabled={busy || !signIn || !signUp || signinStatus === 'fetching' || signupStatus === 'fetching'}>
         {step === 'email' || step === 'sign-in-email' ? 'Verify email' : step === 'reset-code' ? 'Verify reset code' : step === 'new-password' ? 'Save new password' : register ? 'Create account' : reset ? 'Send reset code' : 'Sign in'}

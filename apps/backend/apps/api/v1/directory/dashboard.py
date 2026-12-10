@@ -186,7 +186,8 @@ class StaffApplicationSerializer(StaffReviewSerializer):
     class Meta(StaffReviewSerializer.Meta):
         fields = StaffReviewSerializer.Meta.fields + [
             "business_type", "registration_number", "category_name", "street_address", "website_url",
-            "support_email", "support_phone", "whatsapp_number", "hours", "logo", "banner", "reviews", "can_decide", "verification_documents",
+            "support_email", "support_phone", "whatsapp_number", "hours", "logo", "banner", "reviews", "can_decide",
+            "directory_authorized_at", "verification_documents",
         ]
 
     @extend_schema_field(SellerVerificationDocumentSerializer(many=True))

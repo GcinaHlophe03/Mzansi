@@ -114,6 +114,7 @@ class Store(models.Model):
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
 
+    directory_authorized_at = models.DateTimeField(null=True, blank=True, editable=False)
     directory_submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
     directory_review_state = models.CharField(
         max_length=12, choices=DirectoryReviewState.choices,

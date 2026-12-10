@@ -7,6 +7,12 @@ class AuthenticationAPITests(
     APITestCase
 ):
 
+    def test_registration_requires_terms_acceptance(self):
+        payload = {"email": "no-consent@example.test", "password": "SecurePassword123!"}
+        for fields in (payload, {**payload, "terms_accepted": False}):
+            response = self.client.post("/api/v1/auth/register/", fields, format="json")
+            self.assertEqual(response.status_code, 400)
+
     def test_register_login_and_me(
         self,
     ):
@@ -19,6 +25,7 @@ class AuthenticationAPITests(
                 "password": (
                     "SecurePassword123!"
                 ),
+                "terms_accepted": True,
                 "first_name": "API",
                 "last_name": "User",
             },

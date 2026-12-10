@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.contrib.auth import authenticate
 from django.db import transaction
 
@@ -107,6 +108,7 @@ class RegisterView(APIView):
 
         user = User.objects.create_user(
             email=data["email"],
+            terms_accepted_at=timezone.now(),
             password=data["password"],
             first_name=data.get(
                 "first_name",

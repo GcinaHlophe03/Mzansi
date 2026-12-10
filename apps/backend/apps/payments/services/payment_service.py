@@ -21,18 +21,22 @@ from apps.payments.providers.payfast import PayfastGateway
 logger = logging.getLogger(__name__)
 
 
+def missing_payfast_settings():
+    checks = {
+        "PAYFAST_MERCHANT_ID": bool(settings.PAYFAST_MERCHANT_ID),
+        "PAYFAST_MERCHANT_KEY": bool(settings.PAYFAST_MERCHANT_KEY),
+        "PAYFAST_PASSPHRASE": bool(settings.PAYFAST_PASSPHRASE),
+        "PUBLIC_API_URL": settings.PUBLIC_API_URL.startswith("https://"),
+        "WEB_URL": settings.WEB_URL.startswith("https://"),
+    }
+    return [name for name, configured in checks.items() if not configured]
+
+
 def get_gateway(provider):
     if provider == "FAKE" and settings.ALLOW_FAKE_PAYMENTS:
         return FakePaymentGateway()
     if provider == "PAYFAST" and settings.PAYFAST_ENABLED:
-        checks = {
-            "PAYFAST_MERCHANT_ID": bool(settings.PAYFAST_MERCHANT_ID),
-            "PAYFAST_MERCHANT_KEY": bool(settings.PAYFAST_MERCHANT_KEY),
-            "PAYFAST_PASSPHRASE": bool(settings.PAYFAST_PASSPHRASE),
-            "PUBLIC_API_URL": settings.PUBLIC_API_URL.startswith("https://"),
-            "WEB_URL": settings.WEB_URL.startswith("https://"),
-        }
-        missing = [name for name, configured in checks.items() if not configured]
+        missing = missing_payfast_settings()
         if not missing:
             return PayfastGateway()
         logger.warning("Payfast configuration incomplete. Check: %s", ", ".join(missing))

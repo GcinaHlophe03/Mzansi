@@ -61,6 +61,7 @@ class PayfastBusinessBillingTests(TestCase):
                 unavailable = self.client.get("/api/v1/directory/business-plans/").data
             self.assertEqual(unavailable["availability"], "PAYFAST_CONFIGURATION_INCOMPLETE")
             self.assertEqual(unavailable["offers"], [])
+            self.assertEqual(unavailable["missing_settings"], ["PAYFAST_PASSPHRASE", "WEB_URL"])
             self.assertIn("Payfast configuration incomplete. Check: PAYFAST_PASSPHRASE, WEB_URL", logs.output[0])
             self.assertNotIn("sandbox-key", logs.output[0])
             self.assertNotIn("web.example.test", logs.output[0])

@@ -8,6 +8,7 @@ import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
 import { BusinessBilling, postToPayfast } from './billing'
+import { RegistrationTerms } from './registration-terms'
 import { BusinessLocation } from './business-location'
 import { AccountForm } from './account'
 import { SupportThread } from './support'
@@ -426,15 +427,6 @@ function BusinessWorkspace({ client, categories, summary }) {
   const [promotionStore, setPromotionStore] = useState(null)
   const [teamStore, setTeamStore] = useState(null)
   const billingReturn = new URLSearchParams(window.location.search).get('billing')
-  const [submitting, setSubmitting] = useState(null)
-  async function submit(store) {
-    setSubmitting(store.id); setMessage('')
-    try {
-      await client('/directory/my-businesses/' + store.id + '/submit/', { method: 'POST' })
-      businesses.retry(); summary.retry()
-      setMessage('Business submitted for directory review.')
-    } catch (error) { setMessage(error.message) } finally { setSubmitting(null) }
-  }
   function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
   function openBilling(store) {
     setBillingStore(current => current?.id === store.id ? null : store)
@@ -512,7 +504,7 @@ function BusinessWorkspace({ client, categories, summary }) {
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Opening hours</button>
         <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Manage listings</button>
         <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => openBilling(store)}>Billing</button>
-        {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
+        {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" onClick={() => open(store)}>{store.directory_review_state === 'CHANGES' ? 'Review and resubmit' : 'Review and submit'}</button>}
       </div>}
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
@@ -616,6 +608,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
   const [documents, setDocuments] = useState({})
   const [planCode, setPlanCode] = useState('')
   const [agreed, setAgreed] = useState(false)
+  const [authorized, setAuthorized] = useState(false)
   const wizard = !store || store.status === 'DRAFT'
   const lastStep = step === applicationSteps.length - 1
   const plans = usePage(wizard ? '/directory/business-plans/' : null, request)
@@ -648,6 +641,10 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
     if (wizard && !lastStep) { setStep(step + 1); return }
     const data = Object.fromEntries(new FormData(form))
     const submitForReview = wizard && event.nativeEvent.submitter?.value === 'submit'
+    if (submitForReview && !authorized) {
+      setError('Confirm that you own this business or have permission to register it.')
+      return
+    }
     if (submitForReview && planCode && (!plan || !agreed)) {
       setError('Confirm the monthly plan and price before continuing to Payfast.')
       return
@@ -695,7 +692,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
         return
       }
       if (submitForReview) {
-        await client('/directory/my-businesses/' + saved.id + '/submit/', { method: 'POST' })
+        await client('/directory/my-businesses/' + saved.id + '/submit/', { method: 'POST', body: { authorized_representative: authorized } })
         if (plan) {
           try {
             const billing = await client('/directory/my-businesses/' + saved.id + '/billing/', {
@@ -794,6 +791,8 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
         </fieldset>
         <fieldset className="business-form-section" hidden={step !== 5} disabled={busy}>
           <legend>Choose a plan</legend>
+          <label className="inline-check"><input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)}/>
+            <span>I own this business or have permission to register it on Mzansi.</span></label>
           <label>Business plan<select value={planCode} onChange={event => { setPlanCode(event.target.value); setAgreed(false); setError('') }}>
             <option value="">Free directory listing</option>
             {offers.map(offer => <option value={offer.code} key={offer.code}>
@@ -1165,6 +1164,7 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
       event.preventDefault()
       const body = Object.fromEntries(new FormData(event.target))
       delete body.account_type
+      if (register) body.terms_accepted = body.terms_accepted === 'on'
       setBusy(true); setError(''); setNotice('')
       try {
         if (reset) {
@@ -1183,6 +1183,7 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
       </fieldset>}
       <label>Email<input name="email" type="email" required autoComplete="email"/></label>
       {!reset && <label>Password<input name="password" type="password" required autoComplete={register ? 'new-password' : 'current-password'}/></label>}
+      {register && <RegistrationTerms/>}
       {error && <p className="notice" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       <button className="button coral" disabled={busy}>{register ? 'Create account' : reset ? 'Send reset link' : 'Sign in'}</button>

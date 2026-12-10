@@ -46,6 +46,13 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 class RegisterSerializer(
     serializers.Serializer
 ):
+    terms_accepted = serializers.BooleanField(write_only=True)
+
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError("Accept the terms and conditions to create an account.")
+        return value
+
     email = serializers.EmailField()
 
     password = serializers.CharField(

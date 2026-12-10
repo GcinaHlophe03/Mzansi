@@ -14,7 +14,7 @@ from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.payments.services.payment_service import get_gateway
+from apps.payments.services.payment_service import get_gateway, missing_payfast_settings
 from apps.stores.api.views import public_stores
 from apps.stores.models import Store
 from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
@@ -41,6 +41,7 @@ class BusinessPlanOptions(serializers.Serializer):
     offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
     availability = serializers.CharField()
+    missing_settings = serializers.ListField(child=serializers.CharField())
 
 
 class BusinessPlans(generics.GenericAPIView):
@@ -50,8 +51,10 @@ class BusinessPlans(generics.GenericAPIView):
     @extend_schema(responses=BusinessPlanOptions)
     def get(self, request):
         offers = list(monthly_plans())
+        availability = plan_availability(offers)
         return Response(self.get_serializer({
-            "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": plan_availability(offers),
+            "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
+            "missing_settings": missing_payfast_settings() if availability == "PAYFAST_CONFIGURATION_INCOMPLETE" else [],
         }).data, headers={"Cache-Control": "no-store"})
 
 
