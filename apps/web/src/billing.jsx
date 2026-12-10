@@ -3,6 +3,14 @@ import React, { useState } from 'react'
 const labels = { FREE: 'Free plan', PENDING: 'Awaiting payment confirmation', ACTIVE: 'Monthly membership active',
   CANCELLED: 'Automatic renewal cancelled', EXPIRED: 'Paid period ended' }
 
+export const billingAvailabilityMessages = {
+  BUSINESS_BILLING_DISABLED: 'Business billing is disabled on the server.',
+  PAYFAST_DISABLED: 'Payfast is disabled on the server.',
+  PAYFAST_CONFIGURATION_INCOMPLETE: 'The server is missing Payfast settings. Contact Mzansi support.',
+  NO_ELIGIBLE_PLANS: 'The server has no eligible paid plans for checkout. Contact Mzansi support.',
+  APPLICATION_REQUIRED: 'Submit your business application before starting a paid plan.',
+}
+
 export function postToPayfast(checkout) {
   const action = new URL(checkout.url)
   if (checkout.method !== 'POST' || action.protocol !== 'https:' ||
@@ -60,7 +68,7 @@ export function BusinessBilling({ store, page, client, close }) {
       })}</p>}
       {data.sandbox && offer && <p className="notice">Payfast sandbox checkout uses test payments.</p>}
       {data.status === 'PENDING' && <p>Check this status after completing Payfast checkout. Contact Mzansi support if you closed checkout or the payment remains pending.</p>}
-      {!offer && data.status === 'FREE' && <p>{store.status === 'ACTIVE' ? 'No paid plan is available for this business yet.' : 'Paid plans are available after submitting your application when Payfast billing is enabled.'}</p>}
+      {!offer && data.status === 'FREE' && <p>{billingAvailabilityMessages[data.availability] || 'No paid plan is available for this business yet.'}</p>}
       {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit('ENROL') }}>
         {offers.length > 1 && <label>Monthly plan<select value={offer.code} onChange={event => {
           setSelectedPlan(event.target.value); setConfirmed(false)

@@ -25,18 +25,26 @@ def next_month(day, billing_day):
     return day.replace(year=year, month=month, day=min(billing_day, monthrange(year, month)[1]))
 
 
+def billing_configuration_status():
+    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED:
+        return "BUSINESS_BILLING_DISABLED"
+    if not settings.PAYFAST_ENABLED:
+        return "PAYFAST_DISABLED"
+    try:
+        get_gateway("PAYFAST")
+    except ValueError:
+        return "PAYFAST_CONFIGURATION_INCOMPLETE"
+    return "AVAILABLE"
+
+
 def monthly_plans():
+    if billing_configuration_status() != "AVAILABLE":
+        return SubscriptionPlan.objects.none()
     codes = [code.strip() for code in settings.PAYFAST_BUSINESS_PLAN_CODES if code.strip()]
     if not codes and settings.PAYFAST_BUSINESS_PLAN_CODE:
         codes = [settings.PAYFAST_BUSINESS_PLAN_CODE]
     if not codes:
         codes = ["DIRECTORY_BASIC", "DIRECTORY_GROWTH", "DIRECTORY_PREMIUM"]
-    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED:
-        return SubscriptionPlan.objects.none()
-    try:
-        get_gateway("PAYFAST")
-    except ValueError:
-        return SubscriptionPlan.objects.none()
     return SubscriptionPlan.objects.filter(
         code__in=codes, is_active=True, is_public=True, is_default=False,
         billing_model=SubscriptionPlan.BillingModel.FLAT, currency="ZAR", monthly_price__gt=0,

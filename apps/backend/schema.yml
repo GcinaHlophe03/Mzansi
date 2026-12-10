@@ -4228,8 +4228,11 @@ components:
             $ref: '#/components/schemas/PlanSummary'
         sandbox:
           type: boolean
+        availability:
+          type: string
       required:
       - active_plan
+      - availability
       - can_cancel
       - offer
       - offers
@@ -4262,7 +4265,10 @@ components:
             $ref: '#/components/schemas/PlanSummary'
         sandbox:
           type: boolean
+        availability:
+          type: string
       required:
+      - availability
       - offers
       - sandbox
     BusinessSummary:

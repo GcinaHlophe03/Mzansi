@@ -227,7 +227,8 @@ class SellerOnboardingApplicationViewSet(
             ) from exc
 
         except (BotoCoreError, ClientError, OSError) as exc:
-            logger.warning("Private verification document storage unavailable (%s)", type(exc).__name__)
+            code = exc.response.get("Error", {}).get("Code", "") if isinstance(exc, ClientError) else ""
+            logger.warning("Private verification document storage unavailable (%s, code=%s)", type(exc).__name__, code)
             return response.Response(
                 {"detail": "Private document uploads are temporarily unavailable. You can retry from your draft."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,

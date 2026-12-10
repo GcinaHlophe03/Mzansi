@@ -55,6 +55,14 @@ class PayfastBusinessBillingTests(TestCase):
     @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
     def test_onboarding_offers_and_checkout_before_publication(self, confirm):
         plans = self.client.get("/api/v1/directory/business-plans/")
+        self.assertEqual(plans.data["availability"], "AVAILABLE")
+        with override_settings(PAYFAST_PASSPHRASE=""):
+            unavailable = self.client.get("/api/v1/directory/business-plans/").data
+            self.assertEqual(unavailable["availability"], "PAYFAST_CONFIGURATION_INCOMPLETE")
+            self.assertEqual(unavailable["offers"], [])
+        with override_settings(PAYFAST_BUSINESS_PLAN_CODE="UNKNOWN"):
+            unavailable = self.client.get("/api/v1/directory/business-plans/").data
+            self.assertEqual(unavailable["availability"], "NO_ELIGIBLE_PLANS")
         self.assertEqual({plan["code"]: plan["monthly_price"] for plan in plans.data["offers"]}, {
             "DIRECTORY_BASIC": "99.00", "DIRECTORY_GROWTH": "199.00", "DIRECTORY_PREMIUM": "299.00",
         })
@@ -63,6 +71,7 @@ class PayfastBusinessBillingTests(TestCase):
         store.save()
         self.client.force_authenticate(self.owner)
         data = {"action": "ENROL", "plan_code": "DIRECTORY_PREMIUM", "amount": "299.00"}
+        self.assertEqual(self.client.get(self.billing_url).data["availability"], "APPLICATION_REQUIRED")
         self.assertEqual(self.client.post(self.billing_url, data).status_code, 400)
         store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
         store.save()

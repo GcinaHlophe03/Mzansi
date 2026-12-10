@@ -20,7 +20,7 @@ from apps.stores.models import Store
 from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
 from apps.subscriptions.selectors.subscription_selectors import get_current_subscription
 from apps.subscriptions.services.payfast_billing import (
-    SA, cancel_at_payfast, checkout_form, monthly_plans, next_month, record_charge,
+    SA, billing_configuration_status, cancel_at_payfast, checkout_form, monthly_plans, next_month, record_charge,
 )
 from apps.vendors.models import Vendor
 
@@ -40,6 +40,7 @@ class PlanSummary(serializers.Serializer):
 class BusinessPlanOptions(serializers.Serializer):
     offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
+    availability = serializers.CharField()
 
 
 class BusinessPlans(generics.GenericAPIView):
@@ -48,9 +49,10 @@ class BusinessPlans(generics.GenericAPIView):
 
     @extend_schema(responses=BusinessPlanOptions)
     def get(self, request):
+        offers = list(monthly_plans())
         return Response(self.get_serializer({
-            "offers": list(monthly_plans()), "sandbox": settings.PAYFAST_SANDBOX,
-        }).data)
+            "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": plan_availability(offers),
+        }).data, headers={"Cache-Control": "no-store"})
 
 
 class BillingSummary(serializers.Serializer):
@@ -61,6 +63,7 @@ class BillingSummary(serializers.Serializer):
     offer = PlanSummary(allow_null=True)
     offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
+    availability = serializers.CharField()
 
 
 class BillingRequest(serializers.Serializer):
@@ -80,6 +83,11 @@ class BillingResult(serializers.Serializer):
     billing = BillingSummary(required=False)
 
 
+def plan_availability(offers):
+    status = billing_configuration_status()
+    return "NO_ELIGIBLE_PLANS" if status == "AVAILABLE" and not offers else status
+
+
 def billing_summary(store):
     current = get_current_subscription(store.vendor)
     mandate = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=settings.PAYFAST_SANDBOX).order_by("-created_at").first()
@@ -97,12 +105,17 @@ def billing_summary(store):
         and store.vendor.status in (Vendor.Status.ACTIVE, Vendor.Status.DRAFT)
         and store.vendor.verification_status != Vendor.VerificationStatus.REJECTED
     )
-    if not (pending or running or active) and (submitted or public_stores().filter(pk=store.pk).exists()):
+    if pending or running or active:
+        availability = "EXISTING_BILLING"
+    elif not submitted and not public_stores().filter(pk=store.pk).exists():
+        availability = "APPLICATION_REQUIRED"
+    else:
         offers = list(monthly_plans())
+        availability = plan_availability(offers)
     return BillingSummary({
         "active_plan": current.plan.name if current and (active or not paid_through) else None,
         "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running,
-        "sandbox": settings.PAYFAST_SANDBOX,
+        "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
     }).data
 
 

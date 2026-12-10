@@ -41,3 +41,9 @@ A checkout reserves one open billing agreement per vendor. Leaving Payfast witho
 The recurring flow uses Payfast. Ozow automatic renewals require a separate authorized recurring product and integration. Buyer checkout and vendor membership billing have separate payment routes and records.
 
 [Render deployment settings](render-staging.md) · [Payfast integration documentation](https://developers.payfast.co.za/docs) · [Payfast recurring API](https://developers.payfast.co.za/api#recurring-billing)
+
+## Troubleshoot empty plans or private uploads
+
+Open `/api/v1/directory/business-plans/` on Render. `AVAILABLE` means the backend lists paid plans. If an owner still sees no plans, check the application's status in their dashboard. An unsubmitted draft cannot open checkout. `BUSINESS_BILLING_DISABLED` means `PAYFAST_BUSINESS_BILLING_ENABLED` is off. `PAYFAST_DISABLED` means `PAYFAST_ENABLED` is off. `PAYFAST_CONFIGURATION_INCOMPLETE` means the merchant ID, merchant key, passphrase, or a required HTTPS origin is missing. `NO_ELIGIBLE_PLANS` means to check the plan-code overrides and that Render applied the plan migrations.
+
+For a failed verification upload, use **Render → your backend web service → Logs** and search for `Private verification document storage unavailable`. `NoSuchBucket` points to a missing or incorrectly named bucket. `AccessDenied` points to access policy or credentials. Endpoint errors point to the storage endpoint or connectivity. Check `S3_QUARANTINE_BUCKET` first, then the shared S3 endpoint, region and credentials. Keep the bucket private. If the upload succeeds but the document never becomes reviewable, check the Celery worker and ClamAV logs separately. Verification documents are optional for directory review. If uploads are unavailable, remove the selected file in the draft to submit the directory application while you resolve storage.
