@@ -39,11 +39,6 @@ class OwnerSupportThread(MessageList):
         )
         return thread
 
-    def get_queryset(self):
-        thread = self.get_conversation()
-        return self.queryset if thread is None else thread.messages.filter(
-            deleted_at__isnull=True,
-        ).order_by("-created_at", "-pk")
 
 
 class StaffSupportPermission(permissions.IsAdminUser):

@@ -12,6 +12,7 @@ import { RegistrationTerms } from './registration-terms'
 import { BusinessLocation } from './business-location'
 import { AccountForm } from './account'
 import { SupportThread } from './support'
+import { ChatAttachmentInput, ChatAttachments, chatMessageBody } from './chat-attachments'
 import { PromotionCarousel, PromotionEditor, promotionLink } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
@@ -1118,6 +1119,7 @@ function Thread({ id, client, chat }) {
   const path = '/directory/conversations/' + encodeURIComponent(id) + '/messages/'
   const messages = usePage(path, client, false, 10000)
   const [text, setText] = useState('')
+  const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const history = useRef(null)
@@ -1140,18 +1142,27 @@ function Thread({ id, client, chat }) {
       {messages.data?.next && <button className="text-link" disabled={messages.more} onClick={messages.loadMore}>Earlier messages</button>}
       {messages.data?.results.length === 0 && <p>Send the first message.</p>}
       {[...(messages.data?.results || [])].reverse().map(message => <div className={'bubble' + (message.is_mine ? ' mine' : '')} key={message.id}>
-        <p>{message.body}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('en-ZA', { dateStyle: 'short', timeStyle: 'short' })}</time>
+        {message.body && <p>{message.body}</p>}<ChatAttachments files={message.attachments} client={client} path={path}/><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('en-ZA', { dateStyle: 'short', timeStyle: 'short' })}</time>
       </div>)}
     </div>
     {messages.data && (chat?.status === 'CLOSED' ? <p className="notice">This conversation is closed.</p> : <form className="composer" onSubmit={async event => {
       event.preventDefault()
-      if (!text.trim() || sending) return
+      if ((!text.trim() && !file) || sending) return
+      const form = event.currentTarget
       setSending(true); setError('')
-      try { await client(path, { method: 'POST', body: { body: text.trim() } }); setText(''); scrollToLatest.current = true; messages.retry() }
+      try {
+        await client(path, { method: 'POST', body: chatMessageBody(text, file) })
+        form.reset()
+        setText('')
+        setFile(null)
+        scrollToLatest.current = true
+        messages.retry()
+      }
       catch (err) { setError(err.message) } finally { setSending(false) }
     }}>
       <textarea aria-label="Write a message" placeholder="Write a message…" value={text} maxLength={2000} onChange={event => setText(event.target.value)} rows={2}/>
-      <button className="button coral" disabled={sending || !text.trim()}><Send size={17}/> Send</button>
+      <ChatAttachmentInput onChange={setFile} disabled={sending}/>
+      <button className="button coral" disabled={sending || (!text.trim() && !file)}><Send size={17}/> Send</button>
       {error && <p role="alert">{error}</p>}
     </form>)}
   </section>

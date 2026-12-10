@@ -1,20 +1,25 @@
 import React, { useState } from 'react'
 import { usePage } from './use-page'
+import { ChatAttachmentInput, ChatAttachments, chatMessageBody } from './chat-attachments'
 
 export function SupportThread({ path, client }) {
   const messages = usePage(path, client, false, 10000)
   const page = messages.data
   const [text, setText] = useState('')
+  const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function send(event) {
     event.preventDefault()
-    if (busy || !text.trim()) return
+    if (busy || (!text.trim() && !file)) return
+    const form = event.currentTarget
     setBusy(true)
     setError('')
     try {
-      await client(path, { method: 'POST', body: { body: text } })
+      await client(path, { method: 'POST', body: chatMessageBody(text, file) })
+      form.reset()
       setText('')
+      setFile(null)
       messages.retry()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
@@ -27,12 +32,14 @@ export function SupportThread({ path, client }) {
     {page?.count === 0 && <p>Send a message to start the conversation.</p>}
     <ol aria-label="Support conversation">{[...(page?.results || [])].reverse().map(message => <li key={message.id}>
       <strong>{message.is_mine ? 'You' : 'Other participant'}</strong>
-      <p>{message.body}</p>
+      {message.body && <p>{message.body}</p>}
+      <ChatAttachments files={message.attachments} client={client} path={path}/>
       <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('en-ZA')}</time>
     </li>)}</ol>
     {page && <form className="review-form" onSubmit={send}>
-      <label>Support message<textarea value={text} onChange={event => setText(event.target.value)} required maxLength={2000} rows={3}/></label>
-      <button className="button dark" disabled={busy || !text.trim()}>Send message</button>
+      <label>Support message<textarea value={text} onChange={event => setText(event.target.value)} maxLength={2000} rows={3}/></label>
+      <ChatAttachmentInput onChange={setFile} disabled={busy}/>
+      <button className="button dark" disabled={busy || (!text.trim() && !file)}>Send message</button>
     </form>}
   </div>
 }

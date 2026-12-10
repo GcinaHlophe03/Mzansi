@@ -81,3 +81,11 @@ Use the Render service that the public Cloudflare Pages site already calls. Keep
 4. Add real Durban cafés with the Cafés category, accurate Durban and KwaZulu-Natal fields, correct street addresses and contact information, and original descriptions and photos. Check the Search Console performance report for queries such as `cafes in durban` and see which pages receive impressions and clicks. Google determines ranking and indexing.
 
 [Google Search Console](https://search.google.com/search-console) · [Google sitemap documentation](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
+## Check private messaging after deployment
+
+Apply Render migrations to add **Test business** to the six named launch listings while retaining their URLs. In Cloudflare Pages, update an existing `VITE_SUPPORT_EMAIL` override to `g14264246@gmail.com` before building.
+
+Use separate customer and owner accounts to verify that each can send and download one image per chat message. Test a business support thread with an authorized staff account as well. Images are limited to 10 MB on upload and converted to WebP with source metadata removed. The backend serves downloads from the private object bucket after authorizing the thread. Keep public access disabled on that bucket.
+
+Production uses the configured Redis cache for API rate limits. Public browsing remains available anonymously. Check that anonymous callers are denied access to private chats, owner and staff data, and API documentation. Keep proxy settings and ingress rate limits aligned with the actual deployment.

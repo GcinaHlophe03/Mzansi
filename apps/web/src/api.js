@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { method = 'GET', body, token, signal, keepalive } = {}) {
+export async function request(path, { method = 'GET', body, token, signal, keepalive, download = false } = {}) {
   const form = body instanceof FormData
   let response
   try {
@@ -31,6 +31,7 @@ export async function request(path, { method = 'GET', body, token, signal, keepa
     if (error.name === 'AbortError') throw error
     throw new Error('We could not reach Mzansi. Check your connection and try again.')
   }
+  if (response.ok && download) return response.blob()
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(response.status, data, response.headers.get('Retry-After'))
   return data

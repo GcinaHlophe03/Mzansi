@@ -211,6 +211,50 @@ class DirectoryTests(TestCase):
         history = self.client.get(messages).data["results"]
         self.assertEqual([item["body"] for item in history], ["How can I help?", "Hello!"])
 
+    def test_chat_image_is_reencoded_and_download_requires_thread_membership(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        self.client.force_authenticate(self.customer)
+        started = self.client.post("/api/v1/directory/conversations/", {"store_slug": self.store.slug})
+        path = f"/api/v1/directory/conversations/{started.data['id']}/messages/"
+
+        bad = self.client.post(path, {
+            "attachment": SimpleUploadedFile("fake.png", b"not an image", content_type="image/png"),
+        }, format="multipart")
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.client.get(path).data["count"], 0)
+
+        image = BytesIO()
+        Image.new("RGB", (32, 32), "red").save(image, format="PNG")
+        sent = self.client.post(path, {
+            "attachment": SimpleUploadedFile("private-name.png", image.getvalue(), content_type="image/png"),
+        }, format="multipart")
+        self.assertEqual(sent.status_code, 201, sent.data)
+        self.assertEqual(sent.data["body"], "")
+        attachment = sent.data["attachments"][0]
+        self.assertEqual(attachment["original_filename"], "Chat image.webp")
+        self.assertNotIn("file", attachment)
+
+        self.client.force_authenticate(self.owner)
+        download = self.client.get(path, {"attachment": attachment["id"]})
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download["Content-Type"], "image/webp")
+        self.assertEqual(download["Cache-Control"], "private, no-store")
+        self.assertIn("attachment;", download["Content-Disposition"])
+        with Image.open(BytesIO(b"".join(download.streaming_content))) as decoded:
+            self.assertEqual(decoded.format, "WEBP")
+
+        self.client.force_authenticate(self.outsider)
+        another = self.client.post("/api/v1/directory/conversations/", {"store_slug": self.store.slug})
+        other_path = f"/api/v1/directory/conversations/{another.data['id']}/messages/"
+        self.assertEqual(self.client.get(other_path, {"attachment": attachment["id"]}).status_code, 404)
+        self.assertEqual(self.client.get(path, {"attachment": attachment["id"]}).status_code, 404)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(path, {"attachment": attachment["id"]}).status_code, [401, 403])
+
     def test_business_registration_category_search_and_owner_upload(self):
         from io import BytesIO
 

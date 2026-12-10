@@ -1,5 +1,9 @@
+from uuid import UUID, uuid4
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.base import ContentFile
+from django.http import FileResponse, Http404
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
@@ -14,13 +18,16 @@ from rest_framework.response import Response
 from apps.analytics.models import AnalyticsEvent
 from apps.analytics.services.analytics_service import record_directory_event
 from apps.catalog.models import Category
-from apps.messaging.models import Conversation, ConversationParticipant, Message
+from apps.messaging.models import Conversation, ConversationParticipant, Message, MessageAttachment
 from apps.messaging.services.messaging_service import create_customer_vendor_conversation, send_message
 from apps.saved_items.models import SavedStore
 from apps.stores.api.serializers import PublicStoreSerializer
 from apps.stores.api.views import public_stores
+from apps.common.files.compensation import delete_uploaded_file_safely
+from apps.common.files.storage import private_storage
 from apps.common.files.validators import validate_public_image
 from apps.stores.models import DirectoryListing, Store
+from apps.stores.photo_storage import encode_photo
 from apps.stores.services.store_service import create_store
 from apps.subscriptions.constants import FeatureKeys, LimitKeys
 from apps.subscriptions.exceptions import PlanLimitNotConfigured
@@ -99,6 +106,7 @@ def directory_conversations(user):
 
 
 class ConversationList(generics.ListAPIView):
+    throttle_scope = "directory_chat"
     queryset = Conversation.objects.none()
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ConversationSerializer
@@ -130,23 +138,52 @@ class ConversationList(generics.ListAPIView):
         return Response(self.get_serializer(conversation).data, status=status.HTTP_201_CREATED)
 
 
+class MessageAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MessageAttachment
+        fields = ["id", "original_filename", "file_size_bytes"]
+
+
 class MessageSerializer(serializers.ModelSerializer):
     is_mine = serializers.SerializerMethodField()
-    body = serializers.CharField(max_length=2000, trim_whitespace=True)
+    attachments = MessageAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Message
-        fields = ["id", "body", "is_mine", "created_at"]
-        read_only_fields = ["id", "created_at"]
+        fields = ["id", "body", "is_mine", "created_at", "attachments"]
+        read_only_fields = fields
 
     def get_is_mine(self, message) -> bool:
         return message.sender_id == self.context["request"].user.pk
 
 
+class SendMessageSerializer(serializers.Serializer):
+    body = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    attachment = serializers.FileField(required=False)
+
+    def validate(self, attrs):
+        file = attrs.get("attachment")
+        if file:
+            try:
+                validate_public_image(file)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"attachment": exc.messages}) from exc
+        elif not attrs["body"]:
+            raise serializers.ValidationError({"body": "Write a message or attach an image."})
+        return attrs
+
+
 class MessageList(generics.ListAPIView):
     queryset = Message.objects.none()
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser]
     serializer_class = MessageSerializer
+    throttle_scope = "directory_chat"
+
+    def initial(self, request, *args, **kwargs):
+        if request.method == "POST":
+            self.throttle_scope = "directory_chat_send"
+        super().initial(request, *args, **kwargs)
 
     def get_conversation(self):
         return get_object_or_404(
@@ -154,22 +191,72 @@ class MessageList(generics.ListAPIView):
         )
 
     def get_queryset(self):
-        return self.get_conversation().messages.filter(deleted_at__isnull=True).order_by("-created_at", "-pk")
+        thread = self.get_conversation()
+        if thread is None:
+            return self.queryset
+        return thread.messages.filter(deleted_at__isnull=True).prefetch_related("attachments").order_by("-created_at", "-pk")
 
-    @extend_schema(request=MessageSerializer, responses={201: MessageSerializer})
-    @transaction.atomic
-    def post(self, request, conversation_id):
-        data = self.get_serializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        conversation = self.get_conversation()
-        conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+    def get(self, request, *args, **kwargs):
+        attachment_id = request.query_params.get("attachment")
+        if attachment_id is None:
+            response = super().get(request, *args, **kwargs)
+            response["Cache-Control"] = "private, no-store"
+            return response
         try:
-            message = send_message(conversation=conversation, sender=request.user, body=data.validated_data["body"])
+            attachment_id = UUID(attachment_id)
+        except ValueError as exc:
+            raise ValidationError({"attachment": "Choose a valid attachment."}) from exc
+        attachment = get_object_or_404(
+            MessageAttachment.objects.filter(message__in=self.get_queryset(), mime_type="image/webp",
+                                             file__startswith="messages/directory/"),
+            pk=attachment_id,
+        )
+        try:
+            stream = private_storage().open(attachment.file.name, "rb")
+        except FileNotFoundError as exc:
+            raise Http404 from exc
+        response = FileResponse(stream, as_attachment=True, filename=attachment.original_filename,
+                                content_type="image/webp")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @extend_schema(
+        request={"application/json": SendMessageSerializer, "multipart/form-data": SendMessageSerializer},
+        responses={201: MessageSerializer},
+    )
+    def post(self, request, conversation_id):
+        length = request.META.get("CONTENT_LENGTH")
+        if length and (len(length) > 8 or not length.isdecimal() or int(length) > 11 * 1024 * 1024):
+            return Response({"detail": "Message uploads must be 10 MB or smaller."}, status=413)
+        if set(request.FILES) - {"attachment"} or len(request.FILES.getlist("attachment")) > 1:
+            raise ValidationError({"attachment": "Attach one image per message."})
+        data = SendMessageSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        upload = data.validated_data.get("attachment")
+        name = None
+        storage = private_storage() if upload else None
+        try:
+            with transaction.atomic():
+                conversation = self.get_conversation()
+                conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+                message = send_message(conversation=conversation, sender=request.user, body=data.validated_data["body"])
+                if upload:
+                    content = encode_photo(upload)
+                    name = storage.save(f"messages/directory/{uuid4().hex}.webp", ContentFile(content))
+                    MessageAttachment.objects.create(
+                        message=message, file=name, original_filename="Chat image.webp",
+                        mime_type="image/webp", file_size_bytes=len(content),
+                    )
+                notify_directory_message(conversation, request.user)
         except PermissionError as exc:
             raise PermissionDenied(str(exc)) from exc
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-        notify_directory_message(conversation, request.user)
+        except (DjangoValidationError, ValueError) as exc:
+            raise ValidationError(exc.messages if isinstance(exc, DjangoValidationError) else str(exc)) from exc
+        except Exception:
+            if name:
+                delete_uploaded_file_safely(storage=storage, name=name)
+            raise
         return Response(self.get_serializer(message).data, status=status.HTTP_201_CREATED)
 
 

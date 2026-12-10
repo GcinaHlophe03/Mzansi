@@ -79,9 +79,17 @@ CACHES = {
 
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
     "NUM_PROXIES": env.int("DJANGO_TRUSTED_PROXY_COUNT", default=0),
     "DEFAULT_THROTTLE_RATES": {
+        "anon": "240/minute",
+        "user": "600/minute",
+        "directory_chat": "60/minute",
+        "directory_chat_send": "12/minute",
         "register": "10/hour",
         "clerk_link": "20/hour",
         "directory_listing": "60/hour",
@@ -95,4 +103,9 @@ REST_FRAMEWORK = {
         "password_reset": "10/hour",
         "password_reset_confirm": "20/hour",
     },
+}
+
+SPECTACULAR_SETTINGS = {
+    **SPECTACULAR_SETTINGS,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
 }

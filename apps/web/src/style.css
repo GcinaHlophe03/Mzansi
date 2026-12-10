@@ -438,3 +438,14 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
   .inbox-open > aside { display: none; }
   .inbox-back { display: inline-flex; margin: 14px 16px 0; }
 }
+
+.chat-attachment-input { display: grid; gap: 4px; min-width: 0; font-size: .85rem; }
+.chat-attachment-input > span, .chat-attachments .text-link { display: inline-flex; align-items: center; gap: 6px; }
+.chat-attachment-input input { width: min(100%, 240px); }
+.composer .chat-attachment-input { flex: 1 1 calc(100% - 110px); }
+.composer textarea { flex-basis: 100%; width: 100%; }
+@media (max-width: 480px) {
+  .thread-heading, .thread-history, .composer { padding-inline: 12px; }
+  .chat-attachment-input input, .composer textarea { font-size: 16px; }
+  .bubble { max-width: 94%; }
+}

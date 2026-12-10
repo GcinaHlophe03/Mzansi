@@ -842,14 +842,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Message'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Message'
+              $ref: '#/components/schemas/SendMessage'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Message'
-        required: true
+              $ref: '#/components/schemas/SendMessage'
       security:
       - clerkBearer: []
       - bearerAuth: []
@@ -1365,13 +1361,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Message'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Message'
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Message'
-        required: true
       security:
       - clerkBearer: []
       - bearerAuth: []
@@ -1595,14 +1587,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Message'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Message'
+              $ref: '#/components/schemas/SendMessage'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Message'
-        required: true
+              $ref: '#/components/schemas/SendMessage'
       security:
       - clerkBearer: []
       - bearerAuth: []
@@ -5049,7 +5037,7 @@ components:
           readOnly: true
         body:
           type: string
-          maxLength: 2000
+          readOnly: true
         is_mine:
           type: boolean
           readOnly: true
@@ -5057,11 +5045,36 @@ components:
           type: string
           format: date-time
           readOnly: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+          readOnly: true
       required:
+      - attachments
       - body
       - created_at
       - id
       - is_mine
+    MessageAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        original_filename:
+          type: string
+          maxLength: 255
+        file_size_bytes:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+      required:
+      - id
+      - original_filename
     MethodEnum:
       enum:
       - POST
@@ -7799,6 +7812,17 @@ components:
         * `ACCEPTED` - Accepted
         * `REJECTED` - Rejected
         * `EXPIRED` - Expired
+    SendMessage:
+      type: object
+      properties:
+        body:
+          type: string
+          default: ''
+          maxLength: 2000
+        attachment:
+          type: string
+          format: uri
+          nullable: true
     StaffApplication:
       type: object
       properties:
