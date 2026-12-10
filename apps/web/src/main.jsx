@@ -311,6 +311,7 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   if (city) params.set('city', city)
   const page = usePage('/stores/' + (params.size ? '?' + params : ''), request)
   const promotions = usePage(!browse ? '/directory/promotions/' : null, request)
+  const showPromotions = Boolean(promotions.data?.results.length) && !promotions.error
   const premium = usePage(!browse ? '/stores/?premium=1' : null, request)
   const selectedCategory = categories.data?.results.find(item => item.slug === category)
   const Heading = browse ? 'h1' : 'h2'
@@ -330,14 +331,12 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
         </form>
         <div className="workspace-actions hero-links"><NearbyBusinesses search={input.trim()}/>
           <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a>
-          <a className="list-business-link" href="#home-promotions" onClick={event => { event.preventDefault(); document.getElementById('home-promotions')?.focus() }}>Promotions <ArrowDown size={16}/></a></div>
+          {showPromotions && <a className="list-business-link" href="#home-promotions" onClick={event => { event.preventDefault(); document.getElementById('home-promotions')?.focus() }}>Promotions <ArrowDown size={16}/></a>}</div>
       </section>
-      <section id="home-promotions" className="directory homepage-promotions" tabIndex={-1} aria-labelledby="home-promotions-heading">
+      {showPromotions && <section id="home-promotions" className="directory homepage-promotions" tabIndex={-1} aria-labelledby="home-promotions-heading">
         <h2 id="home-promotions-heading">Business promotions</h2>
         <PromotionCarousel page={promotions} home/>
-        {!promotions.data && !promotions.error && <p role="status">Loading promotions…</p>}
-        {promotions.data?.count === 0 && <p>No active business promotions right now.</p>}
-      </section>
+      </section>}
       <Categories page={categories} compact/>
       <section className="city-links" aria-label="Browse businesses by city">
         <h2>Browse by city</h2>
