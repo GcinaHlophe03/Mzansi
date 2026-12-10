@@ -289,7 +289,7 @@ function AlphabeticalBusinesses({ categories, filters }) {
     <ul className="az-results">{page.data?.results.map(store => {
       const details = [categoryLabels.get(store.category), [store.city, store.province].filter(Boolean).join(', ')].filter(Boolean)
       return <li key={store.id}><a href={businessLink(store)}>
-        <span><strong>{store.name}</strong>{details.length > 0 && <small>{details.join(' · ')}</small>}</span>
+        <span><strong>{store.name}</strong>{store.has_promotions && <span className="promo-badge">Promo</span>}{details.length > 0 && <small>{details.join(' · ')}</small>}</span>
         <ArrowRight size={18} aria-hidden="true"/>
       </a></li>
     })}</ul>
@@ -989,7 +989,7 @@ function StoreCard({ store, saved, onFavorite }) {
   return <article className="card">
     <a className="card-image" href={businessLink(store)}><DirectoryImage src={store.banner} alternative={store.logo} fallback={categoryPhoto(store.category)}/></a>
     <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
-    {store.has_promotions && <a className="card-promotions" href={promotionLink(store)} aria-label={'See promotions from ' + store.name}>Promotions <ArrowRight size={15} aria-hidden="true"/></a>}
+    {store.has_promotions && <a className="card-promotions" href={promotionLink(store)} aria-label={'See promotions from ' + store.name}><span className="promo-badge">Promo</span><span>View offers</span><ArrowRight size={15} aria-hidden="true"/></a>}
     <a className="card-copy" href={businessLink(store)}><div><h3>{store.name}</h3><p>{store.short_description || store.vendor_name}</p></div><ArrowRight size={20}/></a>
   </article>
 }
@@ -1047,13 +1047,17 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
       <div className="profile-banner"><DirectoryImage src={store.banner} fallback={categoryPhoto(store.category)} lazy={false}/></div>
       <div className="profile-content">
         <div className="profile-heading"><span className="profile-icon"><DirectoryImage src={store.logo}/></span>
-          <div><h1>{store.name}</h1><p>{store.short_description}</p>
+          <div><h1>{store.name}</h1>
+          {(store.has_promotions || hasPromotions) && <button className="promo-badge profile-promo" type="button"
+            aria-label="Promo: View current promotions" onClick={() => promotionSection.current?.focus()}>
+            Promo <ArrowDown size={14} aria-hidden="true"/>
+          </button>}
+          <p>{store.short_description}</p>
           {(store.city || store.province) && <a className="profile-location text-link" href={browseLink({ city: store.city, province: store.province })}><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</a>}</div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
         {store.description && <p className="description">{store.description}</p>}
         <div className="actions">
-          {(store.has_promotions || hasPromotions) && <button className="button outline" type="button" onClick={() => promotionSection.current?.focus()}>Promotions <ArrowDown size={16}/></button>}
           <button className="button coral" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await onChat(store) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><MessageCircle size={18}/> Message business</button>
           {/^\+[1-9][0-9]{7,14}$/.test(store.whatsapp_number) && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'whatsapp')} href={'https://wa.me/' + store.whatsapp_number.slice(1)} rel="noopener noreferrer" target="_blank">WhatsApp</a>}
           {store.support_phone && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'phone')} href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}

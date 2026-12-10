@@ -321,7 +321,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 
 .promotion-carousel { position: relative; display: grid; isolation: isolate; overflow: hidden; border-radius: 18px; background: #183a2d; color: #fff; margin: 0 0 18px; }
 .business-profile .promotion-carousel { margin-top: 24px; }
-.promotion-backdrop { z-index: -2; position: absolute; inset: 0; height: 100%; object-fit: cover; }
+.promotion-backdrop { z-index: -2; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .promotion-carousel::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(85deg, #0c211af5, #0c211a88); }
 .promotion-slide { padding: clamp(22px, 6vw, 64px); display: grid; align-content: center; gap: 10px; min-height: 230px; }
 .promotion-slide h2 { font-size: clamp(2rem, 5vw, 4.5rem); line-height: 1.05; max-width: 26ch; }
@@ -423,7 +423,11 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 
 .card-promotions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; background: var(--green); color: white; font-size: .85rem; font-weight: 700; }
 .card-promotions:hover { text-decoration: underline; }
-.promotion-label { color: #fff; font-weight: 700; }
+.promo-badge { display: inline-flex; width: fit-content; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 0; background: #ffe093; color: #352411; font-family: inherit; font-weight: 700; font-size: .78rem; line-height: 1.4; }
+.profile-promo { margin-block: 6px; min-height: 32px; cursor: pointer; }
+.profile-promo:hover { text-decoration: underline; }
+.card-promotions > span:nth-child(2) { margin-inline-start: auto; }
+.az-results .promo-badge { margin-inline-start: 8px; }
 .business-promotions { margin-block: 24px; scroll-margin-top: 20px; }
 .business-promotions > h2 { margin-bottom: 10px; }
 .business-profile .business-promotions .promotion-carousel { margin-top: 0; }

@@ -32,7 +32,7 @@ export function PromotionCarousel({ page, home = false }) {
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
     {image && <img src={image} alt="" className="promotion-backdrop"/>}
     <div className="promotion-slide">
-      <span className="promotion-label">Promotions</span>
+      <span className="promo-badge">Promo</span>
       <p>{current.store.name}</p><h2>{current.title}</h2>
       {current.description && <p>{current.description}</p>}
       {home && <a className="button coral" href={promotionLink(current.store)}>See business promotions</a>}
