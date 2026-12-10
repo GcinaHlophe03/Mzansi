@@ -88,15 +88,11 @@ def create_notification(
                 .PUSH
             ),
         )
-        notification_id = str(
-            notification.id
-        )
-
+    notification_id = str(notification.id)
+    if any(settings.values()):
         transaction.on_commit(
-            lambda: (
-                queue_notification_deliveries
-                .delay(notification_id)
-            )
+            lambda: queue_notification_deliveries.delay(notification_id),
+            robust=True,
         )
 
     return notification

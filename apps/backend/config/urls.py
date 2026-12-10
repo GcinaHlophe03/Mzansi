@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import (
     include,
@@ -11,7 +13,11 @@ from drf_spectacular.views import (
 )
 
 
+from apps.stores.api.photos import directory_photo
+
+
 urlpatterns = [
+    path("directory-photos/<uuid:photo_id>/", directory_photo, name="directory-photo"),
     path(
         "admin/",
         admin.site.urls,
@@ -50,3 +56,6 @@ urlpatterns = [
         name="redoc",
     ),
 ]
+
+if settings.DEBUG and getattr(settings, "SERVE_LOCAL_PUBLIC_MEDIA", False):
+    urlpatterns += static(settings.PUBLIC_MEDIA_URL, document_root=settings.PUBLIC_MEDIA_ROOT)

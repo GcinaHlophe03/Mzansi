@@ -100,6 +100,7 @@ def change_subscription(
     new_plan,
     billing_interval,
     actor=None,
+    replace_current=False,
 ):
     """
     Replace a vendor's current subscription while
@@ -131,6 +132,7 @@ def change_subscription(
 
     if (
         current
+        and not replace_current
         and current.plan_id == new_plan.id
         and current.billing_interval
         == billing_interval

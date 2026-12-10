@@ -56,6 +56,10 @@ class User(AbstractUser):
         default=AccountStatus.ACTIVE,
     )
 
+    clerk_subject = models.CharField(max_length=128, unique=True, null=True, blank=True, editable=False)
+
+    terms_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     email_verified = models.BooleanField(
         default=False,
     )

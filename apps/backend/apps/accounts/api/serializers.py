@@ -23,6 +23,7 @@ class UserSerializer(
             "phone_verified",
             "account_status",
             "date_joined",
+            "is_staff",
         ]
 
         read_only_fields = [
@@ -32,12 +33,26 @@ class UserSerializer(
             "phone_verified",
             "account_status",
             "date_joined",
+            "is_staff",
         ]
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name"]
 
 
 class RegisterSerializer(
     serializers.Serializer
 ):
+    terms_accepted = serializers.BooleanField(write_only=True)
+
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError("Accept the terms and conditions to create an account.")
+        return value
+
     email = serializers.EmailField()
 
     password = serializers.CharField(

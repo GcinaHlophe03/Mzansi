@@ -1,12 +1,15 @@
+from django.conf import settings
+from django.utils import timezone
+
 from drf_spectacular.utils import (
     extend_schema_field,
 )
 
 from rest_framework import serializers
 
-from apps.checkout.models import (
-    CheckoutSession,
-)
+from apps.checkout.models import CheckoutSession
+from apps.payments.models import Payment
+from apps.payments.services.payment_service import get_gateway
 
 
 class StartCheckoutSerializer(
@@ -38,10 +41,17 @@ class StartCheckoutSerializer(
         serializers.ChoiceField(
             choices=[
                 "FAKE",
+                "PAYFAST",
             ],
-            default="FAKE",
+            default=lambda: "FAKE" if settings.ALLOW_FAKE_PAYMENTS else "PAYFAST",
         )
     )
+
+
+class HostedPaymentFormSerializer(serializers.Serializer):
+    url = serializers.URLField()
+    method = serializers.ChoiceField(choices=["POST"])
+    fields = serializers.DictField(child=serializers.CharField())
 
 
 class CheckoutPaymentSerializer(
@@ -59,6 +69,8 @@ class CheckoutPaymentSerializer(
     )
 
     currency = serializers.CharField()
+
+    checkout_form = HostedPaymentFormSerializer(allow_null=True, required=False)
 
     checkout_url = serializers.CharField(
         allow_null=True,
@@ -112,8 +124,22 @@ class CheckoutSessionSerializer(
         if not payment:
             return None
 
+        checkout_form = None
+        if (
+            payment.provider == "PAYFAST"
+            and payment.status == Payment.Status.PENDING
+            and obj.expires_at > timezone.now()
+        ):
+            try:
+                gateway = get_gateway(payment.provider)
+            except ValueError:
+                pass
+            else:
+                checkout_form = gateway.checkout_form(payment)
+
         return {
             "id": payment.id,
+            "checkout_form": checkout_form,
             "provider": (
                 payment.provider
             ),

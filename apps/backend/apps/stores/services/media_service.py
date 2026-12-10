@@ -83,7 +83,8 @@ def replace_store_image(
         transaction.on_commit(
             lambda: storage.delete(
                 old_name
-            )
+            ),
+            robust=True,
         )
 
     return store
@@ -134,7 +135,8 @@ def delete_store_image(
         transaction.on_commit(
             lambda: storage.delete(
                 file_name
-            )
+            ),
+            robust=True,
         )
 
     return store

@@ -252,6 +252,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.accounts.clerk_auth.ClerkAuthentication",
         (
             "apps.accounts.authentication."
             "MzansiJWTAuthentication"
@@ -304,6 +305,10 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
 
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "SellerOrderStatusEnum": "apps.orders.models.SellerOrder.Status",
+        "SellerStoreStatusEnum": "apps.stores.models.Store.Status",
+    },
 }
 
 
@@ -381,7 +386,7 @@ CELERY_TASK_ALWAYS_EAGER = env.bool(
 WEB_URL = env(
     "WEB_URL",
     default="http://localhost:3000",
-)
+).strip()
 
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL",
@@ -523,3 +528,30 @@ S3_QUARANTINE_BUCKET = os.environ.get(
     "S3_QUARANTINE_BUCKET",
     "mzansi-quarantine",
 )
+
+ALLOW_FAKE_PAYMENTS = False
+
+PUBLIC_API_URL = env("PUBLIC_API_URL", default="").strip()
+PAYFAST_ENABLED = env.bool("PAYFAST_ENABLED", default=False)
+PAYFAST_SANDBOX = env.bool("PAYFAST_SANDBOX", default=True)
+PAYFAST_MERCHANT_ID = env("PAYFAST_MERCHANT_ID", default="").strip()
+PAYFAST_MERCHANT_KEY = env("PAYFAST_MERCHANT_KEY", default="").strip()
+PAYFAST_PASSPHRASE = env("PAYFAST_PASSPHRASE", default="").strip()
+
+# Store, directory listing and offering photos can use database storage.
+# Existing object URLs and non-image offering media keep their storage backend.
+DIRECTORY_DATABASE_PHOTOS = env.bool("DIRECTORY_DATABASE_PHOTOS", default=True)
+
+
+CORS_EXPOSE_HEADERS = ["Retry-After"]
+
+CLERK_ISSUER = env("CLERK_ISSUER", default="").strip().rstrip("/")
+CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="").strip()
+CLERK_ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in env.list("CLERK_ALLOWED_ORIGINS", default=[]) if origin.strip()
+]
+
+PAYFAST_BUSINESS_BILLING_ENABLED = env.bool("PAYFAST_BUSINESS_BILLING_ENABLED", default=False)
+PAYFAST_BUSINESS_PLAN_CODE = env("PAYFAST_BUSINESS_PLAN_CODE", default="").strip()
+PAYFAST_BUSINESS_PLAN_CODES = env.list("PAYFAST_BUSINESS_PLAN_CODES", default=[])

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.contrib.auth import authenticate
 from django.db import transaction
 
@@ -20,6 +21,7 @@ from apps.accounts.api.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetRequestResponseSerializer,
     PasswordResetRequestSerializer,
+    ProfileUpdateSerializer,
     RefreshSerializer,
     RegisterResponseSerializer,
     RegisterSerializer,
@@ -78,6 +80,7 @@ def get_user_agent(
 
 
 class RegisterView(APIView):
+    throttle_scope = "register"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -105,6 +108,7 @@ class RegisterView(APIView):
 
         user = User.objects.create_user(
             email=data["email"],
+            terms_accepted_at=timezone.now(),
             password=data["password"],
             first_name=data.get(
                 "first_name",
@@ -159,6 +163,7 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
+    throttle_scope = "login"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -263,6 +268,12 @@ class LoginView(APIView):
                 ),
             )
 
+        if user.clerk_subject:
+            return Response(
+                {"detail": "Use Clerk sign-in for this account."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         tokens = create_token_pair(
             user=user,
             ip_address=get_client_ip(
@@ -301,6 +312,7 @@ class LoginView(APIView):
 
 
 class RefreshView(APIView):
+    throttle_scope = "refresh"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -431,7 +443,19 @@ class MeView(APIView):
         )
 
 
+    @extend_schema(request=ProfileUpdateSerializer, responses=UserSerializer)
+    def patch(self, request):
+        profile = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        profile.is_valid(raise_exception=True)
+        if profile.validated_data:
+            for field, value in profile.validated_data.items():
+                setattr(request.user, field, value)
+            request.user.save(update_fields=[*profile.validated_data, "updated_at"])
+        return Response(UserSerializer(request.user).data)
+
+
 class VerifyEmailView(APIView):
+    throttle_scope = "verify_email"
     permission_classes = [
         permissions.AllowAny,
     ]
@@ -514,6 +538,7 @@ class VerifyEmailView(APIView):
 
 
 class PasswordChangeView(APIView):
+    throttle_scope = "password_change"
     permission_classes = [
         permissions.IsAuthenticated,
     ]
@@ -625,6 +650,7 @@ class PasswordChangeView(APIView):
 
 
 class PasswordResetRequestView(APIView):
+    throttle_scope = "password_reset"
     """
     Request a password-reset email.
 
@@ -715,6 +741,7 @@ class PasswordResetRequestView(APIView):
 
 
 class PasswordResetConfirmView(APIView):
+    throttle_scope = "password_reset_confirm"
     permission_classes = [
         permissions.AllowAny,
     ]

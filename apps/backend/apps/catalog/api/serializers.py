@@ -15,5 +15,6 @@ class CategorySerializer(
             "slug",
             "parent",
             "image",
+            "description",
             "sort_order",
         ]

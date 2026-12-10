@@ -1,5 +1,7 @@
+import logging
 from decimal import Decimal
 
+from django.db import DatabaseError, transaction
 from django.db.models import Count, Sum
 
 from apps.analytics.models import (
@@ -55,6 +57,15 @@ def record_event(
         session_id=session_id,
         metadata=metadata or {},
     )
+
+
+
+def record_directory_event(*, event_type, store, metadata=None):
+    try:
+        with transaction.atomic():
+            record_event(event_type=event_type, store=store, vendor=store.vendor, metadata=metadata)
+    except DatabaseError:
+        logging.getLogger(__name__).warning("Directory analytics write failed", exc_info=True)
 
 
 def rebuild_vendor_metrics(

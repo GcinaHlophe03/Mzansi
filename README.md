@@ -55,3 +55,9 @@ infrastructure/
 docs/
 scripts/
 .github/
+## Backend documentation
+
+- [Frontend API handoff](docs/frontend-api.md)
+- [Backend audit baseline](docs/backend-audit.md)
+- [Render and Payfast setup](docs/render-staging.md)
+- [Staging and deployment](docs/backend-deployment.md)

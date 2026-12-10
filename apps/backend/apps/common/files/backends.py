@@ -1,7 +1,8 @@
+from django.core.files.storage import InMemoryStorage
 from storages.backends.s3 import S3Storage
 
 
-class QuarantineS3Storage(S3Storage):
+class QuarantineStorageMixin:
     """
     Storage backend for untrusted uploads awaiting malware scanning.
 
@@ -16,3 +17,11 @@ class QuarantineS3Storage(S3Storage):
         raise ValueError(
             "Quarantine objects cannot be exposed through URLs."
         )
+
+
+class QuarantineS3Storage(QuarantineStorageMixin, S3Storage):
+    pass
+
+
+class QuarantineMemoryStorage(QuarantineStorageMixin, InMemoryStorage):
+    pass
