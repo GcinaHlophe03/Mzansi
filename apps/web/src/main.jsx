@@ -7,7 +7,8 @@ import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
-import { BusinessBilling } from './billing'
+import { BusinessBilling, postToPayfast } from './billing'
+import { BusinessLocation } from './business-location'
 import { AccountForm } from './account'
 import { SupportThread } from './support'
 import { PromotionCarousel, PromotionEditor } from './promotions'
@@ -435,6 +436,10 @@ function BusinessWorkspace({ client, categories, summary }) {
     } catch (error) { setMessage(error.message) } finally { setSubmitting(null) }
   }
   function open(business) { setEditing(business); setEditorVersion(value => value + 1); setShowForm(true); setMessage('') }
+  function openBilling(store) {
+    setBillingStore(current => current?.id === store.id ? null : store)
+    setHoursStore(null); setListingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null)
+  }
   const rows = businesses.data?.results || []
   const pending = rows.filter(store => store.directory_review_state === 'SUBMITTED')
   if (rows.length && pending.length === rows.length && !businesses.data?.next) {
@@ -442,6 +447,11 @@ function BusinessWorkspace({ client, categories, summary }) {
       <Store size={30}/><h2>Pending approval</h2>
       <p>{pending.map(store => store.name).join(', ')}</p>
       <p>Your application is with Mzansi. Check this dashboard for the review outcome.</p>
+      {message && <p className="notice" role="status">{message}</p>}
+      {['return', 'cancelled'].includes(billingReturn) && <p>Check billing to see whether Payfast confirmed your payment.</p>}
+      <div className="workspace-actions">{pending.map(store => <button type="button" className="button outline" key={store.id}
+        onClick={() => openBilling(store)}>{pending.length === 1 ? 'Manage billing' : 'Billing for ' + store.name}</button>)}</div>
+      {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setBillingStore(null)}/>}
       <button className="button outline" onClick={businesses.retry}>Refresh application status</button>
       <a className="text-link" href="/directory/">Browse businesses</a>
     </section>
@@ -496,18 +506,19 @@ function BusinessWorkspace({ client, categories, summary }) {
         : store.status.toLowerCase()}</p>{store.directory_review_note && <p>{store.directory_review_note}</p>}
         {store.status === 'DRAFT' && ['DRAFT', 'CHANGES'].includes(store.directory_review_state) && store.missing_for_review?.length > 0 &&
           <p>Still needed: {store.missing_for_review.join(', ')}.</p>}</div>
-      {store.directory_review_state !== 'SUBMITTED' && <div className="workspace-actions">
+      {store.directory_review_state === 'SUBMITTED' ? <button className="button outline" type="button"
+        aria-expanded={billingStore?.id === store.id} onClick={() => openBilling(store)}>Manage billing</button> : <div className="workspace-actions">
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} onClick={() => open(store)}>Edit profile</button>
         <button className="button outline" disabled={store.directory_review_state === 'SUBMITTED'} aria-expanded={hoursStore?.id === store.id} onClick={() => { setHoursStore(hoursStore?.id === store.id ? null : store); setListingStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Opening hours</button>
         <button className="button outline" onClick={() => { setListingStore(store); setHoursStore(null); setBillingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Manage listings</button>
-        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => { setBillingStore(billingStore?.id === store.id ? null : store); setHoursStore(null); setListingStore(null); setSupportStore(null); setPromotionStore(null); setTeamStore(null) }}>Billing</button>
+        <button className="button outline" aria-expanded={billingStore?.id === store.id} onClick={() => openBilling(store)}>Billing</button>
         {store.status === 'DRAFT' && (!store.directory_submitted_at || store.directory_review_state === 'CHANGES') && <button className="button dark" disabled={submitting === store.id || store.missing_for_review?.length > 0} onClick={() => submit(store)}>{store.directory_review_state === 'CHANGES' ? 'Resubmit for review' : 'Submit for review'}</button>}
       </div>}
     </div>)}
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
-      onSubmitted={() => { setShowForm(false); businesses.retry(); summary.retry(); setMessage('Application submitted for approval.') }}
+      onSubmitted={(billingMessage) => { setShowForm(false); businesses.retry(); summary.retry(); setMessage(billingMessage || 'Application submitted for approval.') }}
       onClose={() => setShowForm(false)}/>}
     {teamStore && <OwnerTeam key={teamStore.id} store={teamStore} client={client}/>}
     {promotionStore && <OwnerPromotions key={promotionStore.id} store={promotionStore} client={client}/>}
@@ -590,15 +601,30 @@ function ImagePicker({ field, existing, selected, disabled, onSelect }) {
   </div>
 }
 
-const applicationSteps = ['Public listing', 'Photos', 'Location and contact', 'Legal business details']
+const applicationSteps = ['Public listing', 'Photos', 'Location and contact', 'Legal business details', 'Verification documents', 'Choose a plan']
+const verificationFields = [
+  ['OWNER_ID', 'Owner or representative ID'],
+  ['COMPANY_REGISTRATION', 'Company registration'],
+  ['PROOF_OF_ADDRESS', 'Proof of address'],
+]
 
 function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [files, setFiles] = useState({})
   const [step, setStep] = useState(0)
+  const [documents, setDocuments] = useState({})
+  const [planCode, setPlanCode] = useState('')
+  const [agreed, setAgreed] = useState(false)
   const wizard = !store || store.status === 'DRAFT'
   const lastStep = step === applicationSteps.length - 1
+  const plans = usePage(wizard ? '/directory/business-plans/' : null, request)
+  const offers = plans.data?.offers || []
+  const plan = offers.find(offer => offer.code === planCode)
+  const verificationPath = store?.verification_application
+    ? '/seller/onboarding/' + store.verification_application + '/documents/' : null
+  const previousDocuments = usePage(wizard ? verificationPath : null, client)
+
 
   function validateStep(form, index) {
     const group = form.querySelectorAll('.business-form-section')[index]
@@ -622,6 +648,10 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
     if (wizard && !lastStep) { setStep(step + 1); return }
     const data = Object.fromEntries(new FormData(form))
     const submitForReview = wizard && event.nativeEvent.submitter?.value === 'submit'
+    if (submitForReview && planCode && (!plan || !agreed)) {
+      setError('Confirm the monthly plan and price before continuing to Payfast.')
+      return
+    }
     if (submitForReview && (!data.description.trim() || !data.city.trim() || !data.province ||
         !(data.support_email.trim() || data.support_phone.trim()))) {
       setError('Add a description, town or city, province, and public email or phone before submitting.')
@@ -646,6 +676,19 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
           failed.push((field === 'logo' ? 'Logo' : 'Cover photo') + ' upload failed. ' + err.message)
         }
       }
+      for (const [type, file] of Object.entries(documents)) {
+        if (!file) continue
+        const upload = new FormData()
+        upload.set('document_type', type)
+        upload.set('file', file)
+        try {
+          if (!saved.verification_application) throw new Error('This business has no verification record. Contact Mzansi support.')
+          await client('/seller/onboarding/' + saved.verification_application + '/documents/', { method: 'POST', body: upload })
+          setDocuments(current => ({ ...current, [type]: null }))
+        } catch (failure) {
+          failed.push(verificationFields.find(([key]) => key === type)[1] + ' upload failed. ' + failure.message)
+        }
+      }
       onSave(saved, !store)
       if (failed.length) {
         setError(failed.join(' ') + ' Your profile was saved as a draft. Retry before submitting.')
@@ -653,6 +696,17 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
       }
       if (submitForReview) {
         await client('/directory/my-businesses/' + saved.id + '/submit/', { method: 'POST' })
+        if (plan) {
+          try {
+            const billing = await client('/directory/my-businesses/' + saved.id + '/billing/', {
+              method: 'POST', body: { action: 'ENROL', plan_code: plan.code, amount: plan.monthly_price },
+            })
+            postToPayfast(billing.checkout_form)
+          } catch (failure) {
+            onSubmitted('Application submitted. Payfast checkout could not start. Open Manage billing for this business. ' + failure.message)
+            return
+          }
+        }
         onSubmitted()
       }
     } catch (err) { setError(err.message) } finally { setBusy(false) }
@@ -692,6 +746,8 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
       </fieldset>
       <fieldset className="business-form-section" hidden={wizard && step !== 2}>
         <legend>Location and contact</legend>
+        <label>Public street address<input name="street_address" maxLength={255} defaultValue={store?.street_address} placeholder="Street number, street name and suburb"/>
+          <small>Leave blank for a service-area or online business. Add an address only if you want it shown publicly.</small></label>
         <div className="contact-fields">
           <label>Town or city<input name="city" maxLength={150} defaultValue={store?.city}/></label>
           <label>Province<select name="province" aria-label="Province" defaultValue={store?.province || ''}>
@@ -715,13 +771,52 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
           <label>Registration number, if applicable<input name="registration_number" maxLength={100} defaultValue={store?.registration_number || ''}/></label>
         </div>
       </fieldset>
+      {wizard && <>
+        <fieldset className="business-form-section" hidden={step !== 4} disabled={busy}>
+          <legend>Verification documents</legend>
+          <p>Optional for directory review. Files are stored privately and scanned before reviewers can open them. Upload PDFs or images up to 20 MB each.</p>
+          {verificationFields.map(([type, label]) => <label key={type}>{label}
+            <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"
+              onChange={event => {
+                const file = event.target.files[0]
+                event.target.value = ''
+                if (!file) return
+                if (file.size > 20 * 1024 * 1024) { setError('Choose a verification file under 20 MB.'); return }
+                setError('')
+                setDocuments(current => ({ ...current, [type]: file }))
+              }}/>
+            {documents[type] && <small>{documents[type].name} <button type="button" className="text-link"
+              onClick={() => setDocuments(current => ({ ...current, [type]: null }))}>Remove</button></small>}
+          </label>)}
+          {previousDocuments.error && <p role="alert">{previousDocuments.error}</p>}
+          {previousDocuments.data?.length > 0 && <ul>{previousDocuments.data.map(document =>
+            <li key={document.id}>{document.document_type_display} · {document.status.toLowerCase().replaceAll('_', ' ')}</li>)}</ul>}
+        </fieldset>
+        <fieldset className="business-form-section" hidden={step !== 5} disabled={busy}>
+          <legend>Choose a plan</legend>
+          <label>Business plan<select value={planCode} onChange={event => { setPlanCode(event.target.value); setAgreed(false); setError('') }}>
+            <option value="">Free directory listing</option>
+            {offers.map(offer => <option value={offer.code} key={offer.code}>
+              {offer.name} · {priceFormatter.format(Number(offer.monthly_price))} per month
+            </option>)}
+          </select></label>
+          {plans.error && <p role="alert">Plans could not load. <button type="button" className="text-link" onClick={plans.retry}>Retry</button></p>}
+          {!plans.error && !plans.data && <p role="status">Loading paid plans…</p>}
+          {plans.data && !offers.length && <p>Paid plans are temporarily unavailable. You can submit a free listing and upgrade from Billing when checkout is enabled.</p>}
+          {plan && <>
+            <p>{plans.data?.sandbox ? 'Payfast sandbox uses test cards and charges no real money.' : 'Payfast charges immediately and then monthly until you cancel.'} Your listing still needs approval before it appears in the directory. Enter card details on Payfast.</p>
+            <label className="inline-check"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)}/>
+              <span>I agree to the monthly billing and <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a>.</span></label>
+          </>}
+        </fieldset>
+      </>}
       {error && <p className="notice" role="alert">{error}</p>}
       <div className="workspace-actions">
         {wizard && step > 0 && <button type="button" className="button outline" disabled={busy} onClick={() => { setError(''); setStep(step - 1) }}>Back</button>}
         {!wizard && <button className="button dark" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
         {wizard && !lastStep && <button className="button dark" disabled={busy}>Continue</button>}
         {wizard && lastStep && <>
-          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : 'Submit application'}</button>
+          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : plan ? 'Submit and continue to Payfast' : 'Submit application'}</button>
           <button className="button outline" value="draft" disabled={busy}>Save draft</button>
         </>}
       </div>
@@ -943,6 +1038,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
       </div>
     </article>}
     {store && <PromotionCarousel page={promotions}/>}
+    {store && <BusinessLocation store={store}/>}
     {store && <PublicHours page={hours}/>}
     {store && <PublicListings slug={store.slug} wishlist={wishlist} toggleWishlist={toggleWishlist}/>}
     {store && <BusinessReviews slug={store.slug}/>}

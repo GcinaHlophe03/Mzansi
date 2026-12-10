@@ -729,6 +729,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/DigitalDownload'
           description: ''
+  /api/v1/directory/business-plans/:
+    get:
+      operationId: v1_directory_business_plans_retrieve
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessPlanOptions'
+          description: ''
   /api/v1/directory/conversations/:
     get:
       operationId: v1_directory_conversations_list
@@ -1198,6 +1214,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffApplication'
+          description: ''
+  /api/v1/directory/dashboard/admin/reviews/{id}/documents/{document_id}/:
+    get:
+      operationId: v1_directory_dashboard_admin_reviews_documents_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationDocumentDownload'
           description: ''
   /api/v1/directory/dashboard/admin/reviews/{id}/publish/:
     post:
@@ -4209,6 +4253,18 @@ components:
     BlankEnum:
       enum:
       - ''
+    BusinessPlanOptions:
+      type: object
+      properties:
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSummary'
+        sandbox:
+          type: boolean
+      required:
+      - offers
+      - sandbox
     BusinessSummary:
       type: object
       properties:
@@ -5180,6 +5236,9 @@ components:
           maxLength: 300
         description:
           type: string
+        street_address:
+          type: string
+          maxLength: 255
         city:
           type: string
           maxLength: 150
@@ -5257,6 +5316,10 @@ components:
         inventory_enabled:
           type: boolean
           readOnly: true
+        verification_application:
+          type: string
+          nullable: true
+          readOnly: true
       required:
       - banner
       - category
@@ -5270,6 +5333,7 @@ components:
       - name
       - slug
       - status
+      - verification_application
     PaginatedCategoryList:
       type: object
       required:
@@ -6142,6 +6206,9 @@ components:
           maxLength: 300
         description:
           type: string
+        street_address:
+          type: string
+          maxLength: 255
         city:
           type: string
           maxLength: 150
@@ -6218,6 +6285,10 @@ components:
           readOnly: true
         inventory_enabled:
           type: boolean
+          readOnly: true
+        verification_application:
+          type: string
+          nullable: true
           readOnly: true
     PatchedProfileUpdate:
       type: object
@@ -6692,6 +6763,9 @@ components:
         vendor_name:
           type: string
           readOnly: true
+        street_address:
+          type: string
+          maxLength: 255
         city:
           type: string
           maxLength: 150
@@ -7662,6 +7736,9 @@ components:
           type: string
           readOnly: true
           nullable: true
+        street_address:
+          type: string
+          maxLength: 255
         website_url:
           oneOf:
           - type: string
@@ -7707,6 +7784,11 @@ components:
         can_decide:
           type: boolean
           readOnly: true
+        verification_documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerVerificationDocument'
+          readOnly: true
       required:
       - admin_url
       - business_type
@@ -7721,6 +7803,7 @@ components:
       - reviews
       - vendor_name
       - vendor_ready
+      - verification_documents
     StaffPerson:
       type: object
       properties:

@@ -1,3 +1,7 @@
+import logging
+
+from botocore.exceptions import BotoCoreError, ClientError
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import (
     get_object_or_404,
 )
@@ -44,6 +48,9 @@ from apps.vendor_onboarding.services.document_service import (
 from apps.vendors.models import (
     VendorMembership,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 ONBOARDING_MANAGEMENT_ROLES = (
@@ -218,6 +225,16 @@ class SellerOnboardingApplicationViewSet(
             raise PermissionDenied(
                 str(exc)
             ) from exc
+
+        except (BotoCoreError, ClientError, OSError) as exc:
+            logger.warning("Private verification document storage unavailable (%s)", type(exc).__name__)
+            return response.Response(
+                {"detail": "Private document uploads are temporarily unavailable. You can retry from your draft."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
 
         except ValueError as exc:
             raise ValidationError(

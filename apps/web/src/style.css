@@ -366,12 +366,13 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .az-results svg { flex-shrink: 0; }
 .az-count { margin-top: 8px; }
 @media (min-width: 1021px) {
+  .header-inner { column-gap: 24px; }
   .header-navigation nav a { font-size: .82rem; padding-inline: 5px; }
   .header-navigation nav a svg { display: none; }
   .header-navigation .account-links .button { font-size: .84rem; }
 }
-@media (min-width: 1021px) and (max-width: 1140px) {
-  .header-inner { width: calc(100% - 32px); }
+@media (min-width: 1021px) and (max-width: 1150px) {
+  .header-inner { width: calc(100% - 24px); column-gap: 19px; }
   .header-navigation .nav-admin { width: 42px; height: 42px; padding: 0; }
   .nav-admin span { display: none; }
   .nav-admin svg { display: block; }
@@ -400,3 +401,8 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 @media (max-width: 760px) {
   .premium-track { grid-auto-columns: min(83%, 325px); }
 }
+
+.business-map { display: grid; gap: 10px; margin-block: 24px; }
+.business-map address { font-style: normal; overflow-wrap: anywhere; }
+.business-map .button { white-space: normal; }
+.map-preview { width: min(100%, 420px); height: 210px; border: 1px solid var(--line); border-radius: 10px; }

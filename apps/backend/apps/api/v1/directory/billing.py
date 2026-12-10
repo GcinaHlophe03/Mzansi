@@ -16,6 +16,7 @@ from rest_framework.response import Response
 
 from apps.payments.services.payment_service import get_gateway
 from apps.stores.api.views import public_stores
+from apps.stores.models import Store
 from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
 from apps.subscriptions.selectors.subscription_selectors import get_current_subscription
 from apps.subscriptions.services.payfast_billing import (
@@ -34,6 +35,22 @@ class PlanSummary(serializers.Serializer):
     description = serializers.CharField()
     monthly_price = serializers.DecimalField(max_digits=12, decimal_places=2)
     currency = serializers.CharField()
+
+
+class BusinessPlanOptions(serializers.Serializer):
+    offers = PlanSummary(many=True)
+    sandbox = serializers.BooleanField()
+
+
+class BusinessPlans(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = BusinessPlanOptions
+
+    @extend_schema(responses=BusinessPlanOptions)
+    def get(self, request):
+        return Response(self.get_serializer({
+            "offers": list(monthly_plans()), "sandbox": settings.PAYFAST_SANDBOX,
+        }).data)
 
 
 class BillingSummary(serializers.Serializer):
@@ -74,7 +91,13 @@ def billing_summary(store):
     if paid_through:
         state = ("ACTIVE" if running else "CANCELLED") if active else "EXPIRED"
     offers = []
-    if not (pending or running or active) and public_stores().filter(pk=store.pk).exists():
+    submitted = (
+        store.status == Store.Status.DRAFT
+        and store.directory_review_state == Store.DirectoryReviewState.SUBMITTED
+        and store.vendor.status in (Vendor.Status.ACTIVE, Vendor.Status.DRAFT)
+        and store.vendor.verification_status != Vendor.VerificationStatus.REJECTED
+    )
+    if not (pending or running or active) and (submitted or public_stores().filter(pk=store.pk).exists()):
         offers = list(monthly_plans())
     return BillingSummary({
         "active_plan": current.plan.name if current and (active or not paid_through) else None,
@@ -97,6 +120,7 @@ class OwnerBilling(generics.GenericAPIView):
     def post(self, request, pk):
         store = get_object_or_404(owned_businesses(request.user), pk=pk)
         Vendor.objects.select_for_update().get(pk=store.vendor_id)
+        store.refresh_from_db()
         data = self.get_serializer(data=request.data)
         data.is_valid(raise_exception=True)
         choice = data.validated_data

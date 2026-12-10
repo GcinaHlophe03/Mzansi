@@ -373,6 +373,7 @@ def verification_document_download_url(
     document,
     user,
     expires=300,
+    staff_review=False,
 ):
     """
     Generate a short-lived signed URL after checking
@@ -393,14 +394,13 @@ def verification_document_download_url(
         )
     )
 
-    _require_document_manager(
-        user=user,
-        vendor=(
-            document
-            .application
-            .vendor
-        ),
-    )
+    if staff_review:
+        if not (user.is_authenticated and user.is_active and user.is_staff and user.has_perms([
+            "stores.view_store", "vendors.view_vendor", "vendor_onboarding.view_vendorverificationdocument",
+        ])):
+            raise VendorOnboardingPermissionDenied("You do not have permission to view verification documents.")
+    else:
+        _require_document_manager(user=user, vendor=document.application.vendor)
 
     # New quarantine security check goes HERE.
     if (

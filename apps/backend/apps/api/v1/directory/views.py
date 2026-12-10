@@ -189,6 +189,7 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         source="vendor.registration_number", max_length=100,
         required=False, allow_blank=True, allow_null=True,
     )
+    verification_application = serializers.SerializerMethodField()
     inventory_enabled = serializers.SerializerMethodField()
     missing_for_review = serializers.SerializerMethodField()
     logo = serializers.ImageField(read_only=True)
@@ -198,11 +199,15 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
         model = Store
         fields = [
             "id", "name", "slug", "category", "short_description", "description",
-            "city", "province", "website_url", "support_email", "support_phone", "whatsapp_number",
+            "street_address", "city", "province", "website_url", "support_email", "support_phone", "whatsapp_number",
             "directory_type", "directory_submitted_at", "directory_review_state", "directory_review_note", "missing_for_review",
-            "legal_name", "business_type", "registration_number", "logo", "banner", "status", "inventory_enabled",
+            "legal_name", "business_type", "registration_number", "logo", "banner", "status", "inventory_enabled", "verification_application",
         ]
         read_only_fields = ["id", "slug", "status", "directory_submitted_at", "directory_review_state", "directory_review_note"]
+
+    def get_verification_application(self, store) -> str | None:
+        application_id = store.vendor.onboarding_applications.filter(is_current=True).values_list("pk", flat=True).first()
+        return str(application_id) if application_id else None
 
     def get_inventory_enabled(self, store) -> bool:
         return has_feature(vendor=store.vendor, feature_key=FeatureKeys.DIRECTORY_STOCK)
@@ -307,10 +312,10 @@ class OwnedBusinessSerializer(serializers.ModelSerializer):
                     support_email=data.get("support_email", ""),
                     support_phone=data.get("support_phone", ""),
                 )
-                for field in ("category", "short_description", "city", "province", "website_url", "directory_type", "whatsapp_number"):
+                for field in ("category", "short_description", "street_address", "city", "province", "website_url", "directory_type", "whatsapp_number"):
                     if field in data:
                         setattr(store, field, data[field])
-                store.save(update_fields=["category", "short_description", "city", "province", "website_url", "directory_type", "whatsapp_number"])
+                store.save(update_fields=["category", "short_description", "street_address", "city", "province", "website_url", "directory_type", "whatsapp_number"])
                 application = start_onboarding(vendor=vendor, user=owner)
                 application.business_description = store.description
                 application.website_url = store.website_url

@@ -51,6 +51,28 @@ class PayfastBusinessBillingTests(TestCase):
         fields["signature"] = signature(encode_fields(fields.items()))
         return self.client.post(self.callback_url, urlencode(fields), content_type="application/x-www-form-urlencoded")
 
+    @override_settings(PAYFAST_BUSINESS_PLAN_CODE="", PAYFAST_BUSINESS_PLAN_CODES=[])
+    @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
+    def test_onboarding_offers_and_checkout_before_publication(self, confirm):
+        plans = self.client.get("/api/v1/directory/business-plans/")
+        self.assertEqual({plan["code"]: plan["monthly_price"] for plan in plans.data["offers"]}, {
+            "DIRECTORY_BASIC": "99.00", "DIRECTORY_GROWTH": "199.00", "DIRECTORY_PREMIUM": "299.00",
+        })
+        store = self.vendor.stores.get()
+        store.status = Store.Status.DRAFT
+        store.save()
+        self.client.force_authenticate(self.owner)
+        data = {"action": "ENROL", "plan_code": "DIRECTORY_PREMIUM", "amount": "299.00"}
+        self.assertEqual(self.client.post(self.billing_url, data).status_code, 400)
+        store.directory_review_state = Store.DirectoryReviewState.SUBMITTED
+        store.save()
+        checkout = self.client.post(self.billing_url, data)
+        self.assertEqual(checkout.status_code, 200, checkout.data)
+        self.assertEqual(checkout.data["checkout_form"]["fields"]["amount"], "299.00")
+        self.assertEqual(self.notify(PayfastMandate.objects.get(), "121", amount="299.00").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/stores/{store.slug}/").status_code, 404)
+        self.assertTrue(self.client.get(self.billing_url).data["can_cancel"])
+
     @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
     def test_signup_renewal_replay_cancellation_and_expiration(self, validate):
         stranger = User.objects.create_user(email="billing-stranger@example.test")

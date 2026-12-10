@@ -123,6 +123,8 @@ class Store(models.Model):
 
     city = models.CharField(max_length=150, blank=True)
     province = models.CharField(max_length=150, blank=True)
+    street_address = models.CharField(max_length=255, blank=True)
+
     website_url = models.URLField(blank=True)
     feature_priority = models.PositiveIntegerField(null=True, blank=True)
 

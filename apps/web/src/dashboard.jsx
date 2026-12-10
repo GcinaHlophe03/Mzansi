@@ -216,13 +216,26 @@ function Applications({ client }) {
         <dt>Business type</dt><dd>{application.business_type}</dd>
         <dt>Registration number</dt><dd>{application.registration_number || 'Not provided'}</dd>
         <dt>Category</dt><dd>{application.category_name || 'Not provided'}</dd>
-        <dt>Location</dt><dd>{[application.city, application.province].filter(Boolean).join(', ') || 'Not provided'}</dd>
+        <dt>Location</dt><dd>{[application.street_address, application.city, application.province].filter(Boolean).join(', ') || 'Not provided'}</dd>
         <dt>Contact</dt><dd>{[application.support_email, application.support_phone].filter(Boolean).join(' · ') || 'Not provided'}</dd>
         {application.whatsapp_number && <><dt>WhatsApp</dt><dd>{application.whatsapp_number}</dd></>}
         <dt>Website</dt><dd>{application.website_url || 'Not provided'}</dd>
         <dt>Business description</dt><dd>{application.description || 'Not provided'}</dd>
       </dl>
       <PublicHours page={{ data: { hours: application.hours || [] } }}/>
+      {application.verification_documents?.length > 0 && <div className="review-history">
+        <h3>Private verification documents</h3>
+        {application.verification_documents.map(document => <div key={document.id}>
+          <strong>{document.document_type_display}</strong><p>{document.status.toLowerCase().replaceAll('_', ' ')}</p>
+          <button type="button" className="text-link" disabled={busy} onClick={async () => {
+            setError('')
+            try {
+              const { url } = await client(adminPath + 'reviews/' + application.id + '/documents/' + document.id + '/')
+              window.location.assign(url)
+            } catch (failure) { setError(failure.message) }
+          }}>Download document</button>
+        </div>)}
+      </div>}
       <div className="review-photos">
         {application.logo && <img src={application.logo} alt="Submitted business logo"/>}
         {application.banner && <img src={application.banner} alt="Submitted business cover"/>}

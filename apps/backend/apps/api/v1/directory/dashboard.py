@@ -4,7 +4,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, extend_schema_view
 from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -15,6 +15,12 @@ from apps.stores.exceptions import StorePublicationBlocked
 from apps.stores.api.views import public_stores
 from apps.stores.models import DirectoryListing, DirectoryReview, Store
 from apps.stores.services.store_service import activate_store
+from apps.vendor_onboarding.api.serializers import (
+    SellerVerificationDocumentSerializer, VerificationDocumentDownloadSerializer,
+)
+from apps.vendor_onboarding.exceptions import VendorOnboardingPermissionDenied
+from apps.vendor_onboarding.models import VendorVerificationDocument
+from apps.vendor_onboarding.services.document_service import verification_document_download_url
 from apps.vendors.models import Vendor, VendorMembership
 
 from .email_updates import notify_application
@@ -175,12 +181,22 @@ class StaffApplicationSerializer(StaffReviewSerializer):
     hours = OperatingDaySerializer(source="operating_hours", many=True, read_only=True)
     reviews = ReviewHistorySerializer(source="directory_reviews", many=True, read_only=True)
     can_decide = serializers.SerializerMethodField()
+    verification_documents = serializers.SerializerMethodField()
 
     class Meta(StaffReviewSerializer.Meta):
         fields = StaffReviewSerializer.Meta.fields + [
-            "business_type", "registration_number", "category_name", "website_url",
-            "support_email", "support_phone", "whatsapp_number", "hours", "logo", "banner", "reviews", "can_decide",
+            "business_type", "registration_number", "category_name", "street_address", "website_url",
+            "support_email", "support_phone", "whatsapp_number", "hours", "logo", "banner", "reviews", "can_decide", "verification_documents",
         ]
+
+    @extend_schema_field(SellerVerificationDocumentSerializer(many=True))
+    def get_verification_documents(self, store):
+        if not self.context["request"].user.has_perm("vendor_onboarding.view_vendorverificationdocument"):
+            return []
+        documents = VendorVerificationDocument.objects.filter(
+            application__vendor_id=store.vendor_id, application__is_current=True,
+        ).order_by("-created_at")
+        return SellerVerificationDocumentSerializer(documents, many=True).data
 
     def get_can_decide(self, store) -> bool:
         return (
@@ -205,6 +221,29 @@ class StaffApplication(generics.RetrieveAPIView):
         return submitted_applications().select_related(
             "vendor", "category",
         ).prefetch_related("directory_reviews", "operating_hours")
+
+
+@method_decorator(never_cache, name="dispatch")
+class StaffVerificationDownload(generics.GenericAPIView):
+    permission_classes = [StaffDirectoryPermission]
+    serializer_class = VerificationDocumentDownloadSerializer
+
+    @extend_schema(responses=VerificationDocumentDownloadSerializer)
+    def get(self, request, pk, document_id):
+        if not request.user.has_perms(["vendors.view_vendor", "vendor_onboarding.view_vendorverificationdocument"]):
+            raise PermissionDenied("You do not have permission to view verification documents.")
+        store = get_object_or_404(submitted_applications(), pk=pk)
+        document = get_object_or_404(
+            VendorVerificationDocument, pk=document_id,
+            application__vendor_id=store.vendor_id, application__is_current=True,
+        )
+        try:
+            url = verification_document_download_url(document=document, user=request.user, expires=300, staff_review=True)
+        except VendorOnboardingPermissionDenied as exc:
+            raise PermissionDenied(str(exc)) from exc
+        except ValueError as exc:
+            raise ValidationError({"document": str(exc)}) from exc
+        return Response({"url": url, "expires_in": 300})
 
 
 class DirectoryDecisionSerializer(serializers.Serializer):

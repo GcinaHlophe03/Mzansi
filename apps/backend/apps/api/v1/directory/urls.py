@@ -1,9 +1,9 @@
 from django.urls import path
 
-from .billing import OwnerBilling, payfast_billing_notify
+from .billing import BusinessPlans, OwnerBilling, payfast_billing_notify
 from .activity import DirectoryActivity, StaffActivity
 from .dashboard import (
-    BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary,
+    BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary, StaffVerificationDownload,
 )
 
 from .featured import StaffFeaturedDetail, StaffFeaturedList
@@ -24,6 +24,9 @@ from .team import OwnerTeam
 from .wishlist import Wishlist, WishlistItem
 
 urlpatterns = [
+    path("dashboard/admin/reviews/<uuid:pk>/documents/<uuid:document_id>/", StaffVerificationDownload.as_view(),
+         name="directory-staff-verification-download"),
+    path("business-plans/", BusinessPlans.as_view(), name="directory-business-plans"),
     path("my-businesses/<uuid:pk>/team/", OwnerTeam.as_view(), name="directory-owner-team"),
 
     path("dashboard/admin/featured/", StaffFeaturedList.as_view(), name="directory-staff-featured"),

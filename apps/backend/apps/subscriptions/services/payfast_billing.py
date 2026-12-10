@@ -29,7 +29,9 @@ def monthly_plans():
     codes = [code.strip() for code in settings.PAYFAST_BUSINESS_PLAN_CODES if code.strip()]
     if not codes and settings.PAYFAST_BUSINESS_PLAN_CODE:
         codes = [settings.PAYFAST_BUSINESS_PLAN_CODE]
-    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED or not codes:
+    if not codes:
+        codes = ["DIRECTORY_BASIC", "DIRECTORY_GROWTH", "DIRECTORY_PREMIUM"]
+    if not settings.PAYFAST_BUSINESS_BILLING_ENABLED:
         return SubscriptionPlan.objects.none()
     try:
         get_gateway("PAYFAST")

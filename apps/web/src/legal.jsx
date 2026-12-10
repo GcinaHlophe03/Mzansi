@@ -29,6 +29,7 @@ const legal = {
     sections: [
       ['Price and renewal', 'Checkout shows the plan, price in South African rand and monthly billing frequency before you authorize payment. Your membership starts after we receive payment confirmation. Payfast charges the agreed amount each month until you cancel renewal.'],
       ['Cancellation', 'Open Billing in your business dashboard to cancel automatic renewal. Access to the paid plan continues until the end of the paid period. Check that cancellation is confirmed in Billing. Contact Mzansi if Payfast cannot confirm the request.'],
+      ['Application review', 'Selecting a paid plan starts billing when Payfast confirms your payment. Directory publication requires separate approval. You can manage your subscription while your application is under review. If your application is declined, contact Mzansi about your payment and cancel any future renewal from Billing.'],
       ['Billing questions', 'Contact Mzansi with your business name and payment reference for billing errors, duplicate charges, or refund requests. Statutory cancellation and refund rights apply.'],
     ],
   },

@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 const labels = { FREE: 'Free plan', PENDING: 'Awaiting payment confirmation', ACTIVE: 'Monthly membership active',
   CANCELLED: 'Automatic renewal cancelled', EXPIRED: 'Paid period ended' }
 
-function postToPayfast(checkout) {
+export function postToPayfast(checkout) {
   const action = new URL(checkout.url)
   if (checkout.method !== 'POST' || action.protocol !== 'https:' ||
       !['www.payfast.co.za', 'sandbox.payfast.co.za'].includes(action.host) ||
@@ -60,7 +60,7 @@ export function BusinessBilling({ store, page, client, close }) {
       })}</p>}
       {data.sandbox && offer && <p className="notice">Payfast sandbox checkout uses test payments.</p>}
       {data.status === 'PENDING' && <p>Check this status after completing Payfast checkout. Contact Mzansi support if you closed checkout or the payment remains pending.</p>}
-      {!offer && data.status === 'FREE' && <p>{store.status === 'ACTIVE' ? 'No paid plan is available for this business yet.' : 'Paid plans appear here when your business is published and billing is available.'}</p>}
+      {!offer && data.status === 'FREE' && <p>{store.status === 'ACTIVE' ? 'No paid plan is available for this business yet.' : 'Paid plans are available after submitting your application when Payfast billing is enabled.'}</p>}
       {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit('ENROL') }}>
         {offers.length > 1 && <label>Monthly plan<select value={offer.code} onChange={event => {
           setSelectedPlan(event.target.value); setConfirmed(false)
