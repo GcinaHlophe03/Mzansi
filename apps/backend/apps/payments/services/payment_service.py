@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.db import transaction
 
@@ -16,25 +18,26 @@ from apps.payments.providers.fake import (
 from apps.payments.providers.payfast import PayfastGateway
 
 
-def get_gateway(
-    provider,
-):
+logger = logging.getLogger(__name__)
+
+
+def get_gateway(provider):
     if provider == "FAKE" and settings.ALLOW_FAKE_PAYMENTS:
         return FakePaymentGateway()
-    if provider == "PAYFAST" and all((
-        settings.PAYFAST_ENABLED,
-        settings.PAYFAST_MERCHANT_ID,
-        settings.PAYFAST_MERCHANT_KEY,
-        settings.PAYFAST_PASSPHRASE,
-        settings.PUBLIC_API_URL.startswith("https://"),
-        settings.WEB_URL.startswith("https://"),
-    )):
-        return PayfastGateway()
+    if provider == "PAYFAST" and settings.PAYFAST_ENABLED:
+        checks = {
+            "PAYFAST_MERCHANT_ID": bool(settings.PAYFAST_MERCHANT_ID),
+            "PAYFAST_MERCHANT_KEY": bool(settings.PAYFAST_MERCHANT_KEY),
+            "PAYFAST_PASSPHRASE": bool(settings.PAYFAST_PASSPHRASE),
+            "PUBLIC_API_URL": settings.PUBLIC_API_URL.startswith("https://"),
+            "WEB_URL": settings.WEB_URL.startswith("https://"),
+        }
+        missing = [name for name, configured in checks.items() if not configured]
+        if not missing:
+            return PayfastGateway()
+        logger.warning("Payfast configuration incomplete. Check: %s", ", ".join(missing))
 
-    raise ValueError(
-        f"Payment provider unavailable: "
-        f"{provider}"
-    )
+    raise ValueError(f"Payment provider unavailable: {provider}")
 
 
 @transaction.atomic

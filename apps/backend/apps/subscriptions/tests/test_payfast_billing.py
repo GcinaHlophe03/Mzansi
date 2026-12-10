@@ -56,10 +56,14 @@ class PayfastBusinessBillingTests(TestCase):
     def test_onboarding_offers_and_checkout_before_publication(self, confirm):
         plans = self.client.get("/api/v1/directory/business-plans/")
         self.assertEqual(plans.data["availability"], "AVAILABLE")
-        with override_settings(PAYFAST_PASSPHRASE=""):
-            unavailable = self.client.get("/api/v1/directory/business-plans/").data
+        with override_settings(PAYFAST_PASSPHRASE="", WEB_URL="http://web.example.test"):
+            with self.assertLogs("apps.payments.services.payment_service", level="WARNING") as logs:
+                unavailable = self.client.get("/api/v1/directory/business-plans/").data
             self.assertEqual(unavailable["availability"], "PAYFAST_CONFIGURATION_INCOMPLETE")
             self.assertEqual(unavailable["offers"], [])
+            self.assertIn("Payfast configuration incomplete. Check: PAYFAST_PASSPHRASE, WEB_URL", logs.output[0])
+            self.assertNotIn("sandbox-key", logs.output[0])
+            self.assertNotIn("web.example.test", logs.output[0])
         with override_settings(PAYFAST_BUSINESS_PLAN_CODE="UNKNOWN"):
             unavailable = self.client.get("/api/v1/directory/business-plans/").data
             self.assertEqual(unavailable["availability"], "NO_ELIGIBLE_PLANS")
