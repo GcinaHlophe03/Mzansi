@@ -1074,20 +1074,49 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
     {store && <BusinessLocation store={store}/>}
     {store && <PublicHours page={hours}/>}
     {store && <PublicListings slug={store.slug} wishlist={wishlist} toggleWishlist={toggleWishlist}/>}
-    {store && <BusinessReviews slug={store.slug}/>}
+    {store && <BusinessReviews slug={store.slug} client={reportClient} signIn={reportSignIn}/>}
     {store && <BusinessReport slug={store.slug} client={reportClient} signIn={reportSignIn}/>}
   </section>
 }
 
-function BusinessReviews({ slug }) {
-  const page = usePage('/directory/stores/' + encodeURIComponent(slug) + '/reviews/', request)
+function BusinessReviews({ slug, client, signIn }) {
+  const path = '/directory/stores/' + encodeURIComponent(slug) + '/reviews/'
+  const page = usePage(path, request)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || submitted) return
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    setBusy(true)
+    setError('')
+    try {
+      await client(path, { method: 'POST', body: { ...values, rating: Number(values.rating) } })
+      setSubmitted(true)
+      page.retry()
+    } catch (failure) { setError(failure.message) } finally { setBusy(false) }
+  }
   return <section className="directory business-reviews">
-    <h2>Verified reviews</h2>
+    <h2>Business reviews</h2>
+    {submitted ? <p role="status">Your review was published.</p> : client ?
+      <form className="business-editor review-form" onSubmit={submit}>
+        <h3>Write a review</h3>
+        <label>Rating<select name="rating" required defaultValue="">
+          <option value="" disabled>Select a rating</option>
+          {[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} out of 5</option>)}
+        </select></label>
+        <label>Title (optional)<input name="title" maxLength={120}/></label>
+        <label>Review<textarea name="body" required rows={4} maxLength={2000}/></label>
+        <button className="button dark" disabled={busy}>{busy ? 'Submitting…' : 'Post review'}</button>
+        {error && <p role="alert">{error}</p>}
+      </form> : <button type="button" className="button outline" onClick={signIn}>Sign in to write a review</button>}
     {page.error && <p role="alert">Reviews are unavailable. <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!page.data && !page.error && <p role="status">Loading reviews…</p>}
-    {page.data?.count === 0 && <p>This business has no verified reviews yet.</p>}
+    {page.data?.count === 0 && <p>This business has no reviews yet.</p>}
     {page.data?.results.map(review => <article className="business-editor" key={review.id}>
-      <h3>{review.title || review.item}</h3><p>{review.rating} out of 5 · {review.item}</p>
+      <h3>{review.title || review.item || 'Business review'}</h3>
+      <p>{review.rating} out of 5{review.item && ' · ' + review.item}{review.is_verified_transaction && ' · Verified purchase'}</p>
       {review.body && <p>{review.body}</p>}
       <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-ZA')}</time>
     </article>)}

@@ -111,9 +111,8 @@ def apply_moderation_action(
             ]
         )
 
-        rebuild_rating_summary(
-            offering=review.offering
-        )
+        if review.offering_id:
+            rebuild_rating_summary(offering=review.offering)
 
     elif action_type == (
         ModerationAction

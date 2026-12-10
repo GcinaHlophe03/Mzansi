@@ -95,6 +95,7 @@ REST_FRAMEWORK = {
         "directory_listing": "60/hour",
         "directory_event": "120/minute",
         "directory_report": "10/hour",
+        "directory_review": "10/hour",
         "directory_support": "60/minute",
         "login": "20/minute",
         "refresh": "60/minute",

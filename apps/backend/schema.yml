@@ -2306,6 +2306,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublishedReviewList'
           description: ''
+    post:
+      operationId: v1_directory_stores_reviews_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectoryReviewInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectoryReviewInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectoryReviewInput'
+        required: true
+      security:
+      - clerkBearer: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedReview'
+          description: ''
   /api/v1/directory/wishlist/:
     get:
       operationId: v1_directory_wishlist_list
@@ -4799,6 +4831,23 @@ components:
           maxLength: 1000
       required:
       - decision
+    DirectoryReviewInput:
+      type: object
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        title:
+          type: string
+          default: ''
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 2000
+      required:
+      - body
+      - rating
     DirectoryReviewStateEnum:
       enum:
       - DRAFT
@@ -6935,6 +6984,7 @@ components:
         item:
           type: string
           readOnly: true
+          nullable: true
         rating:
           type: integer
           readOnly: true
@@ -6948,10 +6998,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        is_verified_transaction:
+          type: boolean
+          readOnly: true
       required:
       - body
       - created_at
       - id
+      - is_verified_transaction
       - item
       - rating
       - title

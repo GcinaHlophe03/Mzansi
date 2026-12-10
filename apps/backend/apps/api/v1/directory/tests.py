@@ -28,6 +28,27 @@ class DirectoryTests(TestCase):
         self.store.save()
         self.client = APIClient()
 
+    def test_directory_reviews_can_be_posted_without_checkout(self):
+        path = f"/api/v1/directory/stores/{self.store.slug}/reviews/"
+        data = {"rating": 5, "body": "Helpful service."}
+        self.assertIn(self.client.post(path, data).status_code, [401, 403])
+
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.post(path, data).status_code, 403)
+
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.post(path, {**data, "rating": 6}).status_code, 400)
+        result = self.client.post(path, {**data, "is_verified_transaction": True})
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertFalse(result.data["is_verified_transaction"])
+        self.assertIsNone(result.data["item"])
+        self.assertEqual(self.client.post(path, data).status_code, 400)
+
+        self.client.force_authenticate(None)
+        reviews = self.client.get(path).data["results"]
+        self.assertEqual([review["body"] for review in reviews], [data["body"]])
+        self.assertNotIn("reviewer", reviews[0])
+
     def test_opening_hours_and_whatsapp_are_owner_managed_and_public_only_for_published_stores(self):
         owner_profile = f"/api/v1/directory/my-businesses/{self.store.pk}/"
         owner_hours = owner_profile + "hours/"
