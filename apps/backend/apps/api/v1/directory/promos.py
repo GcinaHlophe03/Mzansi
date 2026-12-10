@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -50,7 +50,7 @@ class PublicPromotions(generics.ListAPIView):
         if slug:
             store = get_object_or_404(public_stores(), slug=slug)
             return promos.filter(store=store)
-        return promos.filter(Q(homepage_rank__isnull=False) | Q(managed_by_staff=False)).order_by(
+        return promos.order_by(
             F("homepage_rank").asc(nulls_last=True), "-created_at", "pk",
         )
 

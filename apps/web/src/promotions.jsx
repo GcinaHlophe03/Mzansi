@@ -69,12 +69,13 @@ export function PromotionEditor({ path, client, staff = false, page }) {
     <div className="section-heading"><h2>{staff ? 'Homepage promotions' : 'Promotions'}</h2>
       <button className="button outline" type="button" disabled={busy} onClick={() => open({})}>New promotion</button>
     </div>
-    {staff && <p>Active business promotions appear automatically. Enter a homepage order to move one ahead of unranked promotions. A promotion created by staff appears on the homepage when you give it an order.</p>}
+    {staff ? <p>Visible promotions on published businesses appear on the homepage during their scheduled dates. Enter a homepage order to place one ahead of unranked promotions.</p> :
+      <p>Turn on Show promotion to display it on your published profile and the homepage during its scheduled dates. Your plan must include promotions.</p>}
     {page.error && <p role="alert">{page.error}</p>}
     {!page.data && !page.error && <p role="status">Loading promotions…</p>}
     {page.data?.count === 0 && <p>No promotions yet.</p>}
     {page.data?.results.map(promo => <div className="owner-row" key={promo.id}>
-      <div><strong>{promo.title}</strong>{staff && <p>{promo.business} · {promo.homepage_rank === null ? (promo.managed_by_staff ? 'Profile only' : 'Automatic homepage placement') : 'Homepage order ' + promo.homepage_rank}</p>}</div>
+      <div><strong>{promo.title}</strong>{staff && <p>{promo.business} · {promo.homepage_rank === null ? 'Automatic homepage placement' : 'Homepage order ' + promo.homepage_rank}</p>}</div>
       <button className="button outline" type="button" onClick={() => open(promo)} disabled={busy}>Edit promotion</button>
     </div>)}
     {page.data?.next && <button className="button outline" type="button" onClick={page.loadMore} disabled={page.more}>More promotions</button>}

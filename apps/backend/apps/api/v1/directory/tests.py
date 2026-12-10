@@ -340,7 +340,7 @@ class DirectoryTests(TestCase):
             "business": self.store.slug, "title": "Staff pick", "is_visible": True,
         }, format="json")
         self.assertEqual(staff_promo.status_code, 201, staff_promo.data)
-        self.assertEqual(self.client.get(promotions).data["count"], 1)
+        self.assertEqual(self.client.get(promotions).data["count"], 2)
         self.assertEqual(self.client.patch(
             staff_promos + str(staff_promo.data["id"]) + "/", {"homepage_rank": 0}, format="json",
         ).status_code, 200)

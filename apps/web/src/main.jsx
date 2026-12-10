@@ -21,13 +21,17 @@ import { useSession } from './session'
 import { usePage } from './use-page'
 import './style.css'
 
-const categoryPhotos = new Set([
+const categoryPhotos = [
   'food-dining', 'home-services', 'beauty-wellness', 'automotive', 'technology',
   'health', 'fashion-retail', 'education', 'professional-services',
-])
+  'construction-trades', 'property', 'events-entertainment', 'travel-hospitality',
+  'transport-logistics', 'arts-creative', 'agriculture-food-supply', 'pets-animals',
+  'sport-fitness', 'community-nonprofits', 'manufacturing-wholesale',
+]
 
 function categoryPhoto(slug) {
-  return categoryPhotos.has(slug) ? '/categories/' + slug + '.webp' : '/directory-hero.webp'
+  const group = categoryPhotos.find(root => slug === root || slug?.startsWith(root + '-'))
+  return '/categories/' + (group || 'local-business') + '.webp'
 }
 
 function DirectoryImage({ src, alternative, fallback, alt = '', lazy = true }) {
@@ -314,7 +318,6 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
   }
   return <>
     {!browse && <>
-      <PromotionCarousel page={promotions} home/>
       <section className="directory-hero">
         <span className="eyebrow"><MapPin size={15}/> SOUTH AFRICA</span>
         <h1>Discover local businesses</h1>
@@ -324,7 +327,14 @@ function Discover({ onFavorite, saved, browse, category, filters, categories }) 
           <button className="button coral">Search <ArrowRight size={17}/></button>
         </form>
         <div className="workspace-actions hero-links"><NearbyBusinesses search={input.trim()}/>
-          <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a></div>
+          <a className="list-business-link" href="/dashboard/business/">List your business <ArrowRight size={16}/></a>
+          <a className="list-business-link" href="#home-promotions" onClick={event => { event.preventDefault(); document.getElementById('home-promotions')?.focus() }}>Promotions <ArrowDown size={16}/></a></div>
+      </section>
+      <section id="home-promotions" className="directory homepage-promotions" tabIndex={-1} aria-labelledby="home-promotions-heading">
+        <h2 id="home-promotions-heading">Business promotions</h2>
+        <PromotionCarousel page={promotions} home/>
+        {!promotions.data && !promotions.error && <p role="status">Loading promotions…</p>}
+        {promotions.data?.count === 0 && <p>No active business promotions right now.</p>}
       </section>
       <Categories page={categories} compact/>
       <section className="city-links" aria-label="Browse businesses by city">
@@ -477,6 +487,10 @@ function BusinessWorkspace({ client, categories, summary }) {
       </nav>
     </aside>}
     <div className="business-workspace">
+    <div className="workspace-actions business-workspace-actions">
+      <button className="button dark" type="button" onClick={() => open(null)}>Add business</button>
+      <a className="button outline" href="/#messages"><MessageCircle size={17}/> Open inbox</a>
+    </div>
     {(!tool || tool.panel === 'businesses') && <section className="workspace-overview"><SummaryCards cards={[
       ['Live stores', summary.data?.live], ['Drafts', summary.data?.drafts],
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
@@ -485,9 +499,7 @@ function BusinessWorkspace({ client, categories, summary }) {
     {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from Payfast. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <section className="workspace-businesses">
-    <div className="section-heading"><p>Manage your directory profiles and business photos.</p>
-      <div className="workspace-actions"><a className="button outline" href="/#messages"><MessageCircle size={17}/> Open inbox</a><button className="button dark" onClick={() => open(null)}>Add business</button></div>
-    </div>
+    <p>Manage your directory profiles and business photos.</p>
     {message && <p className="notice" role="status">{message}</p>}
     {businesses.error && <p className="notice" role="alert">{businesses.error} <button className="text-link" onClick={businesses.retry}>Try again</button></p>}
     {!businesses.data && !businesses.error && <p role="status">Loading your businesses…</p>}
@@ -1039,6 +1051,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
         </div>
         {store.description && <p className="description">{store.description}</p>}
         <div className="actions">
+          {(store.has_promotions || hasPromotions) && <button className="button outline" type="button" onClick={() => promotionSection.current?.focus()}>Promotions <ArrowDown size={16}/></button>}
           <button className="button coral" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await onChat(store) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><MessageCircle size={18}/> Message business</button>
           {/^\+[1-9][0-9]{7,14}$/.test(store.whatsapp_number) && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'whatsapp')} href={'https://wa.me/' + store.whatsapp_number.slice(1)} rel="noopener noreferrer" target="_blank">WhatsApp</a>}
           {store.support_phone && <a className="button outline" onClick={() => trackBusinessContact(store.slug, 'phone')} href={'tel:' + store.support_phone.replace(/[^+\d]/g, '')}><Phone size={17}/> Call</a>}
@@ -1048,7 +1061,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
         {error && <p className="notice" role="alert">{error}</p>}
       </div>
     </article>}
-    {store && (hasPromotions || requestedPromotions || promotions.error) &&
+    {store && (store.has_promotions || hasPromotions || requestedPromotions || promotions.error) &&
       <section className="business-promotions" ref={promotionSection} tabIndex={-1} aria-labelledby="business-promotions-heading">
         <h2 id="business-promotions-heading">Promotions</h2>
         <PromotionCarousel page={promotions}/>

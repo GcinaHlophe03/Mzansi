@@ -427,3 +427,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
 .business-promotions { margin-block: 24px; scroll-margin-top: 20px; }
 .business-promotions > h2 { margin-bottom: 10px; }
 .business-profile .business-promotions .promotion-carousel { margin-top: 0; }
+
+.business-workspace-actions { margin-bottom: 16px; }
+.homepage-promotions { scroll-margin-top: 20px; }
+.homepage-promotions > h2 { margin-bottom: 12px; }
