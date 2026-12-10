@@ -20,6 +20,7 @@ class PublicStoreSerializer(
     category = serializers.SlugField(source="category.slug", read_only=True, allow_null=True)
 
     directory_path = serializers.SerializerMethodField()
+    has_promotions = serializers.BooleanField(read_only=True, default=False)
 
     @extend_schema_field(str)
     def get_directory_path(self, store):
@@ -43,6 +44,7 @@ class PublicStoreSerializer(
             "slug",
             "category",
             "directory_path",
+            "has_promotions",
             "directory_type",
             "short_description",
             "description",

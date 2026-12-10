@@ -8,6 +8,10 @@ function saDateInput(value) {
   return new Date(time).toISOString().slice(0, 16)
 }
 
+export function promotionLink(store) {
+  return store.directory_path + '?section=promotions'
+}
+
 export function PromotionCarousel({ page, home = false }) {
   const slides = page.data?.results || []
   const [position, setPosition] = useState(0)
@@ -19,6 +23,7 @@ export function PromotionCarousel({ page, home = false }) {
     const timer = setInterval(() => setPosition(index => (index + 1) % slides.length), 6500)
     return () => clearInterval(timer)
   }, [paused, hovered, focused, slides.length, home])
+  if (page.error) return <p role="alert" className="notice">Promotions could not load. <button type="button" className="text-link" onClick={page.retry}>Try again</button></p>
   if (!slides.length) return null
   const current = slides[position % slides.length]
   const image = current.store.banner || current.store.logo
@@ -27,9 +32,10 @@ export function PromotionCarousel({ page, home = false }) {
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
     {image && <img src={image} alt="" className="promotion-backdrop"/>}
     <div className="promotion-slide">
+      <span className="promotion-label">Promotions</span>
       <p>{current.store.name}</p><h2>{current.title}</h2>
       {current.description && <p>{current.description}</p>}
-      {home && <a className="button coral" href={current.store.directory_path}>View business</a>}
+      {home && <a className="button coral" href={promotionLink(current.store)}>See business promotions</a>}
     </div>
     {slides.length > 1 && <div className="promotion-controls">
       <button className="button outline" type="button" onClick={() => setPosition(index => (index + slides.length - 1) % slides.length)}>Previous</button>
@@ -63,12 +69,12 @@ export function PromotionEditor({ path, client, staff = false, page }) {
     <div className="section-heading"><h2>{staff ? 'Homepage promotions' : 'Promotions'}</h2>
       <button className="button outline" type="button" disabled={busy} onClick={() => open({})}>New promotion</button>
     </div>
-    {staff && <p>Enter a homepage order to show a visible promotion in the carousel. Lower numbers appear first.</p>}
+    {staff && <p>Active business promotions appear automatically. Enter a homepage order to move one ahead of unranked promotions. A promotion created by staff appears on the homepage when you give it an order.</p>}
     {page.error && <p role="alert">{page.error}</p>}
     {!page.data && !page.error && <p role="status">Loading promotions…</p>}
     {page.data?.count === 0 && <p>No promotions yet.</p>}
     {page.data?.results.map(promo => <div className="owner-row" key={promo.id}>
-      <div><strong>{promo.title}</strong>{staff && <p>{promo.business} · {promo.homepage_rank === null ? 'Profile only' : 'Homepage order ' + promo.homepage_rank}</p>}</div>
+      <div><strong>{promo.title}</strong>{staff && <p>{promo.business} · {promo.homepage_rank === null ? (promo.managed_by_staff ? 'Profile only' : 'Automatic homepage placement') : 'Homepage order ' + promo.homepage_rank}</p>}</div>
       <button className="button outline" type="button" onClick={() => open(promo)} disabled={busy}>Edit promotion</button>
     </div>)}
     {page.data?.next && <button className="button outline" type="button" onClick={page.loadMore} disabled={page.more}>More promotions</button>}

@@ -1,16 +1,14 @@
 from django.db import transaction
-from django.db.models import Exists, Q
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.stores.api.serializers import PublicStoreSerializer
-from apps.stores.api.views import public_stores
+from apps.stores.api.views import active_directory_promotions, public_stores
 from apps.stores.models import DirectoryPromotion, Store
 from apps.subscriptions.constants import FeatureKeys
 from apps.subscriptions.exceptions import PlanLimitNotConfigured
-from apps.subscriptions.selectors.subscription_selectors import current_feature_assignments
 from apps.subscriptions.services.entitlement_service import get_limit_value, has_feature
 
 from .dashboard import StaffDirectoryPermission
@@ -39,29 +37,22 @@ class PublicPromotionSerializer(PromotionEditorSerializer):
         read_only_fields = fields
 
 
-def published_promotions():
-    now = timezone.now()
-    entitled = current_feature_assignments(FeatureKeys.CUSTOM_PROMOTIONS, "store__vendor_id")
-    return DirectoryPromotion.objects.filter(
-        Q(managed_by_staff=True) | Exists(entitled), is_visible=True, store__in=public_stores().order_by(),
-    ).filter(
-        Q(starts_at__isnull=True) | Q(starts_at__lte=now),
-        Q(ends_at__isnull=True) | Q(ends_at__gt=now),
-    ).select_related("store__vendor", "store__category__parent")
-
-
 class PublicPromotions(generics.ListAPIView):
     queryset = DirectoryPromotion.objects.none()
     permission_classes = [permissions.AllowAny]
     serializer_class = PublicPromotionSerializer
 
     def get_queryset(self):
-        promos = published_promotions()
+        promos = active_directory_promotions().filter(
+            store__in=public_stores().order_by(),
+        ).select_related("store__vendor", "store__category__parent")
         slug = self.kwargs.get("slug")
         if slug:
             store = get_object_or_404(public_stores(), slug=slug)
             return promos.filter(store=store)
-        return promos.filter(homepage_rank__isnull=False).order_by("homepage_rank", "-created_at", "pk")
+        return promos.filter(Q(homepage_rank__isnull=False) | Q(managed_by_staff=False)).order_by(
+            F("homepage_rank").asc(nulls_last=True), "-created_at", "pk",
+        )
 
 
 class OwnerPromotionMixin:
@@ -105,8 +96,8 @@ class StaffPromotionSerializer(PromotionEditorSerializer):
     business = serializers.SlugRelatedField(source="store", slug_field="slug", queryset=public_stores())
 
     class Meta(PromotionEditorSerializer.Meta):
-        fields = PromotionEditorSerializer.Meta.fields + ["business", "homepage_rank"]
-        read_only_fields = ["id"]
+        fields = PromotionEditorSerializer.Meta.fields + ["business", "homepage_rank", "managed_by_staff"]
+        read_only_fields = ["id", "managed_by_staff"]
 
     def validate_business(self, store):
         if self.instance and self.instance.store_id != store.pk:

@@ -6521,6 +6521,9 @@ components:
           maximum: 2147483647
           minimum: 0
           nullable: true
+        managed_by_staff:
+          type: boolean
+          readOnly: true
     PaymentProviderEnum:
       enum:
       - FAKE
@@ -6840,6 +6843,10 @@ components:
         directory_path:
           type: string
           readOnly: true
+        has_promotions:
+          type: boolean
+          readOnly: true
+          default: false
         directory_type:
           oneOf:
           - $ref: '#/components/schemas/DirectoryTypeEnum'
@@ -6896,6 +6903,7 @@ components:
       required:
       - category
       - directory_path
+      - has_promotions
       - id
       - name
       - slug
@@ -7995,9 +8003,13 @@ components:
           maximum: 2147483647
           minimum: 0
           nullable: true
+        managed_by_staff:
+          type: boolean
+          readOnly: true
       required:
       - business
       - id
+      - managed_by_staff
       - title
     StaffReportDecision:
       type: object

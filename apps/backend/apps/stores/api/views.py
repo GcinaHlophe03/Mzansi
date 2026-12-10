@@ -1,6 +1,7 @@
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.db import connection
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.db.models import Avg, Case, Exists, F, IntegerField, OuterRef, Q, Subquery, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
@@ -19,7 +20,7 @@ from apps.reviews.models import Review
 from apps.stores.api.serializers import (
     PublicStoreSerializer,
 )
-from apps.stores.models import Store, directory_search_vector
+from apps.stores.models import DirectoryPromotion, Store, directory_search_vector
 from apps.subscriptions.constants import FeatureKeys
 from apps.subscriptions.selectors.subscription_selectors import current_feature_assignments
 from apps.vendors.models import Vendor
@@ -37,6 +38,17 @@ def public_stores():
             Store.DirectoryReviewState.CHANGES,
         ],
     ).select_related("vendor", "category__parent").order_by("name", "pk")
+
+
+def active_directory_promotions():
+    now = timezone.now()
+    eligible = current_feature_assignments(FeatureKeys.CUSTOM_PROMOTIONS, "store__vendor_id")
+    return DirectoryPromotion.objects.filter(
+        Q(managed_by_staff=True) | Exists(eligible),
+        Q(starts_at__isnull=True) | Q(starts_at__lte=now),
+        Q(ends_at__isnull=True) | Q(ends_at__gt=now),
+        is_visible=True,
+    )
 
 
 def premium_stores(stores=None):
@@ -100,7 +112,9 @@ class PublicStoreViewSet(
         return Response(self.get_serializer(store).data)
 
     def get_queryset(self):
-        stores = public_stores()
+        stores = public_stores().annotate(has_promotions=Exists(
+            active_directory_promotions().filter(store_id=OuterRef("pk")),
+        ))
         if self.action != "list":
             return stores
         for field in ("province", "city"):

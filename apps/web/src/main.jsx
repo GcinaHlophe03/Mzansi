@@ -12,7 +12,7 @@ import { RegistrationTerms } from './registration-terms'
 import { BusinessLocation } from './business-location'
 import { AccountForm } from './account'
 import { SupportThread } from './support'
-import { PromotionCarousel, PromotionEditor } from './promotions'
+import { PromotionCarousel, PromotionEditor, promotionLink } from './promotions'
 import { ImageCrop } from './image-crop'
 import { closestCity, directoryCities } from './places'
 import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Grid2X2, ImagePlus, CircleUserRound, Compass, Heart, LogOut, Mail, MapPin, Menu, MessageCircle, Phone, Search, Send, Settings, ShieldCheck, Store, X } from 'lucide-react'
@@ -975,6 +975,7 @@ function StoreCard({ store, saved, onFavorite }) {
   return <article className="card">
     <a className="card-image" href={businessLink(store)}><DirectoryImage src={store.banner} alternative={store.logo} fallback={categoryPhoto(store.category)}/></a>
     <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
+    {store.has_promotions && <a className="card-promotions" href={promotionLink(store)} aria-label={'See promotions from ' + store.name}>Promotions <ArrowRight size={15} aria-hidden="true"/></a>}
     <a className="card-copy" href={businessLink(store)}><div><h3>{store.name}</h3><p>{store.short_description || store.vendor_name}</p></div><ArrowRight size={20}/></a>
   </article>
 }
@@ -1015,6 +1016,14 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const store = page.data
+  const promotionSection = useRef(null)
+  const requestedPromotions = new URLSearchParams(window.location.search).get('section') === 'promotions'
+  const hasPromotions = Boolean(promotions.data?.results.length)
+  const canFocusPromotions = Boolean(store && (promotions.data || promotions.error))
+  useEffect(() => {
+    if (requestedPromotions && canFocusPromotions) promotionSection.current?.focus()
+  }, [requestedPromotions, canFocusPromotions])
+
   return <section className="inner-page business-profile">
     <a className="text-link" href="/"><ArrowLeft size={18}/> All businesses</a>
     {page.errorStatus === 404 ? <p className="notice" role="alert">This business listing is unavailable.</p> : page.error &&
@@ -1039,7 +1048,14 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
         {error && <p className="notice" role="alert">{error}</p>}
       </div>
     </article>}
-    {store && <PromotionCarousel page={promotions}/>}
+    {store && (hasPromotions || requestedPromotions || promotions.error) &&
+      <section className="business-promotions" ref={promotionSection} tabIndex={-1} aria-labelledby="business-promotions-heading">
+        <h2 id="business-promotions-heading">Promotions</h2>
+        <PromotionCarousel page={promotions}/>
+        {!promotions.data && !promotions.error && <p role="status">Loading promotions…</p>}
+        {promotions.data && !hasPromotions && <p>This business has no active promotions.</p>}
+        {promotions.data?.next && <button className="button outline" onClick={promotions.loadMore} disabled={promotions.more}>Load more promotions</button>}
+      </section>}
     {store && <BusinessLocation store={store}/>}
     {store && <PublicHours page={hours}/>}
     {store && <PublicListings slug={store.slug} wishlist={wishlist} toggleWishlist={toggleWishlist}/>}

@@ -420,3 +420,10 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
   .with-sidebar:not([data-view="overview"]) .workspace-overview,
   .with-sidebar:not([data-view="businesses"]) .workspace-businesses { display: none; }
 }
+
+.card-promotions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; background: var(--green); color: white; font-size: .85rem; font-weight: 700; }
+.card-promotions:hover { text-decoration: underline; }
+.promotion-label { color: #fff; font-weight: 700; }
+.business-promotions { margin-block: 24px; scroll-margin-top: 20px; }
+.business-promotions > h2 { margin-bottom: 10px; }
+.business-profile .business-promotions .promotion-carousel { margin-top: 0; }

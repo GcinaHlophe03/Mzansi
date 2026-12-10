@@ -323,7 +323,9 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.get(owner_base + "team/").data["results"][0]["email"], self.owner.email)
         promo = self.client.post(owner_base + "promotions/", {"title": "Summer sale", "homepage_rank": 1}, format="json")
         self.assertEqual(promo.status_code, 201, promo.data)
-        self.assertEqual(self.client.get(promotions).data["count"], 0)
+        self.assertEqual(self.client.get(promotions).data["count"], 1)
+        self.assertTrue(self.client.get("/api/v1/stores/").data["results"][0]["has_promotions"])
+        self.assertEqual(self.client.get(f"/api/v1/directory/stores/{self.store.slug}/promotions/").data["count"], 1)
         product = self.client.post(owner_base + "listings/", {
             "name": "Test product", "listing_type": "PRODUCT", "price_type": "QUOTE", "stock_quantity": 8,
         }, format="json")
@@ -334,9 +336,17 @@ class DirectoryTests(TestCase):
 
         self.client.force_authenticate(User.objects.create_superuser(email="promo-staff@example.test", password="Promo-test-123!"))
         self.assertEqual(self.client.patch(placement + str(self.store.pk) + "/", {"feature_priority": 2}).status_code, 200)
-        self.assertEqual(self.client.patch(staff_promos + str(promo.data["id"]) + "/", {"homepage_rank": 1}).status_code, 200)
+        staff_promo = self.client.post(staff_promos, {
+            "business": self.store.slug, "title": "Staff pick", "is_visible": True,
+        }, format="json")
+        self.assertEqual(staff_promo.status_code, 201, staff_promo.data)
+        self.assertEqual(self.client.get(promotions).data["count"], 1)
+        self.assertEqual(self.client.patch(
+            staff_promos + str(staff_promo.data["id"]) + "/", {"homepage_rank": 0}, format="json",
+        ).status_code, 200)
         self.client.force_authenticate(None)
-        self.assertEqual(self.client.get(promotions).data["results"][0]["title"], "Summer sale")
+        self.assertEqual([row["title"] for row in self.client.get(promotions).data["results"]],
+                         ["Staff pick", "Summer sale"])
         self.assertEqual(self.client.get("/api/v1/stores/", {"featured": 1}).data["count"], 0)
         self.assertEqual(self.client.get("/api/v1/stores/", {"premium": 1}).data["count"], 1)
 
