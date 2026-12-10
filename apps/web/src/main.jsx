@@ -1074,8 +1074,10 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
         {promotions.data && !hasPromotions && <p>This business has no active promotions.</p>}
         {promotions.data?.next && <button className="button outline" onClick={promotions.loadMore} disabled={promotions.more}>Load more promotions</button>}
       </section>}
-    {store && <BusinessLocation store={store}/>}
-    {store && <PublicHours page={hours}/>}
+    {store && <div className="business-visit">
+      <BusinessLocation store={store}/>
+      <PublicHours page={hours}/>
+    </div>}
     {store && <PublicListings slug={store.slug} wishlist={wishlist} toggleWishlist={toggleWishlist}/>}
     {store && <BusinessReviews slug={store.slug} client={reportClient} signIn={reportSignIn}/>}
     {store && <BusinessReport slug={store.slug} client={reportClient} signIn={reportSignIn}/>}

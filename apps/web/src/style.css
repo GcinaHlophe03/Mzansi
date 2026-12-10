@@ -402,7 +402,10 @@ footer { border-top: 1px solid var(--line); padding: 16px 0; }
   .premium-track { grid-auto-columns: min(83%, 325px); }
 }
 
-.business-map { display: grid; gap: 10px; margin-block: 24px; }
+.business-visit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: 16px 28px; margin-block: 24px; }
+.business-visit:empty { display: none; }
+.business-visit .profile-hours { min-width: 0; margin: 0; }
+.business-map { display: grid; min-width: 0; gap: 10px; }
 .business-map address { font-style: normal; overflow-wrap: anywhere; }
 .business-map .button { white-space: normal; }
 .map-preview { width: min(100%, 420px); height: 210px; border: 1px solid var(--line); border-radius: 10px; }
