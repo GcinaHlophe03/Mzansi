@@ -1,5 +1,5 @@
 {
   "version": 1,
   "include": ["/*"],
-  "exclude": ["/assets/*", "/categories/*", "/directory-hero.webp", "/index.html"]
+  "exclude": ["/assets/*", "/categories/*", "/directory-hero.webp", "/index.html", "/favicon.png"]
 }
