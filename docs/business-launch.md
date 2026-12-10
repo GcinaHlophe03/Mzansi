@@ -5,7 +5,7 @@ The directory accepts free business applications. An owner registers, verifies t
 ## Publish the directory
 
 1. In Render, deploy the latest `staging` commit and confirm `python manage.py migrate --noinput` runs. The Free plan can run migrations in the existing start command before Gunicorn.
-2. In Cloudflare Pages, deploy the same commit. Confirm that `VITE_API_BASE_URL` points to the Render API with the `/api/v1` suffix. Verify `VITE_SUPPORT_EMAIL` and `VITE_CLERK_PUBLISHABLE_KEY`. Confirm that the deployed Django service uses the matching Clerk instance.
+2. In Cloudflare Pages, deploy the same commit. Confirm that `VITE_API_BASE_URL` points to the Render API with the `/api/v1` suffix. Verify `VITE_CLERK_PUBLISHABLE_KEY`. Confirm that the deployed Django service uses the matching Clerk instance.
 3. From a private browser window, register a new test owner at `/dashboard/business/`, confirm the email, sign in and submit a complete business with a logo. Approve it in `/dashboard/admin/`. Open the public profile in a second browser and verify contact links and the listing photo. If a live identity or upload step fails, resolve it before sending prospects to that flow.
 
 ## Configure Payfast monthly billing on Render
@@ -53,7 +53,7 @@ For a failed verification upload, use **Render → your backend web service → 
 
 The staff ledger requires permission to view payment webhook events. It reports confirmed subscription charges by South African calendar month. Use the mode selector to inspect sandbox history. Gross subscription charges are before provider fees, refunds and bank payouts. Reconcile those in Payfast.
 
-Set `VITE_SUPPORT_EMAIL` in Cloudflare Pages to the public business inbox you want customers to use. Set up a verified sender separately if the application will send email through an email provider.
+The Contact page lists `g14264246@gmail.com` as the public business inbox. Set up a verified sender separately if the application will send email through an email provider.
 
 ## Switch sandbox billing to live
 
@@ -84,7 +84,7 @@ Use the Render service that the public Cloudflare Pages site already calls. Keep
 
 ## Check private messaging after deployment
 
-Apply Render migrations to add **Test business** to the six named launch listings while retaining their URLs. In Cloudflare Pages, update an existing `VITE_SUPPORT_EMAIL` override to `g14264246@gmail.com` before building.
+Apply Render migrations to add **Test business** to the six named launch listings while retaining their URLs.
 
 Use separate customer and owner accounts to verify that each can send and download one image per chat message. Test a business support thread with an authorized staff account as well. Images are limited to 10 MB on upload and converted to WebP with source metadata removed. The backend serves downloads from the private object bucket after authorizing the thread. Keep public access disabled on that bucket.
 

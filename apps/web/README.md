@@ -54,7 +54,7 @@ The site uses its own email/password and verification-code forms on top of Clerk
 - Business profile links follow `/province/city/category/subcategory/business/` when all fields are available. Profiles without a subcategory use a shorter link. Existing hash-based profile links still work. Keep the static host's single-page fallback enabled.
 - Owners can add product and service listings, choose fixed pricing, starting prices or quotes, upload a photo, and hide listings. These are directory entries with ZAR prices and no purchase action.
 - The **Submit for review** action puts a complete profile in Django admin's store queue. Staff open the application in the web admin dashboard and can approve and publish it, request changes, or reject it. Owners see review notes and can resubmit when changes were requested. Private verification documents and payout setup remain separate.
-- Privacy, terms, listing rules, and contact pages are in the footer. Set `VITE_SUPPORT_EMAIL` in Pages and review the legal copy against your operator identity, records retention, and POPIA processes before public launch.
+- Privacy, terms, listing rules, and contact pages are in the footer. Review the legal copy against your operator identity, records retention, and POPIA processes before public launch.
 
 ### Adding items through Django admin
 

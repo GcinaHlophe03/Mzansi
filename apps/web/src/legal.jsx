@@ -47,10 +47,10 @@ const legal = {
 
 export function LegalPage({ page }) {
   if (page === 'contact') {
-    const email = import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "g14264246@gmail.com"
+    const email = 'g14264246@gmail.com'
     return <article className="legal-page"><h1>Contact Mzansi</h1>
       <p>For a listing issue, account request or privacy enquiry, include the affected page and a short description.</p>
-      {email ? <p><a className="text-link" href={'mailto:' + email}>{email}</a></p> : <p>The support email has not been published yet.</p>}
+      <p><a className="text-link" href={'mailto:' + email}>{email}</a></p>
     </article>
   }
   const content = legal[page]
