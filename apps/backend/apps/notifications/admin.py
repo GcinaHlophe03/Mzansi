@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib import admin, messages
 
 from .models import Notification, NotificationDelivery, NotificationPreference
+from .gmail import GmailDeliveryError
 from .tasks import deliver_notification
 
 logger = logging.getLogger(__name__)
@@ -29,20 +30,33 @@ class NotificationDeliveryAdmin(admin.ModelAdmin):
     def retry_email(self, request, queryset):
         retryable = queryset.filter(channel=NotificationDelivery.Channel.EMAIL, status__in=["PENDING", "FAILED"])
         submitted = failed = 0
+        details = set()
         for delivery_id in retryable.values_list("id", flat=True).iterator():
             try:
                 result = deliver_notification.delay(str(delivery_id))
                 if settings.CELERY_TASK_ALWAYS_EAGER and result.failed():
                     failed += 1
+                    error = result.result
+                    if isinstance(error, GmailDeliveryError):
+                        details.add(str(error))
+                    else:
+                        details.add(f"Email backend: {settings.EMAIL_BACKEND}. Error type: {type(error).__name__}.")
+                    logger.warning("Notification delivery %s failed (%s)", delivery_id, type(error).__name__)
                 else:
                     submitted += 1
-            except Exception:
-                logger.exception("Could not retry notification delivery %s", delivery_id)
+            except GmailDeliveryError as error:
+                details.add(str(error))
+                logger.warning("Gmail notification delivery %s failed: %s", delivery_id, error)
+                failed += 1
+            except Exception as error:
+                details.add(f"Retry failed before completion ({type(error).__name__}). Email backend: {settings.EMAIL_BACKEND}.")
+                logger.warning("Could not retry notification delivery %s (%s)", delivery_id, type(error).__name__)
                 failed += 1
         if submitted:
             self.message_user(request, f"Submitted {submitted} email retries. Check the delivery status for the result.")
         if failed:
-            self.message_user(request, f"{failed} email retries failed. Check the Render logs.", level=messages.ERROR)
+            detail = " ".join(sorted(details))
+            self.message_user(request, f"{failed} email retries failed. {detail}", level=messages.ERROR)
         if not submitted and not failed:
             self.message_user(request, "Select a pending or failed Email delivery.", level=messages.WARNING)
 
