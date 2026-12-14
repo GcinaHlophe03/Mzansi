@@ -22,3 +22,17 @@ CELERY_BROKER_URL = "memory://"
 CELERY_RESULT_BACKEND = (
     "cache+memory://"
 )
+
+ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
+ALLOW_FAKE_PAYMENTS = True
+
+STORAGES = {
+    alias: {"BACKEND": "django.core.files.storage.InMemoryStorage"}
+    for alias in ("default", "private", "public")
+}
+STORAGES["quarantine"] = {
+    "BACKEND": "apps.common.files.backends.QuarantineMemoryStorage",
+}
+STORAGES["staticfiles"] = {
+    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+}

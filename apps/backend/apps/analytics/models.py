@@ -15,6 +15,8 @@ class AnalyticsEvent(models.Model):
             "STORE_VIEW",
             "Store View",
         )
+        DIRECTORY_CONTACT = "DIRECTORY_CONTACT", "Directory contact click"
+        DIRECTORY_FAVORITE = "DIRECTORY_FAVORITE", "Directory favorite saved"
         SEARCH = "SEARCH", "Search"
         SAVE_OFFERING = (
             "SAVE_OFFERING",

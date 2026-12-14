@@ -1,3 +1,6 @@
+import logging
+
+from django.conf import settings
 from django.db import transaction
 
 from apps.orders.models import Order
@@ -12,17 +15,33 @@ from apps.payments.providers.fake import (
     FakePaymentGateway,
 )
 
+from apps.payments.providers.payfast import PayfastGateway
 
-def get_gateway(
-    provider,
-):
-    if provider == "FAKE":
+
+logger = logging.getLogger(__name__)
+
+
+def missing_payfast_settings():
+    checks = {
+        "PAYFAST_MERCHANT_ID": bool(settings.PAYFAST_MERCHANT_ID),
+        "PAYFAST_MERCHANT_KEY": bool(settings.PAYFAST_MERCHANT_KEY),
+        "PAYFAST_PASSPHRASE": bool(settings.PAYFAST_PASSPHRASE),
+        "PUBLIC_API_URL": settings.PUBLIC_API_URL.startswith("https://"),
+        "WEB_URL": settings.WEB_URL.startswith("https://"),
+    }
+    return [name for name, configured in checks.items() if not configured]
+
+
+def get_gateway(provider):
+    if provider == "FAKE" and settings.ALLOW_FAKE_PAYMENTS:
         return FakePaymentGateway()
+    if provider == "PAYFAST" and settings.PAYFAST_ENABLED:
+        missing = missing_payfast_settings()
+        if not missing:
+            return PayfastGateway()
+        logger.warning("Payfast configuration incomplete. Check: %s", ", ".join(missing))
 
-    raise ValueError(
-        f"Unknown payment provider: "
-        f"{provider}"
-    )
+    raise ValueError(f"Payment provider unavailable: {provider}")
 
 
 @transaction.atomic

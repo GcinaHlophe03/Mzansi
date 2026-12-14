@@ -65,6 +65,9 @@ class MzansiJWTAuthentication(
                 "Invalid or expired access token."
             ) from exc
 
+        if user.clerk_subject:
+            raise exceptions.AuthenticationFailed("Use Clerk sign-in for this account.")
+
         if not user.is_active:
             raise exceptions.AuthenticationFailed(
                 "Account is inactive."

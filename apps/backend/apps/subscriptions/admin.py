@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    PayfastMandate,
     PlanFeature,
     PlanLimit,
     SubscriptionEvent,
@@ -164,3 +165,18 @@ class SubscriptionEventAdmin(
         "id",
         "created_at",
     )
+@admin.register(PayfastMandate)
+class PayfastMandateAdmin(admin.ModelAdmin):
+    list_display = ("id", "vendor", "plan", "amount", "sandbox", "created_at", "cancelled_at")
+    list_filter = ("sandbox", "cancelled_at")
+    search_fields = ("=id", "vendor__legal_name")
+    readonly_fields = ("id", "vendor", "plan", "amount", "first_renewal", "sandbox", "subscription", "created_at", "cancelled_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

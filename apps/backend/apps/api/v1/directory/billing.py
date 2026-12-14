@@ -1,0 +1,225 @@
+import logging
+from decimal import Decimal, InvalidOperation
+from uuid import UUID
+
+from django.conf import settings
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, permissions, serializers
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from apps.payments.services.payment_service import get_gateway, missing_payfast_settings
+from apps.stores.api.views import public_stores
+from apps.stores.models import Store
+from apps.subscriptions.models import PayfastMandate, SubscriptionEvent
+from apps.subscriptions.selectors.subscription_selectors import get_current_subscription, subscription_in_other_payfast_mode
+from apps.subscriptions.services.payfast_billing import (
+    SA, billing_configuration_status, cancel_at_payfast, checkout_form, monthly_plans, next_month, record_charge,
+)
+from apps.vendors.models import Vendor
+
+from .views import owned_businesses
+
+logger = logging.getLogger(__name__)
+
+
+class PlanSummary(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    description = serializers.CharField()
+    monthly_price = serializers.DecimalField(max_digits=12, decimal_places=2)
+    currency = serializers.CharField()
+
+
+class BusinessPlanOptions(serializers.Serializer):
+    offers = PlanSummary(many=True)
+    sandbox = serializers.BooleanField()
+    availability = serializers.CharField()
+    missing_settings = serializers.ListField(child=serializers.CharField())
+
+
+class BusinessPlans(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = BusinessPlanOptions
+
+    @extend_schema(responses=BusinessPlanOptions)
+    def get(self, request):
+        offers = list(monthly_plans())
+        availability = plan_availability(offers)
+        return Response(self.get_serializer({
+            "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
+            "missing_settings": missing_payfast_settings() if availability == "PAYFAST_CONFIGURATION_INCOMPLETE" else [],
+        }).data, headers={"Cache-Control": "no-store"})
+
+
+class BillingSummary(serializers.Serializer):
+    active_plan = serializers.CharField(allow_null=True)
+    status = serializers.ChoiceField(choices=["FREE", "PENDING", "ACTIVE", "CANCELLED", "EXPIRED"])
+    paid_through = serializers.DateTimeField(allow_null=True)
+    can_cancel = serializers.BooleanField()
+    offer = PlanSummary(allow_null=True)
+    offers = PlanSummary(many=True)
+    sandbox = serializers.BooleanField()
+    availability = serializers.CharField()
+
+
+class BillingRequest(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["ENROL", "CANCEL_RENEWAL"])
+    plan_code = serializers.CharField(required=False, max_length=100)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+
+
+class HostedBillingForm(serializers.Serializer):
+    url = serializers.URLField()
+    method = serializers.CharField()
+    fields = serializers.DictField(child=serializers.CharField())
+
+
+class BillingResult(serializers.Serializer):
+    checkout_form = HostedBillingForm(required=False)
+    billing = BillingSummary(required=False)
+
+
+def plan_availability(offers):
+    status = billing_configuration_status()
+    return "NO_ELIGIBLE_PLANS" if status == "AVAILABLE" and not offers else status
+
+
+def billing_summary(store):
+    current = get_current_subscription(store.vendor)
+    if subscription_in_other_payfast_mode(current):
+        current = None
+    mandate = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=settings.PAYFAST_SANDBOX).order_by("-created_at").first()
+    pending = mandate is not None and not mandate.subscription_id and not mandate.cancelled_at
+    paid_through = current.current_period_end if current and current.provider_subscription_reference else None
+    running = bool(mandate and mandate.subscription_id and not mandate.cancelled_at)
+    active = paid_through and paid_through > timezone.now()
+    state = "PENDING" if pending else "FREE"
+    if paid_through:
+        state = ("ACTIVE" if running else "CANCELLED") if active else "EXPIRED"
+    offers = []
+    submitted = (
+        store.status == Store.Status.DRAFT
+        and store.directory_review_state == Store.DirectoryReviewState.SUBMITTED
+        and store.vendor.status in (Vendor.Status.ACTIVE, Vendor.Status.DRAFT)
+        and store.vendor.verification_status != Vendor.VerificationStatus.REJECTED
+    )
+    if pending or running or active:
+        availability = "EXISTING_BILLING"
+    elif not submitted and not public_stores().filter(pk=store.pk).exists():
+        availability = "APPLICATION_REQUIRED"
+    else:
+        offers = list(monthly_plans())
+        availability = plan_availability(offers)
+    return BillingSummary({
+        "active_plan": current.plan.name if current and (active or not paid_through) else None,
+        "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running,
+        "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
+    }).data
+
+
+class OwnerBilling(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = BillingRequest
+
+    @extend_schema(responses=BillingSummary)
+    def get(self, request, pk):
+        store = get_object_or_404(owned_businesses(request.user), pk=pk)
+        return Response(billing_summary(store))
+
+    @extend_schema(responses=BillingResult)
+    @transaction.atomic
+    def post(self, request, pk):
+        store = get_object_or_404(owned_businesses(request.user), pk=pk)
+        Vendor.objects.select_for_update().get(pk=store.vendor_id)
+        store.refresh_from_db()
+        data = self.get_serializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        choice = data.validated_data
+        if choice["action"] == "CANCEL_RENEWAL":
+            mandate = get_object_or_404(
+                PayfastMandate.objects.select_related("subscription"),
+                vendor_id=store.vendor_id, cancelled_at__isnull=True,
+                sandbox=settings.PAYFAST_SANDBOX, subscription__isnull=False,
+            )
+            try:
+                cancelled = cancel_at_payfast(UUID(mandate.subscription.provider_subscription_reference))
+            except (OSError, ValueError):
+                cancelled = False
+            if not cancelled:
+                return Response({"detail": "Payfast did not confirm cancellation. Check with support before retrying."}, status=503)
+            now = timezone.now()
+            mandate.cancelled_at = now
+            mandate.save(update_fields=["cancelled_at"])
+            subscription = mandate.subscription
+            subscription.cancel_at_period_end = True
+            subscription.cancelled_at = now
+            subscription.save(update_fields=["cancel_at_period_end", "cancelled_at", "updated_at"])
+            SubscriptionEvent.objects.create(
+                subscription=subscription, actor=request.user,
+                event_type=SubscriptionEvent.EventType.CANCEL_SCHEDULED,
+            )
+            return Response({"billing": billing_summary(store)})
+
+        offer = monthly_plans().filter(code=choice.get("plan_code")).first()
+        summary = billing_summary(store)
+        if not offer or not summary["offers"] or PayfastMandate.objects.filter(
+            vendor_id=store.vendor_id, cancelled_at__isnull=True, sandbox=settings.PAYFAST_SANDBOX,
+        ).exists():
+            raise ValidationError("A new monthly checkout is currently unavailable for this business.")
+        if choice.get("plan_code") != offer.code or choice.get("amount") != offer.monthly_price:
+            raise ValidationError("The plan or price has changed. Refresh the billing page and review the offer.")
+        today = timezone.now().astimezone(SA).date()
+        mandate = PayfastMandate.objects.create(
+            vendor_id=store.vendor_id, plan=offer, amount=offer.monthly_price,
+            sandbox=settings.PAYFAST_SANDBOX, first_renewal=next_month(today, today.day),
+        )
+        return Response({"checkout_form": checkout_form(mandate, request.user.email)})
+
+
+@csrf_exempt
+@require_POST
+def payfast_billing_notify(request):
+    try:
+        gateway = get_gateway("PAYFAST")
+    except ValueError:
+        return HttpResponse(status=503)
+    if request.content_type != "application/x-www-form-urlencoded":
+        return HttpResponse(status=415)
+    fields = request.POST
+    if any(len(values) != 1 for _, values in fields.lists()):
+        return HttpResponse(status=400)
+    encoded = gateway.verify_signature(fields)
+    if encoded is None or fields.get("merchant_id") != gateway.merchant_id:
+        return HttpResponse(status=400)
+    try:
+        mandate_id = UUID(fields["m_payment_id"])
+        gross = Decimal(fields["amount_gross"])
+        reference = fields["pf_payment_id"]
+        state = fields["payment_status"]
+    except (KeyError, ValueError, InvalidOperation):
+        return HttpResponse(status=400)
+    if not gross.is_finite() or not reference.isascii() or not reference.isdigit() or len(reference) > 100:
+        return HttpResponse(status=400)
+    if not PayfastMandate.objects.filter(pk=mandate_id, sandbox=settings.PAYFAST_SANDBOX, amount=gross).exists():
+        return HttpResponse(status=400)
+    try:
+        if not gateway.confirm_notification(encoded):
+            return HttpResponse(status=400)
+    except OSError:
+        return HttpResponse(status=503)
+    if state != "COMPLETE":
+        return HttpResponse(status=200)
+    try:
+        token = str(UUID(fields["token"]))
+        record_charge(mandate_id, reference, token, gross)
+    except (KeyError, ValueError):
+        logger.warning("Payfast business payment requires reconciliation, mandate %s and reference %s", mandate_id, reference)
+        return HttpResponse(status=409)
+    return HttpResponse(status=200)

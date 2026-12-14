@@ -2,6 +2,8 @@ from django.shortcuts import (
     get_object_or_404,
 )
 
+from drf_spectacular.utils import extend_schema
+
 from rest_framework import (
     decorators,
     permissions,
@@ -79,6 +81,7 @@ class CheckoutViewSet(
             serializer.data
         )
 
+    @extend_schema(request=StartCheckoutSerializer, responses={201: CheckoutSessionSerializer})
     @decorators.action(
         detail=False,
         methods=["post"],

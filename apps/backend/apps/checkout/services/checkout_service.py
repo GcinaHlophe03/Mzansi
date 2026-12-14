@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -22,6 +23,7 @@ from apps.orders.services.order_service import (
 )
 from apps.payments.services.payment_service import (
     create_payment,
+    get_gateway,
 )
 from apps.promotions.services.promotion_service import (
     price_with_promotions,
@@ -63,20 +65,23 @@ def begin_checkout(
     coupon_code="",
     payment_provider="FAKE",
 ):
-    existing = (
-        CheckoutSession.objects
-        .select_related(
-            "order"
-        )
-        .filter(
-            idempotency_key=(
-                idempotency_key
-            )
-        )
-        .first()
-    )
+    get_gateway(payment_provider)
 
+    # Serialize checkout starts for this buyer, including requests using
+    # different carts after a previous cart has been closed.
+    get_user_model().objects.select_for_update().only("pk").get(pk=cart.user_id)
+    existing = CheckoutSession.objects.filter(
+        user_id=cart.user_id,
+        idempotency_key=idempotency_key,
+    ).first()
     if existing:
+        if (
+            existing.shipping_address_snapshot != shipping_address_snapshot
+            or existing.billing_address_snapshot != billing_address_snapshot
+            or existing.coupon_code != coupon_code
+            or existing.payment_provider != payment_provider
+        ):
+            raise ValueError("This idempotency key was used for a different checkout request.")
         return existing
 
     cart = (
@@ -92,6 +97,13 @@ def begin_checkout(
             "Cart is not active."
         )
 
+    if CheckoutSession.objects.filter(
+        cart=cart,
+        status=CheckoutSession.Status.AWAITING_PAYMENT,
+        payment_provider="PAYFAST",
+    ).exists():
+        raise ValueError("This cart already has a payment awaiting confirmation.")
+
     if not cart.items.exists():
         raise ValueError(
             "Cannot checkout an empty cart."
@@ -105,6 +117,7 @@ def begin_checkout(
                 idempotency_key
             ),
             coupon_code=coupon_code,
+            payment_provider=payment_provider,
             shipping_address_snapshot=(
                 shipping_address_snapshot
             ),

@@ -23,12 +23,21 @@ class Review(models.Model):
         "orders.OrderItem",
         on_delete=models.PROTECT,
         related_name="review",
+        null=True,
+        blank=True,
     )
 
     offering = models.ForeignKey(
         "offerings.Offering",
         on_delete=models.PROTECT,
         related_name="reviews",
+        null=True,
+        blank=True,
+    )
+
+    directory_store = models.ForeignKey(
+        "stores.Store", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="directory_customer_reviews",
     )
 
     reviewer = models.ForeignKey(
@@ -71,6 +80,15 @@ class Review(models.Model):
         ordering = ["-created_at"]
 
         constraints = [
+            models.UniqueConstraint(fields=["directory_store", "reviewer"], name="one_directory_review_per_customer"),
+            models.CheckConstraint(
+                condition=(
+                    Q(directory_store__isnull=True, order_item__isnull=False, offering__isnull=False)
+                    | Q(directory_store__isnull=False, order_item__isnull=True, offering__isnull=True,
+                        is_verified_transaction=False)
+                ),
+                name="review_has_one_source",
+            ),
             models.CheckConstraint(
                 condition=Q(
                     rating__gte=1,
@@ -82,7 +100,7 @@ class Review(models.Model):
 
     def __str__(self):
         return (
-            f"{self.offering.title} - "
+            f"{self.directory_store or self.offering} - "
             f"{self.rating}/5"
         )
 

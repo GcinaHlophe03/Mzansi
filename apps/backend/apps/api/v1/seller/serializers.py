@@ -9,6 +9,7 @@ from django.core.exceptions import (
 )
 
 from apps.common.files.validators import (
+    validate_public_image,
     validate_public_media_kind,
 )
 
@@ -101,6 +102,13 @@ class StoreImageUploadSerializer(
     serializers.Serializer
 ):
     file = serializers.ImageField()
+
+    def validate_file(self, file):
+        try:
+            validate_public_image(file)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return file
 
 
 class SellerOfferingMediaSerializer(
