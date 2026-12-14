@@ -59,6 +59,10 @@ class ClerkAccountTests(TestCase):
                 self.assertEqual(APIClient().post(route).status_code, 200)
             messages = [message for message in mail.outbox if email in message.to]
             self.assertEqual([message.subject for message in messages], [subject])
+            html, mime_type = messages[0].alternatives[0]
+            self.assertEqual(mime_type, "text/html")
+            self.assertIn("mzansi<span", html)
+            self.assertIn("/dashboard/business/" if business else "/directory/", html)
 
     @override_settings(CLERK_ISSUER="")
     def test_missing_issuer_reports_configuration_reference(self):

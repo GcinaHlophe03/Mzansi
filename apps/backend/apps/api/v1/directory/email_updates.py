@@ -52,8 +52,15 @@ def notify_application(user, store, event_key, message, **data):
         subject = f"Your Mzansi listing is live: {store.name}"
         body = (
             f"Good news! {store.name} has been approved and published on Mzansi.\n\n"
-            f"View and share your listing: {home}{listing}\n\n"
-            f"Manage your profile, catalogue and messages from your dashboard: {home}/dashboard/business/"
+            "Check your public profile from a customer’s point of view. Make sure your photos, opening hours and contact details are up to date.\n\n"
+            "Share your listing with customers so they can browse your catalogue and message you directly. Check your inbox for enquiries and keep your listings current.\n\n"
+            f"Manage your listing: {home}/dashboard/business/\n\n"
+            f"View your listing: {home}{listing}"
+        )
+        data.update(
+            email_banner="Your listing is approved",
+            email_action_label="View your public listing",
+            email_action_path=listing,
         )
     create_notification(
         user=user, event_key=event_key, title=subject, body=body,

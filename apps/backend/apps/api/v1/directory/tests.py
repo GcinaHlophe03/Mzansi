@@ -605,6 +605,10 @@ class DirectoryTests(TestCase):
             approved = self.client.post(decision, {"decision": "APPROVED"}, format="json")
         self.assertEqual(mail.outbox[0].to, [self.owner.email])
         self.assertIn("Your Mzansi listing is live", mail.outbox[0].subject)
+        html, mime_type = mail.outbox[0].alternatives[0]
+        self.assertEqual(mime_type, "text/html")
+        self.assertIn("Your listing is approved", html)
+        self.assertIn("View your public listing", html)
         self.assertIn("/kwazulu-natal/durban/professional-services/", mail.outbox[0].body)
         self.assertEqual(approved.status_code, 200, approved.data)
         self.assertEqual(len(approved.data["reviews"]), 2)

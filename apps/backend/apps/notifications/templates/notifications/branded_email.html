@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+</head>
+<body style="margin:0;background:#f8f7f2;color:#242d24;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f7f2">
+    <tr><td align="center" style="padding:18px 10px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e4e6dc">
+        <tr><td style="background:#2d432d;color:#ffffff;padding:25px 26px">
+          <strong style="font-size:24px">mzansi<span style="color:#f9d2bd">.</span></strong>
+          <h1 style="font-size:26px;line-height:1.2;margin:14px 0 0">{{ title }}</h1>
+        </td></tr>
+        <tr><td style="background:#f9d2bd;color:#471f15;font-size:15px;font-weight:bold;padding:12px 26px">{{ banner }}</td></tr>
+        <tr><td style="font-size:16px;line-height:1.65;overflow-wrap:anywhere;padding:14px 26px 26px">
+          {{ body|linebreaks }}
+          {% if action_url %}
+          <a href="{{ action_url }}" style="display:inline-block;background:#2d432d;color:#ffffff;font-weight:bold;padding:11px 18px;border-radius:6px;text-decoration:none">{{ action_label }}</a>
+          {% endif %}
+        </td></tr>
+        <tr><td style="background:#f1f2e9;font-size:14px;line-height:1.5;padding:17px 26px">
+          Need help? <a href="{{ contact_url }}" style="color:#2d432d">Contact Mzansi</a>.
+          <br>You received this message about your Mzansi account or business listing.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

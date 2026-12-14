@@ -25,6 +25,10 @@ class ResendEmailBackend(BaseEmailBackend):
                 "subject": message.subject,
                 "text": message.body,
             }
+            for content, mime_type in getattr(message, "alternatives", ()):
+                if mime_type == "text/html":
+                    payload["html"] = content
+                    break
             if message.cc:
                 payload["cc"] = message.cc
             if message.bcc:

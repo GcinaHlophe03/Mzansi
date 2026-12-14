@@ -3,7 +3,7 @@ from io import BytesIO
 from json import loads
 from unittest.mock import MagicMock, patch
 
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.test import SimpleTestCase, override_settings
 
 from apps.notifications.gmail import GmailEmailBackend
@@ -20,8 +20,10 @@ class GmailEmailTests(SimpleTestCase):
         send_response.__enter__.return_value.status = 200
         opener.open.side_effect = [token_response, send_response]
 
-        message = EmailMessage("Welcome", "Welcome to Mzansi.", "Mzansi Marketplace <mzansimarketplace.admin@gmail.com>",
-                               ["customer@example.test"])
+        message = EmailMultiAlternatives("Welcome", "Welcome to Mzansi.",
+                                         "Mzansi Marketplace <mzansimarketplace.admin@gmail.com>",
+                                         ["customer@example.test"])
+        message.attach_alternative("<h1>Welcome to Mzansi</h1>", "text/html")
         self.assertEqual(GmailEmailBackend().send_messages([message]), 1)
         token_request, message_request = [call.args[0] for call in opener.open.call_args_list]
         self.assertEqual(token_request.full_url, "https://oauth2.googleapis.com/token")
@@ -30,6 +32,8 @@ class GmailEmailTests(SimpleTestCase):
         raw = urlsafe_b64decode(loads(message_request.data)["raw"])
         self.assertIn(b"From: Mzansi Marketplace <mzansimarketplace.admin@gmail.com>", raw)
         self.assertIn(b"To: customer@example.test", raw)
+        self.assertIn(b"Content-Type: multipart/alternative", raw)
+        self.assertIn(b"Content-Type: text/html", raw)
 
     @patch("apps.notifications.gmail.build_opener")
     def test_expired_refresh_token_has_safe_operator_message(self, build_opener):
