@@ -223,6 +223,9 @@ export async function onRequest(context) {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Cache-Control': status === 200 ? 'public, max-age=300' : 'no-store',
       ...(status === 503 ? { 'Retry-After': '60' } : {}),
     },

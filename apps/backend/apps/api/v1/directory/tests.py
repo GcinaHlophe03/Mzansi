@@ -272,6 +272,8 @@ class DirectoryTests(TestCase):
         another = self.client.post("/api/v1/directory/conversations/", {"store_slug": self.store.slug})
         other_path = f"/api/v1/directory/conversations/{another.data['id']}/messages/"
         self.assertEqual(self.client.get(other_path, {"attachment": attachment["id"]}).status_code, 404)
+        upload = {"attachment": SimpleUploadedFile("invalid.png", b"invalid")}
+        self.assertEqual(self.client.post(path, upload, format="multipart").status_code, 404)
         self.assertEqual(self.client.get(path, {"attachment": attachment["id"]}).status_code, 404)
         self.client.force_authenticate(None)
         self.assertIn(self.client.get(path, {"attachment": attachment["id"]}).status_code, [401, 403])

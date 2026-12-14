@@ -229,20 +229,21 @@ class MessageList(generics.ListAPIView):
         length = request.META.get("CONTENT_LENGTH")
         if length and (len(length) > 8 or not length.isdecimal() or int(length) > 11 * 1024 * 1024):
             return Response({"detail": "Message uploads must be 10 MB or smaller."}, status=413)
-        if set(request.FILES) - {"attachment"} or len(request.FILES.getlist("attachment")) > 1:
-            raise ValidationError({"attachment": "Attach one image per message."})
-        data = SendMessageSerializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        upload = data.validated_data.get("attachment")
         name = None
-        storage = private_storage() if upload else None
+        storage = None
         try:
             with transaction.atomic():
                 conversation = self.get_conversation()
+                if set(request.FILES) - {"attachment"} or len(request.FILES.getlist("attachment")) > 1:
+                    raise ValidationError({"attachment": "Attach one image per message."})
+                data = SendMessageSerializer(data=request.data)
+                data.is_valid(raise_exception=True)
+                upload = data.validated_data.get("attachment")
                 conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
                 message = send_message(conversation=conversation, sender=request.user, body=data.validated_data["body"])
                 if upload:
                     content = encode_photo(upload)
+                    storage = private_storage()
                     name = storage.save(f"messages/directory/{uuid4().hex}.webp", ContentFile(content))
                     MessageAttachment.objects.create(
                         message=message, file=name, original_filename="Chat image.webp",

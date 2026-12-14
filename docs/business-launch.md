@@ -89,3 +89,11 @@ Apply Render migrations to add **Test business** to the six named launch listing
 Use separate customer and owner accounts to verify that each can send and download one image per chat message. Test a business support thread with an authorized staff account as well. Images are limited to 10 MB on upload and converted to WebP with source metadata removed. The backend serves downloads from the private object bucket after authorizing the thread. Keep public access disabled on that bucket.
 
 Production uses the configured Redis cache for API rate limits. Public browsing remains available anonymously. Check that anonymous callers are denied access to private chats, owner and staff data, and API documentation. Keep proxy settings and ingress rate limits aligned with the actual deployment.
+
+## V1 release checks on the deployed site
+
+- Confirm the same release is live on Render and Cloudflare Pages. Check the directory, a published profile, the sitemap, and desktop and mobile navigation.
+- In a private window, register a new personal account and a new business account. Confirm the public site uses the intended Clerk instance and test both welcome emails. Submit and approve one test business and verify the approval email opens the published listing.
+- From the personal account, save a listing, post a review, and send a message with a photo. Reply from the business inbox and download the attachment. Verify a third account cannot access that conversation or file.
+- Confirm the Payfast plans endpoint shows live mode before accepting paid signups. Use an authorized test buyer to verify one real charge, the finance ledger, and cancellation. An abandoned checkout can leave a pending mandate. Reconcile it in Payfast before resetting billing for that business or accepting a second payment.
+- Check deployed HTTPS, enforcement of private routes, and Redis-backed throttling. Rotate any previously shared database password if it is still active.
