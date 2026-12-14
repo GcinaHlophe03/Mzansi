@@ -47,6 +47,7 @@ class RegisterSerializer(
     serializers.Serializer
 ):
     terms_accepted = serializers.BooleanField(write_only=True)
+    business_signup = serializers.BooleanField(required=False, default=False, write_only=True)
 
     def validate_terms_accepted(self, value):
         if not value:

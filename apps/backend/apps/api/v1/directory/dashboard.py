@@ -23,7 +23,7 @@ from apps.vendor_onboarding.models import VendorVerificationDocument
 from apps.vendor_onboarding.services.document_service import verification_document_download_url
 from apps.vendors.models import Vendor, VendorMembership
 
-from .email_updates import notify_application
+from .email_updates import notify_application_decision
 from .hours import OperatingDaySerializer
 from .views import owned_businesses
 
@@ -165,6 +165,7 @@ class StaffPublish(generics.GenericAPIView):
         store.directory_submitted_at = store.directory_submitted_at or timezone.now()
         store.save(update_fields=["directory_review_state", "directory_review_note", "directory_submitted_at", "updated_at"])
         DirectoryReview.objects.create(store=store, reviewer=request.user, decision=DirectoryReview.Decision.APPROVED)
+        notify_application_decision(store, DirectoryReview.Decision.APPROVED)
         return Response(self.get_serializer(store).data)
 
 
@@ -292,14 +293,5 @@ class StaffDecision(generics.GenericAPIView):
             "directory_review_state", "directory_review_note", "directory_submitted_at", "status", "published_at", "updated_at",
         ])
         DirectoryReview.objects.create(store=store, reviewer=request.user, decision=decision, note=note)
-        state = {
-            DirectoryReview.Decision.APPROVED: "Your business was approved and published.",
-            DirectoryReview.Decision.CHANGES: "Mzansi requested changes to your application.",
-            DirectoryReview.Decision.REJECTED: "Your business application was declined.",
-        }[decision]
-        owners = VendorMembership.objects.filter(
-            vendor=vendor, role=VendorMembership.Role.OWNER, status=VendorMembership.Status.ACTIVE,
-        ).select_related("user")
-        for membership in owners:
-            notify_application(membership.user, store, "directory.application_reviewed", state, decision=decision)
+        notify_application_decision(store, decision)
         return Response(self.get_serializer(store).data)

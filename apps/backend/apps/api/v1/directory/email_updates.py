@@ -6,6 +6,8 @@ from django.utils import timezone
 from apps.messaging.models import Conversation, ConversationParticipant
 from apps.notifications.models import Notification
 from apps.notifications.services.notification_service import create_notification
+from apps.stores.api.serializers import PublicStoreSerializer
+from apps.stores.models import DirectoryReview
 from apps.vendors.models import VendorMembership
 
 
@@ -42,8 +44,31 @@ def notify_directory_message(conversation, sender):
 def notify_application(user, store, event_key, message, **data):
     if not user.is_active or not user.email_verified:
         return
+    home = settings.WEB_URL.rstrip("/")
+    subject = "Mzansi application update"
+    body = f"{store.name}: {message}\n\nOpen your dashboard: {home}/dashboard/business/"
+    if data.get("decision") == DirectoryReview.Decision.APPROVED:
+        listing = PublicStoreSerializer().get_directory_path(store)
+        subject = f"Your Mzansi listing is live: {store.name}"
+        body = (
+            f"Good news! {store.name} has been approved and published on Mzansi.\n\n"
+            f"View and share your listing: {home}{listing}\n\n"
+            f"Manage your profile, catalogue and messages from your dashboard: {home}/dashboard/business/"
+        )
     create_notification(
-        user=user, event_key=event_key, title="Mzansi application update",
-        body=f"{store.name}: {message}\n\n{settings.WEB_URL.rstrip('/')}/dashboard/business/",
+        user=user, event_key=event_key, title=subject, body=body,
         data={"store_id": str(store.pk), **data},
     )
+
+
+def notify_application_decision(store, decision):
+    message = {
+        DirectoryReview.Decision.APPROVED: "Your business was approved and published.",
+        DirectoryReview.Decision.CHANGES: "Mzansi requested changes to your application.",
+        DirectoryReview.Decision.REJECTED: "Your business application was declined.",
+    }[decision]
+    owners = VendorMembership.objects.filter(
+        vendor_id=store.vendor_id, role=VendorMembership.Role.OWNER, status=VendorMembership.Status.ACTIVE,
+    ).select_related("user")
+    for membership in owners:
+        notify_application(membership.user, store, "directory.application_reviewed", message, decision=decision)

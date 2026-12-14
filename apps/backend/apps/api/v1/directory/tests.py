@@ -562,6 +562,10 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.get(queue + "?state=ALL").data["count"], 1)
 
     def test_staff_can_review_and_publish_directory_only_without_verifying_vendor(self):
+        from django.core import mail
+
+        self.owner.email_verified = True
+        self.owner.save(update_fields=["email_verified"])
         staff = User.objects.create_superuser(email="reviewer@example.test", password="Reviewer-test-123!")
         self.store.status = Store.Status.DRAFT
         self.store.directory_type = Store.DirectoryType.SERVICES
@@ -597,7 +601,11 @@ class DirectoryTests(TestCase):
         self.assertEqual(stored.data["directory_review_note"], "Add opening details.")
         self.assertEqual(self.client.post(submit, {"authorized_representative": True}, format="json").status_code, 200)
         self.client.force_authenticate(staff)
-        approved = self.client.post(decision, {"decision": "APPROVED"}, format="json")
+        with self.captureOnCommitCallbacks(execute=True):
+            approved = self.client.post(decision, {"decision": "APPROVED"}, format="json")
+        self.assertEqual(mail.outbox[0].to, [self.owner.email])
+        self.assertIn("Your Mzansi listing is live", mail.outbox[0].subject)
+        self.assertIn("/kwazulu-natal/durban/professional-services/", mail.outbox[0].body)
         self.assertEqual(approved.status_code, 200, approved.data)
         self.assertEqual(len(approved.data["reviews"]), 2)
         self.store.vendor.refresh_from_db()

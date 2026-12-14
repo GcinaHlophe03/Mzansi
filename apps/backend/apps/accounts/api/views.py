@@ -45,6 +45,7 @@ from apps.accounts.services.jwt_service import (
     revoke_refresh_token,
     rotate_refresh_token,
 )
+from apps.accounts.services.onboarding_email import send_account_welcome
 from apps.accounts.tasks import (
     send_email_verification,
     send_password_reset_email,
@@ -109,6 +110,7 @@ class RegisterView(APIView):
         user = User.objects.create_user(
             email=data["email"],
             terms_accepted_at=timezone.now(),
+            business_signup=data["business_signup"],
             password=data["password"],
             first_name=data.get(
                 "first_name",
@@ -514,6 +516,8 @@ class VerifyEmailView(APIView):
                     "updated_at",
                 ]
             )
+
+            send_account_welcome(user, business=user.business_signup)
 
         SecurityEvent.objects.create(
             user=user,

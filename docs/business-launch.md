@@ -53,7 +53,7 @@ For a failed verification upload, use **Render → your backend web service → 
 
 The staff ledger requires permission to view payment webhook events. It reports confirmed subscription charges by South African calendar month. Use the mode selector to inspect sandbox history. Gross subscription charges are before provider fees, refunds and bank payouts. Reconcile those in Payfast.
 
-The Contact page lists `g14264246@gmail.com` as the public business inbox. Set up a verified sender separately if the application will send email through an email provider.
+The Contact page lists `mzansimarketplace.admin@gmail.com` as the public business inbox. Set up a verified sender separately if the application will send email through an email provider.
 
 ## Switch sandbox billing to live
 

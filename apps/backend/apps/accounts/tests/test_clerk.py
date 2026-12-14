@@ -44,6 +44,22 @@ class ClerkAccountTests(TestCase):
         self.assertEqual(user.clerk_subject, "user_clerk_account")
         self.assertEqual(client.get("/api/v1/auth/me/").status_code, 200)
 
+    @patch("apps.accounts.api.clerk_views.get_clerk_profile")
+    @patch("apps.accounts.api.clerk_views.verified_session")
+    def test_new_accounts_get_one_welcome_for_the_selected_signup_type(self, verify, profile):
+        from django.core import mail
+
+        route = "/api/v1/auth/clerk/link/"
+        for business, subject in ((False, "Welcome to Mzansi"), (True, "Welcome to Mzansi for businesses")):
+            email = f"welcome-{str(business).lower()}@example.test"
+            verify.return_value = {"sub": f"welcome_{business}"}
+            profile.return_value = ({"unsafe_metadata": {"mzansiBusinessSignup": business}}, email)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(APIClient().post(route).status_code, 200)
+                self.assertEqual(APIClient().post(route).status_code, 200)
+            messages = [message for message in mail.outbox if email in message.to]
+            self.assertEqual([message.subject for message in messages], [subject])
+
     @override_settings(CLERK_ISSUER="")
     def test_missing_issuer_reports_configuration_reference(self):
         response = APIClient().post("/api/v1/auth/clerk/link/", {}, format="json")

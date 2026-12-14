@@ -158,6 +158,7 @@ export function ClerkDialog({ mode, setMode, close, onLogin }) {
         await checked(signUp.password({
           emailAddress: values.email, password: values.password, legalAccepted: values.terms_accepted === 'on',
           firstName: values.first_name || undefined, lastName: values.last_name || undefined,
+          unsafeMetadata: { mzansiBusinessSignup: business },
         }))
         if (signUp.status === 'complete') await activate(signUp)
         else {

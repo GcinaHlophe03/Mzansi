@@ -1245,7 +1245,10 @@ function AuthDialog({ mode, setMode, close, onLogin }) {
       event.preventDefault()
       const body = Object.fromEntries(new FormData(event.target))
       delete body.account_type
-      if (register) body.terms_accepted = body.terms_accepted === 'on'
+      if (register) {
+        body.terms_accepted = body.terms_accepted === 'on'
+        body.business_signup = business
+      }
       setBusy(true); setError(''); setNotice('')
       try {
         if (reset) {

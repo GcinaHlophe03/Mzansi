@@ -7079,6 +7079,10 @@ components:
         terms_accepted:
           type: boolean
           writeOnly: true
+        business_signup:
+          type: boolean
+          writeOnly: true
+          default: false
         email:
           type: string
           format: email

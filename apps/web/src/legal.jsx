@@ -47,7 +47,7 @@ const legal = {
 
 export function LegalPage({ page }) {
   if (page === 'contact') {
-    const email = 'g14264246@gmail.com'
+    const email = 'mzansimarketplace.admin@gmail.com'
     return <article className="legal-page"><h1>Contact Mzansi</h1>
       <p>For a listing issue, account request or privacy enquiry, include the affected page and a short description.</p>
       <p><a className="text-link" href={'mailto:' + email}>{email}</a></p>

@@ -9,6 +9,7 @@ from apps.accounts.api.serializers import UserSerializer
 from apps.accounts.clerk_auth import get_clerk_profile, require_active, verified_session
 from apps.accounts.models import User
 from apps.accounts.services.jwt_service import revoke_all_user_refresh_tokens
+from apps.accounts.services.onboarding_email import send_account_welcome
 
 
 class ClerkLinkSerializer(serializers.Serializer):
@@ -65,13 +66,17 @@ class ClerkLinkView(APIView):
                     user.save(update_fields=["clerk_subject", "email_verified"])
                     revoke_all_user_refresh_tokens(user=user)
                 else:
+                    metadata = profile.get("unsafe_metadata")
+                    business = isinstance(metadata, dict) and metadata.get("mzansiBusinessSignup") is True
                     user = User.objects.create_user(
                         email=email,
                         clerk_subject=subject,
                         email_verified=True,
+                        business_signup=business,
                         first_name=(profile.get("first_name") or "")[:150],
                         last_name=(profile.get("last_name") or "")[:150],
                     )
+                    send_account_welcome(user, business=business)
         except IntegrityError:
             user = User.objects.filter(clerk_subject=subject).first()
             if user is None:

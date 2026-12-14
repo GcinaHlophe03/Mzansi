@@ -1,3 +1,5 @@
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *
 from .storage import s3_storages
 
@@ -66,7 +68,15 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
 RESEND_API_KEY = env("RESEND_API_KEY", default="").strip()
-if RESEND_API_KEY:
+if env.bool("GMAIL_API_ENABLED", default=False):
+    GMAIL_OAUTH_CLIENT_ID = env("GMAIL_OAUTH_CLIENT_ID")
+    GMAIL_OAUTH_CLIENT_SECRET = env("GMAIL_OAUTH_CLIENT_SECRET")
+    GMAIL_OAUTH_REFRESH_TOKEN = env("GMAIL_OAUTH_REFRESH_TOKEN")
+    if not all((GMAIL_OAUTH_CLIENT_ID, GMAIL_OAUTH_CLIENT_SECRET, GMAIL_OAUTH_REFRESH_TOKEN)):
+        raise ImproperlyConfigured("Set all three Gmail OAuth credentials when GMAIL_API_ENABLED is true.")
+    DEFAULT_FROM_EMAIL = "Mzansi Marketplace <mzansimarketplace.admin@gmail.com>"
+    EMAIL_BACKEND = "apps.notifications.gmail.GmailEmailBackend"
+elif RESEND_API_KEY:
     EMAIL_BACKEND = "apps.notifications.resend.ResendEmailBackend"
 
 
