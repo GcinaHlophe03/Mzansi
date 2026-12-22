@@ -237,3 +237,43 @@ class PayfastBusinessBillingTests(TestCase):
         api.side_effect = [{"subscription_code":"SUB_test","email_token":"test-token"}, {}]
         result = self.client.post(self.billing_url, {"action":"CANCEL_RENEWAL"})
         self.assertEqual(result.data["billing"]["status"], "CANCELLED")
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_fixture", PAYFAST_BUSINESS_PLAN_CODE="",
+                       PAYFAST_BUSINESS_PLAN_CODES=[])
+    @patch("apps.payments.providers.paystack.PaystackGateway.request")
+    def test_resume_and_discard_sandbox_plans(self, api):
+        self.client.force_authenticate(self.owner)
+        for index, (tier, price) in enumerate([("BASIC", 99), ("GROWTH", 199), ("PREMIUM", 299)], 1):
+            def gateway(path, payload):
+                self.assertEqual(payload["amount"], price * 100)
+                if path == "plan":
+                    return {"id": index, "plan_code": f"PLN_{index}"}
+                self.assertEqual(path, "transaction/initialize")
+                return {"reference": payload["reference"],
+                        "authorization_url": f"https://checkout.paystack.com/demo{index}"}
+
+            api.side_effect = gateway
+            response = self.client.post(self.billing_url, {
+                "action": "ENROL", "plan_code": f"DIRECTORY_{tier}", "amount": f"{price}.00",
+            })
+            self.assertEqual(response.status_code, 200, response.data)
+            status = self.client.get(self.billing_url).data
+            self.assertTrue(status["can_resume"])
+            self.assertEqual(status["status"], "PENDING")
+            self.assertIn(f"R{price}.00", status["pending_plan"])
+            command = {"pending_id": status["pending_id"], "action": "RESUME"}
+            self.assertEqual(self.client.post(self.billing_url, command).data, response.data)
+            self.assertEqual(api.call_count, 2 * index)
+            discard = {**command, "action": "DISCARD_TEST"}
+            self.assertEqual(self.client.post(self.billing_url, discard).data["billing"]["status"], "FREE")
+            self.assertEqual(self.client.post(self.billing_url, command).status_code, 404)
+
+    @override_settings(PAYFAST_SANDBOX=False)
+    def test_live_pending_checkout_cannot_be_discarded(self):
+        self.client.force_authenticate(self.owner)
+        self.client.post(self.billing_url, {"action":"ENROL","plan_code":"DIRECTORY","amount":"99.00"})
+        status = self.client.get(self.billing_url).data
+        self.assertEqual(status["status"], "PENDING")
+        result = self.client.post(self.billing_url, {"action":"DISCARD_TEST","pending_id":status["pending_id"]})
+        self.assertEqual(result.status_code, 400)
+        self.assertIsNone(PayfastMandate.objects.get().cancelled_at)

@@ -28,6 +28,8 @@ def enroll(mandate, email):
         "email": email, "currency": "ZAR", "amount": amount, "channels": ["card"],
         "callback_url": settings.WEB_URL.rstrip("/") + "/dashboard/business/?billing=return",
     })
+    mandate.paystack_checkout_url = result["checkout_url"]
+    mandate.save(update_fields=["paystack_checkout_url"])
     return {"url": result["checkout_url"], "method": "GET", "fields": {}}
 
 

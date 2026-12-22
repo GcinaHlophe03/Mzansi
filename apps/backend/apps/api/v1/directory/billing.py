@@ -63,6 +63,9 @@ class BusinessPlans(generics.GenericAPIView):
 
 
 class BillingSummary(serializers.Serializer):
+    pending_id = serializers.UUIDField(allow_null=True)
+    pending_plan = serializers.CharField(allow_null=True)
+    can_resume = serializers.BooleanField()
     active_plan = serializers.CharField(allow_null=True)
     status = serializers.ChoiceField(choices=["FREE", "PENDING", "ACTIVE", "CANCELLED", "EXPIRED"])
     paid_through = serializers.DateTimeField(allow_null=True)
@@ -74,7 +77,8 @@ class BillingSummary(serializers.Serializer):
 
 
 class BillingRequest(serializers.Serializer):
-    action = serializers.ChoiceField(choices=["ENROL", "CANCEL_RENEWAL"])
+    action = serializers.ChoiceField(choices=["ENROL", "CANCEL_RENEWAL", "RESUME", "DISCARD_TEST"])
+    pending_id = serializers.UUIDField(required=False)
     plan_code = serializers.CharField(required=False, max_length=100)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
 
@@ -105,7 +109,7 @@ def billing_summary(store):
     running = bool(mandate and mandate.subscription_id and not mandate.cancelled_at)
     active = paid_through and paid_through > timezone.now()
     state = "PENDING" if pending else "FREE"
-    if paid_through:
+    if paid_through and not pending:
         state = ("ACTIVE" if running else "CANCELLED") if active else "EXPIRED"
     offers = []
     submitted = (
@@ -122,6 +126,10 @@ def billing_summary(store):
         offers = list(monthly_plans())
         availability = plan_availability(offers)
     return BillingSummary({
+        "pending_id": mandate.pk if pending else None,
+        "pending_plan": f"{mandate.plan.name} · R{mandate.amount:.2f} per month" if pending else None,
+        "can_resume": bool(pending and mandate.paystack_checkout_url and settings.PAYSTACK_SECRET_KEY
+                           and billing_configuration_status() == "AVAILABLE"),
         "active_plan": current.plan.name if current and (active or not paid_through) else None,
         "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running,
         "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
@@ -146,6 +154,24 @@ class OwnerBilling(generics.GenericAPIView):
         data = self.get_serializer(data=request.data)
         data.is_valid(raise_exception=True)
         choice = data.validated_data
+        if choice["action"] in ("RESUME", "DISCARD_TEST"):
+            pending = get_object_or_404(
+                PayfastMandate.objects.select_for_update(),
+                pk=choice.get("pending_id"), vendor_id=store.vendor_id,
+                sandbox=settings.PAYFAST_SANDBOX, cancelled_at__isnull=True,
+                subscription__isnull=True,
+            )
+            if choice["action"] == "DISCARD_TEST":
+                if not pending.sandbox:
+                    raise ValidationError("Only test checkouts can be discarded.")
+                pending.cancelled_at = timezone.now()
+                pending.save(update_fields=["cancelled_at"])
+                return Response({"billing": billing_summary(store)})
+            if not billing_summary(store)["can_resume"] or not pending.paystack_checkout_url:
+                raise ValidationError("This payment link is unavailable. Refresh billing status.")
+            return Response({"checkout_form": {
+                "url": pending.paystack_checkout_url, "method": "GET", "fields": {},
+            }}, headers={"Cache-Control": "no-store"})
         if choice["action"] == "CANCEL_RENEWAL":
             mandate = get_object_or_404(
                 PayfastMandate.objects.select_related("subscription"),

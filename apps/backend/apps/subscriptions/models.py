@@ -767,6 +767,7 @@ class SubscriptionEvent(models.Model):
 class PayfastMandate(models.Model):
     """Monthly terms frozen before sending an owner to hosted checkout."""
 
+    paystack_checkout_url = models.URLField(max_length=512, blank=True, default="")
     paystack_plan = models.CharField(max_length=100, unique=True, null=True, blank=True)
     paystack_plan_id = models.PositiveBigIntegerField(null=True, blank=True)
 

@@ -49,6 +49,7 @@ export function BusinessBilling({ store, page, client, close }) {
     setError('')
     try {
       const body = { action }
+      if (action === 'RESUME' || action === 'DISCARD_TEST') body.pending_id = data.pending_id
       if (action === 'ENROL') Object.assign(body, { plan_code: offer.code, amount: offer.monthly_price })
       const result = await client('/directory/my-businesses/' + store.id + '/billing/', { method: 'POST', body })
       if (result.checkout_form) openCheckout(result.checkout_form)
@@ -67,12 +68,22 @@ export function BusinessBilling({ store, page, client, close }) {
     {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
     {!data && !page.error && <p role="status">Loading billing…</p>}
     {data && <>
-      <p><strong>{labels[data.status]}</strong>{data.active_plan && data.status !== 'FREE' && ' · ' + data.active_plan}</p>
+      <p><strong>{labels[data.status]}</strong>{data.active_plan && data.status !== 'FREE' && data.status !== 'PENDING' && ' · ' + data.active_plan}</p>
       {data.paid_through && <p>Paid period ends {new Date(data.paid_through).toLocaleDateString('en-ZA', {
         timeZone: 'Africa/Johannesburg', dateStyle: 'long',
       })}</p>}
-      {data.sandbox && offer && <p className="notice">Test mode checkout uses test payments.</p>}
-      {data.status === 'PENDING' && <p>Check this status after completing checkout. Contact Mzansi support if you closed checkout or the payment remains pending.</p>}
+      {data.sandbox && (offer || data.pending_id) && <p className="notice">Test mode checkout uses test payments.</p>}
+      {data.status === 'PENDING' && <div className="review-form">
+        <h3>{data.pending_plan}</h3>
+        <p>If you already paid, refresh billing status before trying again.</p>
+        {data.can_resume && <button type="button" className="button dark" disabled={busy}
+          onClick={() => submit('RESUME')}>Resume payment on Paystack</button>}
+        {data.sandbox && data.pending_id ? <button type="button" className="button outline" disabled={busy}
+          onClick={() => {
+            if (window.confirm('Discard this unfinished test checkout and return to plan selection?')) submit('DISCARD_TEST')
+          }}>Discard test checkout and choose a plan</button>
+          : !data.can_resume && <p>Contact Mzansi support if payment remains pending.</p>}
+      </div>}
       {!offer && data.status === 'FREE' && <p>{billingAvailabilityMessages[data.availability] || 'No paid plan is available for this business yet.'}</p>}
       {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit('ENROL') }}>
         {offers.length > 1 && <label>Monthly plan<select value={offer.code} onChange={event => {
@@ -83,7 +94,7 @@ export function BusinessBilling({ store, page, client, close }) {
         <p>Your card will be charged {price} today and monthly until you cancel renewal. You can cancel future charges here and keep access through your paid period.</p>
         <label className="report-confirm"><input type="checkbox" required checked={confirmed}
           onChange={event => setConfirmed(event.target.checked)}/> I agree to the monthly renewal and the <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a></label>
-        <button className="button dark" disabled={busy}>{busy ? 'Starting checkout…' : 'Continue to checkout'}</button>
+        <button className="button dark" disabled={busy}>{busy ? 'Starting checkout…' : data.sandbox ? 'Continue to test payment' : 'Continue to checkout'}</button>
       </form>}
       {data.can_cancel && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmCancel) submit('CANCEL_RENEWAL') }}>
         <label className="report-confirm"><input type="checkbox" required checked={confirmCancel}
