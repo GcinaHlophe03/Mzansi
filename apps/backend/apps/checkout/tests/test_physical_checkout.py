@@ -1,3 +1,6 @@
+import hmac
+import json
+from apps.payments.providers.paystack import PaystackError
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -297,3 +300,76 @@ class PhysicalCheckoutTests(TestCase):
         self.assertEqual(cart.status, cart.Status.CONVERTED)
         self.assertEqual(PaymentWebhookEvent.objects.filter(processed=True).count(), 1)
         self.assertEqual(payment.order.checkout_session.status, "COMPLETED")
+
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_fixture", PAYFAST_SANDBOX=True)
+    def paystack_checkout(self):
+        cart = get_or_create_active_cart(user=self.user)
+        add_physical_product(cart=cart, variant=self.variant, quantity=2)
+        return begin_checkout(
+            cart=cart, idempotency_key="paystack-test", payment_provider="PAYSTACK",
+            shipping_address_snapshot={"city": "Durban", "country": "ZA"},
+            billing_address_snapshot={"city": "Durban", "country": "ZA"},
+        )
+
+    @patch("apps.payments.providers.paystack.PaystackGateway.request")
+    def test_checkout_rejects_wrong_reference(self, api):
+        api.return_value = {
+            "reference": "incorrect",
+            "authorization_url": "https://checkout.paystack.com/test",
+        }
+        with self.assertRaises(PaystackError):
+            self.paystack_checkout()
+        self.assertEqual(self.variant.inventory_levels.get().quantity_reserved, 0)
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_fixture", PAYFAST_SANDBOX=True)
+    @patch("apps.payments.providers.paystack.PaystackGateway.request")
+    def test_paystack_confirmation(self, api):
+        def initialize(path, payload):
+            self.assertEqual(path, "transaction/initialize")
+            self.assertEqual(payload["amount"], 210000)
+            self.assertEqual(payload["currency"], "ZAR")
+            self.assertEqual(payload["email"], self.user.email)
+            return {
+                "reference": payload["reference"],
+                "authorization_url": "https://checkout.paystack.com/test",
+            }
+
+        api.side_effect = initialize
+        session = self.paystack_checkout()
+        order = session.order
+        payment = order.payments.get()
+        ref = str(payment.pk)
+        charge = dict(domain="test", id=42, reference=ref, amount=210000, currency="ZAR", status="success")
+        body = json.dumps({"event": "charge.success", "data": charge}).encode()
+        signature = hmac.digest(b"sk_test_fixture", body, "sha512").hex()
+
+        def notify(token=signature):
+            return self.client.post(
+                "/api/v1/payments/paystack/webhook/", body,
+                content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE=token,
+            ).status_code
+
+        self.assertEqual(notify("bad"), 403)
+        self.assertEqual(api.call_count, 1)
+        api.side_effect = PaystackError()
+        self.assertEqual(notify(), 503)
+        api.side_effect = None
+        for field, value in (("amount", 1), ("currency", "USD"), ("reference", "other"),
+                             ("status", "failed"), ("id", 43)):
+            api.return_value = {**charge, field: value}
+            self.assertEqual(notify(), 409)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "PENDING")
+        api.return_value = charge
+        self.assertEqual(notify(), 200)
+        api.assert_called_with("transaction/verify/" + ref)
+        api.reset_mock()
+        self.assertEqual(notify(), 200)
+        api.assert_not_called()
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "PAID")
+        session.refresh_from_db()
+        self.assertEqual(session.status, "COMPLETED")
+        self.assertEqual(payment.attempts.get().status, "PAID")
+        self.assertEqual(self.variant.inventory_levels.get().quantity_on_hand, 3)

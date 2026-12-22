@@ -1,4 +1,6 @@
 import logging
+from apps.payments.providers.paystack import PaystackError
+from apps.subscriptions.services.paystack_billing import enroll, disable
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -38,6 +40,7 @@ class PlanSummary(serializers.Serializer):
 
 
 class BusinessPlanOptions(serializers.Serializer):
+    provider = serializers.CharField()
     offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
     availability = serializers.CharField()
@@ -53,6 +56,7 @@ class BusinessPlans(generics.GenericAPIView):
         offers = list(monthly_plans())
         availability = plan_availability(offers)
         return Response(self.get_serializer({
+            "provider": "PAYSTACK" if settings.PAYSTACK_SECRET_KEY else "PAYFAST",
             "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
             "missing_settings": missing_payfast_settings() if availability == "PAYFAST_CONFIGURATION_INCOMPLETE" else [],
         }).data, headers={"Cache-Control": "no-store"})
@@ -149,11 +153,12 @@ class OwnerBilling(generics.GenericAPIView):
                 sandbox=settings.PAYFAST_SANDBOX, subscription__isnull=False,
             )
             try:
-                cancelled = cancel_at_payfast(UUID(mandate.subscription.provider_subscription_reference))
-            except (OSError, ValueError):
+                token = mandate.subscription.provider_subscription_reference
+                cancelled = disable(token) if mandate.paystack_plan else cancel_at_payfast(UUID(token))
+            except (OSError, ValueError, PaystackError):
                 cancelled = False
             if not cancelled:
-                return Response({"detail": "Payfast did not confirm cancellation. Check with support before retrying."}, status=503)
+                return Response({"detail": "The payment provider did not confirm cancellation. Check with support before retrying."}, status=503)
             now = timezone.now()
             mandate.cancelled_at = now
             mandate.save(update_fields=["cancelled_at"])
@@ -180,6 +185,12 @@ class OwnerBilling(generics.GenericAPIView):
             vendor_id=store.vendor_id, plan=offer, amount=offer.monthly_price,
             sandbox=settings.PAYFAST_SANDBOX, first_renewal=next_month(today, today.day),
         )
+        if settings.PAYSTACK_SECRET_KEY:
+            try:
+                return Response({"checkout_form": enroll(mandate, request.user.email)})
+            except PaystackError:
+                transaction.set_rollback(True)
+                return Response({"detail": "Paystack checkout unavailable."}, status=503)
         return Response({"checkout_form": checkout_form(mandate, request.user.email)})
 
 
@@ -207,7 +218,7 @@ def payfast_billing_notify(request):
         return HttpResponse(status=400)
     if not gross.is_finite() or not reference.isascii() or not reference.isdigit() or len(reference) > 100:
         return HttpResponse(status=400)
-    if not PayfastMandate.objects.filter(pk=mandate_id, sandbox=settings.PAYFAST_SANDBOX, amount=gross).exists():
+    if not PayfastMandate.objects.filter(pk=mandate_id, paystack_plan__isnull=True, sandbox=settings.PAYFAST_SANDBOX, amount=gross).exists():
         return HttpResponse(status=400)
     try:
         if not gateway.confirm_notification(encoded):

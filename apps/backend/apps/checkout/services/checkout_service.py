@@ -100,7 +100,7 @@ def begin_checkout(
     if CheckoutSession.objects.filter(
         cart=cart,
         status=CheckoutSession.Status.AWAITING_PAYMENT,
-        payment_provider="PAYFAST",
+        payment_provider__in=["PAYFAST", "PAYSTACK"],
     ).exists():
         raise ValueError("This cart already has a payment awaiting confirmation.")
 

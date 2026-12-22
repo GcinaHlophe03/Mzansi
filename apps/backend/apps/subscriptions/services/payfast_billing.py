@@ -12,6 +12,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.payments.providers.paystack import available
 from apps.payments.models import PaymentWebhookEvent
 from apps.payments.providers.payfast import NoRedirect, encode_fields, signature
 from apps.payments.services.payment_service import get_gateway
@@ -29,6 +30,8 @@ def next_month(day, billing_day):
 
 
 def billing_configuration_status():
+    if settings.PAYSTACK_SECRET_KEY:
+        return "AVAILABLE" if available() else "PAYSTACK_MODE_MISMATCH"
     if not settings.PAYFAST_BUSINESS_BILLING_ENABLED:
         return "BUSINESS_BILLING_DISABLED"
     if not settings.PAYFAST_ENABLED:
@@ -121,16 +124,17 @@ def signature_for_api(headers):
 @transaction.atomic
 def record_charge(mandate_id, reference, token, gross):
     mandate = PayfastMandate.objects.select_related("plan").get(pk=mandate_id)
+    provider = "PAYSTACK" if mandate.paystack_plan else "PAYFAST"
     Vendor.objects.select_for_update().get(pk=mandate.vendor_id)
     mandate.refresh_from_db()
     event = PaymentWebhookEvent.objects.filter(
-        provider="PAYFAST", provider_event_id=reference,
+        provider=provider, provider_event_id=reference,
         event_type="SUBSCRIPTION_COMPLETE", payload__mandate_id=str(mandate_id),
     ).first()
     if event is None:
         mode = "sandbox" if mandate.sandbox else "live"
         event, _ = PaymentWebhookEvent.objects.get_or_create(
-            provider="PAYFAST", provider_event_id=f"subscription:{mode}:{reference}",
+            provider=provider, provider_event_id=f"subscription:{mode}:{reference}",
             defaults={"event_type": "SUBSCRIPTION_COMPLETE", "payload": {
                 "mandate_id": str(mandate_id), "amount": str(gross),
             }},
@@ -167,7 +171,7 @@ def record_charge(mandate_id, reference, token, gross):
     subscription.save(update_fields=["provider_subscription_reference", "current_period_start", "current_period_end", "updated_at"])
     SubscriptionEvent.objects.create(
         subscription=subscription, event_type=SubscriptionEvent.EventType.ACTIVATED,
-        metadata={"payfast_payment_reference": reference, "amount": str(gross)},
+        metadata={f"{provider.lower()}_payment_reference": reference, "amount": str(gross)},
     )
     event.processed = True
     event.save(update_fields=["processed"])

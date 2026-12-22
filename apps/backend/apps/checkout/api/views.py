@@ -18,6 +18,7 @@ from rest_framework.exceptions import (
 from apps.carts.services.cart_service import (
     get_or_create_active_cart,
 )
+from apps.payments.providers.paystack import PaystackError
 from apps.checkout.api.serializers import (
     CheckoutSessionSerializer,
     StartCheckoutSerializer,
@@ -142,6 +143,8 @@ class CheckoutViewSet(
                 ),
             )
 
+        except PaystackError:
+            return response.Response({"checkout": "Paystack is temporarily unavailable."}, status=503)
         except ValueError as exc:
             raise ValidationError(
                 {

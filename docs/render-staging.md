@@ -84,3 +84,17 @@ The Gmail API works over HTTPS. Mzansi sends the personal or business welcome af
 2. Open [OAuth Playground](https://developers.google.com/oauthplayground/), open its settings and choose **Use your own OAuth credentials**. Use the client ID and secret you created. Authorize only the `https://www.googleapis.com/auth/gmail.send` scope while signed into the Mzansi Gmail account. Exchange the authorization code for tokens and keep the refresh token private.
 3. In **Render → Environment**, set `GMAIL_API_ENABLED=True`, `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET` and `GMAIL_OAUTH_REFRESH_TOKEN`. Repeat on the mail worker if you run one. Mzansi sets the From address automatically in Gmail mode. Deploy the latest backend with migrations. Keep the credentials in Render.
 4. Register and verify a personal account and a business account using addresses you control. Submit and approve a test listing. Confirm the two welcome messages and the approval email arrive from `mzansimarketplace.admin@gmail.com` and that the approval email opens the public listing.
+
+## Paystack test checkout
+
+Use a dedicated test environment. Set PAYSTACK_SECRET_KEY to a Paystack test secret on the backend.
+The existing PAYFAST_SANDBOX flag must be True for test billing. Changing that flag on a live
+system affects existing subscription visibility. Keep live and test databases separate.
+In Paystack test settings use the backend URL ending in /api/v1/payments/paystack/webhook/.
+WEB_URL should point to the owner dashboard origin. Deploy the frontend and backend together.
+
+After migrations, look for "Paystack test key accepted" and the monthly prices in Render logs.
+The probe reads the plans API without creating a payment. The business-plans endpoint reports
+the selected provider and mode. Each enrollment creates a dedicated monthly plan so renewals
+can be matched to a business. Existing Payfast subscriptions retain their original provider.
+Leave Payfast credentials in place until all those subscriptions have ended.

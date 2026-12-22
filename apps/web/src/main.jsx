@@ -7,7 +7,7 @@ import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
-import { BusinessBilling, postToPayfast } from './billing'
+import { BusinessBilling, openCheckout } from './billing'
 import { RegistrationTerms } from './registration-terms'
 import { BusinessLocation } from './business-location'
 import { AccountForm } from './account'
@@ -456,7 +456,7 @@ function BusinessWorkspace({ client, categories, summary }) {
       <p>{pending.map(store => store.name).join(', ')}</p>
       <p>Your application is with Mzansi. Check this dashboard for the review outcome.</p>
       {message && <p className="notice" role="status">{message}</p>}
-      {['return', 'cancelled'].includes(billingReturn) && <p>Check billing to see whether Payfast confirmed your payment.</p>}
+      {['return', 'cancelled'].includes(billingReturn) && <p>Check billing to see whether the provider confirmed your payment.</p>}
       <div className="workspace-actions">{pending.map(store => <button type="button" className="button outline" key={store.id}
         onClick={() => openTool('billing', store)}>{pending.length === 1 ? 'Manage billing' : 'Billing for ' + store.name}</button>)}</div>
       {billingStore && <OwnerBilling key={billingStore.id} store={billingStore} client={client} close={() => setTool(null)}/>}
@@ -497,7 +497,7 @@ function BusinessWorkspace({ client, categories, summary }) {
       ['In review', summary.data?.submitted], ['Catalog listings', summary.data?.listings],
     ]}/>
     <ActivityPanel client={client}/></section>}
-    {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from Payfast. Open Billing for your business to check payment confirmation.</p>}
+    {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from checkout. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
     <section className="workspace-businesses">
     <p>Manage your directory profiles and business photos.</p>
@@ -662,7 +662,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
       return
     }
     if (submitForReview && planCode && (!plan || !agreed)) {
-      setError('Confirm the monthly plan and price before continuing to Payfast.')
+      setError('Confirm the monthly plan and price before continuing to checkout.')
       return
     }
     if (submitForReview && (!data.description.trim() || !data.city.trim() || !data.province ||
@@ -714,9 +714,9 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
             const billing = await client('/directory/my-businesses/' + saved.id + '/billing/', {
               method: 'POST', body: { action: 'ENROL', plan_code: plan.code, amount: plan.monthly_price },
             })
-            postToPayfast(billing.checkout_form)
+            openCheckout(billing.checkout_form)
           } catch (failure) {
-            onSubmitted('Application submitted. Payfast checkout could not start. Open Manage billing for this business. ' + failure.message)
+            onSubmitted('Application submitted. Hosted checkout could not start. Open Manage billing for this business. ' + failure.message)
             return
           }
         }
@@ -819,7 +819,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
           {!plans.error && !plans.data && <p role="status">Loading paid plans…</p>}
           {plans.data && !offers.length && <p>Paid plans are temporarily unavailable. You can submit a free listing and upgrade from Billing when checkout is enabled.</p>}
           {plan && <>
-            <p>{plans.data?.sandbox ? 'Payfast sandbox uses test cards and charges no real money.' : 'Payfast charges immediately and then monthly until you cancel.'} Your listing still needs approval before it appears in the directory. Enter card details on Payfast.</p>
+            <p>{plans.data?.sandbox ? 'Test mode uses test cards and charges no real money.' : 'Billing starts immediately and then monthly until you cancel.'} Your listing still needs approval before it appears in the directory. Enter card details on the secure checkout page.</p>
             <label className="inline-check"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)}/>
               <span>I agree to the monthly billing and <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a>.</span></label>
           </>}
@@ -831,7 +831,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
         {!wizard && <button className="button dark" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
         {wizard && !lastStep && <button className="button dark" disabled={busy}>Continue</button>}
         {wizard && lastStep && <>
-          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : plan ? 'Submit and continue to Payfast' : 'Submit application'}</button>
+          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : plan ? 'Submit and continue to checkout' : 'Submit application'}</button>
           <button className="button outline" value="draft" disabled={busy}>Save draft</button>
         </>}
       </div>

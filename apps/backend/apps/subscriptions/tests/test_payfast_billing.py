@@ -194,3 +194,46 @@ class PayfastBusinessBillingTests(TestCase):
         with patch("apps.subscriptions.services.entitlement_service.timezone.now",
                    return_value=subscription.current_period_end + timedelta(days=1)):
             self.assertNotEqual(_entitlement_plan(self.vendor), self.plan)
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_fixture", PAYFAST_ENABLED=False)
+    @patch("apps.payments.providers.paystack.PaystackGateway.request")
+    def test_paystack_monthly(self, api):
+        import hmac
+        import json
+
+        self.client.force_authenticate(user=self.owner)
+        def gateway(path, payload=None):
+            if path == "plan":
+                self.assertEqual(payload["amount"], 9900)
+                self.assertEqual(payload["interval"], "monthly")
+                return {"id": 22, "plan_code": "PLN_test"}
+            self.assertEqual(path, "transaction/initialize")
+            self.assertEqual(payload["plan"], "PLN_test")
+            return {"reference": payload["reference"], "authorization_url": "https://checkout.paystack.com/demo"}
+
+        api.side_effect = gateway
+        response = self.client.post(self.billing_url, {"action":"ENROL","plan_code":"DIRECTORY","amount":"99.00"})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["checkout_form"]["method"], "GET")
+        mandate = PayfastMandate.objects.get()
+        charge = dict(id=321, reference=f"monthly-{mandate.pk}", domain="test", currency="ZAR",
+                      amount=9900, plan="PLN_test", customer={"id": 23}, status="success")
+        def notify():
+            body = json.dumps({"event":"charge.success", "data":charge}).encode()
+            return self.client.post("/api/v1/payments/paystack/webhook/", body, content_type="application/json",
+                HTTP_X_PAYSTACK_SIGNATURE=hmac.digest(b"sk_test_fixture", body, "sha512").hex())
+        api.side_effect = [{**charge, "amount":1}, charge, [{"subscription_code":"SUB_test"}]]
+        self.assertEqual(notify().status_code, 409)
+        self.assertEqual(notify().status_code, 200)
+        self.assertEqual(notify().status_code, 200)
+        self.assertEqual(self.client.get(self.billing_url).data["status"], "ACTIVE")
+        first_end = get_current_subscription(self.vendor).current_period_end
+        charge.update(id=322, reference="renewal-2")
+        api.side_effect = [charge, [{"subscription_code":"SUB_test"}]]
+        with patch("django.utils.timezone.now", return_value=first_end):
+            self.assertEqual(notify().status_code, 200)
+            self.assertEqual(notify().status_code, 200)
+        self.assertGreater(get_current_subscription(self.vendor).current_period_end, first_end)
+        api.side_effect = [{"subscription_code":"SUB_test","email_token":"test-token"}, {}]
+        result = self.client.post(self.billing_url, {"action":"CANCEL_RENEWAL"})
+        self.assertEqual(result.data["billing"]["status"], "CANCELLED")

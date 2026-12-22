@@ -1,3 +1,4 @@
+from apps.payments.webhooks import paystack_webhook
 from django.urls import (
     include,
     path,
@@ -173,6 +174,7 @@ router.register(
 
 
 urlpatterns = [
+    path("payments/paystack/webhook/", paystack_webhook, name="paystack-webhook"),
     path("directory/", include("apps.api.v1.directory.urls")),
     path("payments/payfast/notify/", payfast_notify, name="payfast-notify"),
     path(

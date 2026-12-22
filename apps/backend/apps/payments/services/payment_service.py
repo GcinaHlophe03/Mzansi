@@ -15,6 +15,7 @@ from apps.payments.providers.fake import (
     FakePaymentGateway,
 )
 
+from apps.payments.providers.paystack import PaystackGateway, available
 from apps.payments.providers.payfast import PayfastGateway
 
 
@@ -33,6 +34,8 @@ def missing_payfast_settings():
 
 
 def get_gateway(provider):
+    if provider == "PAYSTACK" and available():
+        return PaystackGateway()
     if provider == "FAKE" and settings.ALLOW_FAKE_PAYMENTS:
         return FakePaymentGateway()
     if provider == "PAYFAST" and settings.PAYFAST_ENABLED:

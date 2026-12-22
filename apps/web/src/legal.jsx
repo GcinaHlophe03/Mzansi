@@ -7,7 +7,7 @@ const legal = {
     sections: [
       ['Information we use', 'We process account details, saved businesses and messages you send through Mzansi. Business submissions include public listing details and legal details used for review. Listing photos and the contact details marked public can appear in the directory.'],
       ['Why we use it', 'We use this information to provide accounts, publish approved listings, deliver conversations, protect accounts and investigate reports. We record directory activity such as profile views, saves and contact button clicks to show aggregate totals. Public contact information may be copied or indexed after publication.'],
-      ['Service providers', 'Our hosting and storage providers process information to run the directory. When Clerk sign-in is enabled, Clerk processes authentication and email verification. A business you contact receives your message and may have its own privacy policy. Listing reports and their details are available to authorized Mzansi moderators. Payfast processes membership payments on its checkout page. Mzansi receives billing references and confirmation status.'],
+      ['Service providers', 'Our hosting and storage providers process information to run the directory. When Clerk sign-in is enabled, Clerk processes authentication and email verification. A business you contact receives your message and may have its own privacy policy. Listing reports and their details are available to authorized Mzansi moderators. Paystack or Payfast processes membership payments on its checkout page. Mzansi receives billing references and confirmation status.'],
       ['Retention and your choices', 'You can remove favorites, edit your listing and ask for access, correction or deletion of your information. Some information may need to be kept to resolve a dispute, prevent fraud, or meet a legal obligation.'],
       ['Contact and complaints', 'Use the support details in the Contact page to make a privacy request. In South Africa, you can also lodge a complaint with the Information Regulator.'],
     ],
@@ -25,11 +25,11 @@ const legal = {
   },
   'subscription-terms': {
     title: 'Business subscription terms',
-    intro: 'These terms apply to optional monthly Mzansi business memberships paid through Payfast.',
+    intro: 'These terms apply to optional monthly Mzansi business memberships paid through Paystack or Payfast.',
     sections: [
-      ['Price and renewal', 'Checkout shows the plan, price in South African rand and monthly billing frequency before you authorize payment. Your membership starts after we receive payment confirmation. Payfast charges the agreed amount each month until you cancel renewal.'],
-      ['Cancellation', 'Open Billing in your business dashboard to cancel automatic renewal. Access to the paid plan continues until the end of the paid period. Check that cancellation is confirmed in Billing. Contact Mzansi if Payfast cannot confirm the request.'],
-      ['Application review', 'Selecting a paid plan starts billing when Payfast confirms your payment. Directory publication requires separate approval. You can manage your subscription while your application is under review. If your application is declined, contact Mzansi about your payment and cancel any future renewal from Billing.'],
+      ['Price and renewal', 'Checkout shows the plan, price in South African rand and monthly billing frequency before you authorize payment. Your membership starts after we receive payment confirmation. Paystack or Payfast charges the agreed amount each month until you cancel renewal.'],
+      ['Cancellation', 'Open Billing in your business dashboard to cancel automatic renewal. Access to the paid plan continues until the end of the paid period. Check that cancellation is confirmed in Billing. Contact Mzansi if Paystack or Payfast cannot confirm the request.'],
+      ['Application review', 'Selecting a paid plan starts billing when Paystack or Payfast confirms your payment. Directory publication requires separate approval. You can manage your subscription while your application is under review. If your application is declined, contact Mzansi about your payment and cancel any future renewal from Billing.'],
       ['Billing questions', 'Contact Mzansi with your business name and payment reference for billing errors, duplicate charges, or refund requests. Statutory cancellation and refund rights apply.'],
     ],
   },

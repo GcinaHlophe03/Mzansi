@@ -70,7 +70,7 @@ class StaffSubscriptionLedger(generics.GenericAPIView):
             text_id=OuterRef("mandate_reference"), sandbox=options["mode"] == "sandbox",
         )
         events = PaymentWebhookEvent.objects.filter(
-            provider="PAYFAST", event_type="SUBSCRIPTION_COMPLETE", processed=True,
+            provider__in=["PAYFAST", "PAYSTACK"], event_type="SUBSCRIPTION_COMPLETE", processed=True,
             received_at__gte=datetime.combine(start, time.min, SA),
             received_at__lt=datetime.combine(end, time.min, SA),
         ).annotate(

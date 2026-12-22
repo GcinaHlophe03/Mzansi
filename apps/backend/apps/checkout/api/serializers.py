@@ -42,8 +42,9 @@ class StartCheckoutSerializer(
             choices=[
                 "FAKE",
                 "PAYFAST",
+                "PAYSTACK",
             ],
-            default=lambda: "FAKE" if settings.ALLOW_FAKE_PAYMENTS else "PAYFAST",
+            default=lambda: "PAYSTACK" if settings.PAYSTACK_SECRET_KEY else "FAKE" if settings.ALLOW_FAKE_PAYMENTS else "PAYFAST",
         )
     )
 

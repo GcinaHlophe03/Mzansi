@@ -765,7 +765,10 @@ class SubscriptionEvent(models.Model):
         )
 
 class PayfastMandate(models.Model):
-    """Commercial terms frozen before sending an owner to Payfast."""
+    """Monthly terms frozen before sending an owner to hosted checkout."""
+
+    paystack_plan = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    paystack_plan_id = models.PositiveBigIntegerField(null=True, blank=True)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
