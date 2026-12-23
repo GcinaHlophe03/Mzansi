@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.utils import timezone
 
 from apps.moderation.models import (
     ModerationAction,
@@ -10,6 +11,7 @@ from apps.reviews.models import Review
 from apps.reviews.services.review_service import (
     rebuild_rating_summary,
 )
+from apps.stores.models import Store
 from apps.vendors.models import Vendor
 
 
@@ -55,7 +57,16 @@ def apply_moderation_action(
 ):
     report = case.report
 
-    if action_type == (
+    if action_type == ModerationAction.ActionType.HIDE_STORE:
+        if report.target_type != Report.TargetType.STORE:
+            raise ValueError("Report target is not a store.")
+        changed = Store.objects.filter(pk=report.target_id, status=Store.Status.ACTIVE).update(
+            status=Store.Status.PAUSED, updated_at=timezone.now(),
+        )
+        if not changed:
+            raise ValueError("The listing is already unavailable. Resolve the report with a note.")
+
+    elif action_type == (
         ModerationAction
         .ActionType
         .HIDE_OFFERING
@@ -100,9 +111,8 @@ def apply_moderation_action(
             ]
         )
 
-        rebuild_rating_summary(
-            offering=review.offering
-        )
+        if review.offering_id:
+            rebuild_rating_summary(offering=review.offering)
 
     elif action_type == (
         ModerationAction

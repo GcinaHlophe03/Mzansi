@@ -11,9 +11,7 @@ from apps.stores.models import Store
 from apps.common.files.paths import (
     offering_media_upload_path,
 )
-from apps.common.files.storage import (
-    public_storage,
-)
+from apps.offerings.storage import offering_media_storage
 from apps.common.files.validators import (
     validate_public_media,
 )
@@ -373,7 +371,7 @@ class OfferingMedia(models.Model):
     upload_to=(
         offering_media_upload_path
     ),
-    storage=public_storage,
+    storage=offering_media_storage,
     validators=[
         validate_public_media,
     ],

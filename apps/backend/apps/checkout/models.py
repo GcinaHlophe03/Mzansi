@@ -39,8 +39,9 @@ class CheckoutSession(models.Model):
 
     idempotency_key = models.CharField(
         max_length=255,
-        unique=True,
     )
+
+    payment_provider = models.CharField(max_length=32, default="FAKE")
 
     status = models.CharField(
         max_length=30,
@@ -92,3 +93,9 @@ class CheckoutSession(models.Model):
 
     class Meta:
         db_table = "checkout_session"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                name="checkout_session_user_idempotency_key",
+            ),
+        ]

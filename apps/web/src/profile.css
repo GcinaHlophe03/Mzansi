@@ -1,0 +1,105 @@
+.business-profile {
+  --inset:clamp(20px,3vw,36px);
+  --panel-border:1px solid #e0e5da;
+  width:min(100%,1120px);
+  overflow-wrap:anywhere;
+}
+.business-profile > :is(.profile,.business-catalog,.business-promotions,.business-visit,.business-reviews) {
+  margin:24px 0 0;
+  max-width:none;
+  padding-top:0;
+}
+.business-profile .profile,.business-visit > section,.business-reviews {
+  background:#fffefa;
+  border:var(--panel-border);
+  border-radius:21px;
+  box-shadow:0 5px 22px #213d3208;
+}
+.business-profile .profile { display:grid; grid-template-columns:minmax(0,38%) minmax(0,1fr); margin-top:14px }
+.business-profile .profile-banner { position:relative; max-height:none; height:100%; min-height:300px }
+.business-profile .profile-banner img { position:absolute; inset:0 }
+.business-profile .profile-content { padding:var(--inset); align-self:center }
+.business-profile .profile-heading { align-items:start; gap:16px }
+.business-profile .profile-heading h1 { font-size:clamp(36px,4vw,57px); line-height:1.04; margin-bottom:7px }
+.business-profile .profile-icon { width:54px; height:54px; background:#e7eee2; color:#36533b }
+.business-profile .profile-location { color:#94452f; font-size:.88rem }
+.business-profile .description { line-height:1.7; color:#394639; margin-top:16px }
+.business-profile .actions { border-top:var(--panel-border); padding-top:20px; gap:10px }
+.business-profile .button { white-space:normal; font-size:.92rem; padding:11px 14px }
+.business-profile .actions .coral { background:#244636; color:white }
+.business-profile .business-visit { display:grid; align-items:stretch; grid-template-columns:1.2fr 1fr; gap:24px }
+.business-profile .business-visit:empty { display:none }
+.business-visit > :only-child { grid-column:1/-1 }
+.business-visit > section,.business-profile .business-reviews { padding:var(--inset); min-width:0 }
+.business-profile h2,.business-profile .directory h2 { font:700 clamp(21px,2vw,26px)/1.2 'DM Sans',sans-serif; letter-spacing:-.035em; margin:0 }
+.business-profile .directory h2 { margin-bottom:18px }
+.business-visit h2,.review-meta,.review-meta span,.review-meta small,.map-actions,.review-submit,.reviews-heading,.rating-picker { display:flex; align-items:center; gap:10px }
+.business-visit h2 svg { color:#9a4d36 }
+.business-visit .profile-hours dl { max-width:none; margin:14px 0 0 }
+.business-visit .profile-hours dl > div { padding:10px 0; grid-template-columns:1fr auto; border-color:#e9ece4 }
+.business-visit .profile-hours dl > div:last-child { border:0; padding-bottom:0 }
+.business-visit .profile-hours dd { font-weight:600; font-variant-numeric:tabular-nums; text-align:right }
+.business-visit .profile-hours dt { color:#556355 }
+.business-profile .business-map { gap:14px; grid-template-rows:auto auto 1fr auto; align-content:start }
+.business-map address { color:#526051; line-height:1.5 }
+.map-cover,.business-map .map-preview { width:100%; height:100%; min-height:180px; border-radius:14px; border:0; background:#e0ebd9 }
+.map-cover { display:grid; place-items:center; position:relative; overflow:hidden }
+.map-cover > svg { position:absolute; inset:0; width:100%; height:100% }
+.map-cover span { display:flex; align-items:center; gap:8px; position:relative; color:white; background:#254737; padding:12px 19px; border-radius:28px; font-weight:600; box-shadow:0 5px 14px #17372725 }
+.map-cover:hover span { background:#376449 }
+.map-actions,.reviews-heading,.review-meta,.review-submit { justify-content:space-between; flex-wrap:wrap }
+.business-profile .business-reviews { margin-bottom:16px }
+.business-reviews h2 small { color:var(--subtle); font-size:.78em; font-weight:400 }
+.business-reviews > p,.business-reviews .public-review { margin-top:20px }
+.public-review { border-top:var(--panel-border); padding-top:22px }
+.review-meta { justify-content:start; color:#546155; margin-bottom:12px }
+.review-meta span { color:#b36016; gap:3px }
+.review-meta small { gap:5px; color:#346547 }
+.review-meta time { margin-left:auto; font-size:.84rem }
+.public-review h3 { margin-bottom:6px; font-size:1.1rem }
+.public-review p { white-space:pre-wrap; max-width:78ch }
+#review-editor:not([hidden]),.business-profile .business-report form {
+  display:grid; grid-template-columns:minmax(220px,1fr) minmax(0,1.5fr); gap:20px;
+  padding:clamp(14px,2.5vw,28px); margin-top:22px; background:#f2f5ed; border-radius:16px;
+}
+#review-editor :is(fieldset,legend) { padding:0; margin:0; border:none; min-width:0 }
+#review-editor legend,.business-profile form label { font-size:.92rem; font-weight:600 }
+.business-profile form label { display:grid; gap:8px; min-width:0 }
+.business-profile form :is(textarea,input:not([type=radio]),select) { background:white; border:1px solid #cdd6c8; border-radius:10px; font:400 1rem/1.5 'DM Sans',sans-serif; padding:12px; width:100%; min-width:0 }
+.business-profile textarea { resize:vertical }
+.rating-picker { gap:0; color:#ab5316; margin-top:8px; flex-wrap:wrap }
+.rating-picker label { position:relative; width:42px; height:46px; place-items:center; cursor:pointer }
+.rating-picker input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.rating-picker label:focus-within { outline:2px solid #99462e; border-radius:8px }
+.rating-picker label:hover { background:#fbe7cc; border-radius:8px }
+.rating-picker span { color:var(--subtle); font-size:.86rem; padding:6px }
+.review-body,.review-submit,#review-editor p { grid-column:1/-1 }
+.review-submit small { color:var(--subtle) }
+.business-profile .business-report form { grid-template-columns:minmax(0,1fr) }
+@media(max-width:900px) {
+  .business-profile .profile { grid-template-columns:minmax(0,1fr) }
+  .business-profile .profile-banner { height:clamp(165px,35vw,265px); min-height:0 }
+  .business-profile .business-visit { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+}
+@media(max-width:720px) {
+  .business-profile .business-visit,#review-editor:not([hidden]) { grid-template-columns:minmax(0,1fr) }
+  .business-profile .profile-heading { gap:10px }
+  .business-profile .profile-icon { width:38px; height:38px }
+  .business-profile .profile-heading h1 { font-size:clamp(28px,7.3vw,36px) }
+  .business-profile .actions .button { flex:1 0 auto; max-width:100% }
+  .business-profile .actions .coral { flex-basis:100% }
+  .business-profile .reviews-heading,.review-submit { gap:15px }
+  .business-reviews .button { width:100% }
+  .business-visit .profile-hours dl > div { font-size:.93rem }
+  .review-meta time { margin-left:0 }
+  .business-map .map-preview { min-height:240px }
+  .rating-picker label { width:20% }
+}
+.business-profile .actions:has(> :nth-child(5)) .coral { flex-basis:100% }
+.business-profile .actions:has(> :nth-child(5)) .outline { flex:1 0 auto }
+.business-profile .profile-banner img { min-height:0 }
+@media(max-width:720px){
+  .business-profile .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .business-profile .actions .coral, .business-profile .actions > :last-child:nth-child(even) { grid-column:1/-1 }
+  .business-profile .actions .button { padding-inline:6px }
+}

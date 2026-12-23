@@ -2,6 +2,8 @@ from celery import shared_task
 
 from django.core.mail import send_mail
 from django.conf import settings
+from django.db import transaction
+from django.template.loader import render_to_string
 
 from apps.notifications.models import (
     NotificationDelivery,
@@ -16,6 +18,7 @@ from apps.notifications.models import (
         "max_retries": 3,
     },
 )
+@transaction.atomic
 def deliver_notification(
     delivery_id,
 ):
@@ -33,6 +36,7 @@ def deliver_notification(
                 "notification",
                 "notification__user",
             )
+            .select_for_update(of=("self",))
             .get(
                 pk=delivery_id
             )
@@ -66,17 +70,27 @@ def deliver_notification(
                 "reason": "missing_email",
             }
 
-        send_mail(
-            subject=notification.title,
-            message=notification.body,
-            from_email=(
-                settings.DEFAULT_FROM_EMAIL
-            ),
-            recipient_list=[
-                user.email,
-            ],
-            fail_silently=False,
+        html = None
+        data = notification.data
+        path = data.get("email_action_path")
+        if data.get("email_banner") and path and path.startswith("/") and not path.startswith("//"):
+            home = settings.WEB_URL.rstrip("/")
+            html = render_to_string("notifications/branded_email.html", {
+                "title": notification.title,
+                "banner": data["email_banner"],
+                "body": notification.body.rsplit("\n\n", 1)[0],
+                "action_url": home + path,
+                "action_label": data["email_action_label"],
+                "contact_url": home + "/contact/",
+            })
+
+        sent = send_mail(
+            subject=notification.title, message=notification.body,
+            from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[user.email],
+            html_message=html, fail_silently=False,
         )
+        if sent != 1:
+            raise OSError("The email backend did not accept the notification.")
 
         delivery.status = "SENT"
         delivery.save(

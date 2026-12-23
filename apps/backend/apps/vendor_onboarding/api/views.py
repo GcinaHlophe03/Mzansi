@@ -1,8 +1,14 @@
+import logging
+
+from botocore.exceptions import BotoCoreError, ClientError
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import (
     get_object_or_404,
 )
 
 from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
     extend_schema,
 )
 
@@ -42,6 +48,9 @@ from apps.vendor_onboarding.services.document_service import (
 from apps.vendors.models import (
     VendorMembership,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 ONBOARDING_MANAGEMENT_ROLES = (
@@ -217,6 +226,17 @@ class SellerOnboardingApplicationViewSet(
                 str(exc)
             ) from exc
 
+        except (BotoCoreError, ClientError, OSError) as exc:
+            code = exc.response.get("Error", {}).get("Code", "") if isinstance(exc, ClientError) else ""
+            logger.warning("Private verification document storage unavailable (%s, code=%s)", type(exc).__name__, code)
+            return response.Response(
+                {"detail": "Private document uploads are temporarily unavailable. You can retry from your draft."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
+
         except ValueError as exc:
             raise ValidationError(
                 {
@@ -237,6 +257,7 @@ class SellerOnboardingApplicationViewSet(
         )
 
     @extend_schema(
+        parameters=[OpenApiParameter("document_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
         responses={
             200: (
                 VerificationDocumentDownloadSerializer

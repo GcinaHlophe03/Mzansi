@@ -763,3 +763,34 @@ class SubscriptionEvent(models.Model):
             f"{self.subscription} - "
             f"{self.event_type}"
         )
+
+class PayfastMandate(models.Model):
+    """Monthly terms frozen before sending an owner to hosted checkout."""
+
+    eft_reference = models.CharField(max_length=16, unique=True, null=True, blank=True)
+    eft_bank_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    eft_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT)
+    eft_reviewed_at = models.DateTimeField(null=True, blank=True)
+    eft_recipient = models.JSONField(default=dict, blank=True)
+    paystack_checkout_url = models.URLField(max_length=512, blank=True, default="")
+    paystack_plan = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    paystack_plan_id = models.PositiveBigIntegerField(null=True, blank=True)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.PROTECT)
+    subscription = models.OneToOneField(VendorSubscription, on_delete=models.PROTECT, null=True, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    first_renewal = models.DateField()
+    sandbox = models.BooleanField()
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        permissions = [("review_eft", "Reconcile manual EFT payments")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vendor", "sandbox"], condition=Q(cancelled_at__isnull=True),
+                name="one_open_payfast_mandate_per_mode",
+            ),
+        ]

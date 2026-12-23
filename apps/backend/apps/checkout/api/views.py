@@ -2,6 +2,8 @@ from django.shortcuts import (
     get_object_or_404,
 )
 
+from drf_spectacular.utils import extend_schema
+
 from rest_framework import (
     decorators,
     permissions,
@@ -16,6 +18,7 @@ from rest_framework.exceptions import (
 from apps.carts.services.cart_service import (
     get_or_create_active_cart,
 )
+from apps.payments.providers.paystack import PaystackError
 from apps.checkout.api.serializers import (
     CheckoutSessionSerializer,
     StartCheckoutSerializer,
@@ -79,6 +82,7 @@ class CheckoutViewSet(
             serializer.data
         )
 
+    @extend_schema(request=StartCheckoutSerializer, responses={201: CheckoutSessionSerializer})
     @decorators.action(
         detail=False,
         methods=["post"],
@@ -139,6 +143,8 @@ class CheckoutViewSet(
                 ),
             )
 
+        except PaystackError:
+            return response.Response({"checkout": "Paystack is temporarily unavailable."}, status=503)
         except ValueError as exc:
             raise ValidationError(
                 {

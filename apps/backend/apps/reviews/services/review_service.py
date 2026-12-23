@@ -188,7 +188,8 @@ def reply_to_review(
     user,
     body,
 ):
-    vendor = review.offering.store.vendor
+    store = review.directory_store if review.directory_store_id else review.offering.store
+    vendor = store.vendor
 
     allowed = user_has_vendor_role(
         user=user,
