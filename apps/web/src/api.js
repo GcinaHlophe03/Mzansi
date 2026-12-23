@@ -12,7 +12,20 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { method = 'GET', body, token, signal, keepalive, download = false } = {}) {
+let pending = 0
+export const pendingRequests = () => pending
+
+export async function request(...args) {
+  pending++
+  if (pending === 1) window.dispatchEvent(new Event('mzansi-request'))
+  try { return await send(...args) }
+  finally {
+    pending--
+    if (!pending) window.dispatchEvent(new Event('mzansi-request'))
+  }
+}
+
+async function send(path, { method = 'GET', body, token, signal, keepalive, download = false } = {}) {
   const form = body instanceof FormData
   let response
   try {

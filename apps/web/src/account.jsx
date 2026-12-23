@@ -14,7 +14,7 @@ export function AccountForm({ page, client }) {
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   if (page.error) return <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>
-  if (!page.data) return <p role="status">Loading account…</p>
+  if (!page.data) return <p role="status" className="loading-line">Loading account…</p>
   return <form className="staff-form" onSubmit={save}>
     <p>{page.data.email} · {page.data.email_verified ? 'Email verified' : 'Email unverified'}</p>
     <label>First name<input name="first_name" defaultValue={page.data.first_name} maxLength={150} autoComplete="given-name"/></label>

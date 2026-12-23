@@ -7,6 +7,7 @@ import { AdminDashboard, SummaryCards } from './dashboard'
 import { ActivityPanel } from './activity'
 import { HoursEditor, PublicHours } from './hours'
 import { BusinessReport } from './reports'
+import { Method } from './eft'
 import { BusinessBilling, openCheckout } from './billing'
 import { RegistrationTerms } from './registration-terms'
 import { BusinessLocation } from './business-location'
@@ -21,6 +22,8 @@ import { request } from './api'
 import { useSession } from './session'
 import { usePage } from './use-page'
 import './style.css'
+import './workspace.css'
+import { DashboardTitle, ToolIcon } from './workspace'
 
 const categoryPhotos = [
   'food-dining', 'home-services', 'beauty-wellness', 'automotive', 'technology',
@@ -188,7 +191,7 @@ function App({ auth, AuthForm }) {
           <StoreResults page={featured} saved={favorites.data?.results || []} onFavorite={favorite} empty="There are no rated premium businesses to feature yet."/>
         </section> :
         active === 'categories' ? <Categories page={categories}/> :
-        active === 'my-business' ? <section className="inner-page business-dashboard"><h1>Business dashboard</h1>{user ?
+        active === 'my-business' ? <section className="inner-page business-dashboard workspace-page"><DashboardTitle/>{user ?
           <BusinessWorkspace client={authenticated} categories={categories} summary={businessSummary}/> :
           <SignInCard action="Get started" label="Sign in or create an account to add your business." onSignIn={() => showAuth('business-register', '#my-business')}/>}</section> : active === 'business' ? <Business key={route} slug={route.slice(9)} onFavorite={favorite} onChat={startChat} reportClient={user ? authenticated : null} reportSignIn={() => showAuth('login', businessLink(route.slice(9)))} saved={favorites.data?.results || []} wishlist={wishlist} toggleWishlist={toggleWishlist}/> :
         active === 'account' ? <section className="inner-page business-dashboard"><h1>Account settings</h1>{user ?
@@ -282,7 +285,7 @@ function AlphabeticalBusinesses({ categories, filters }) {
         aria-current={(params.get('letter') || '') === letter ? 'true' : undefined}>{letter || 'All'}</a>)}
     </nav>
     {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!page.data && !page.error && <p role="status">Loading businesses…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading businesses…</p>}
     {page.data && <p className="az-count">{page.data.count === 0 ? 'No businesses match these filters.' : (
       page.data.count + (page.data.count === 1 ? ' business' : ' businesses')
     )}</p>}
@@ -405,7 +408,7 @@ function Categories({ page, compact = false }) {
       {compact && <a className="text-link" href="/#categories">All categories <ArrowRight size={17}/></a>}
     </div>
     {page.error && <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!page.data && !page.error && <p role="status">Loading categories…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading categories…</p>}
     {page.data && !roots.length && <p>No categories are available yet.</p>}
     <div className="category-grid">
       {(compact ? roots.slice(0, 8) : roots).map(category => <article className="category-card" key={category.id}>
@@ -478,17 +481,29 @@ function BusinessWorkspace({ client, categories, summary }) {
         setTool(null); setShowForm(false); setSelectedStoreId(event.target.value)
       }}>{published.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label> :
         <strong>{selected.name}</strong>}
+      <label className="section-picker">Business section
+        <select value={view} onChange={e => {
+          const panel = e.target.value
+          if (panel === 'messages') { window.location.href = '/#messages'; return }
+          setShowForm(false)
+          setTool(panel === 'overview' ? null : {panel, store: selected})
+        }}>
+          {tabs.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+          <option value="messages">Messages</option>
+        </select>
+      </label>
       <nav className="owner-tool-nav" aria-label="Business dashboard sections">
         {tabs.map(([panel, label]) => <button type="button" className="button outline" key={panel}
           aria-current={view === panel ? 'page' : undefined} onClick={() => {
             setShowForm(false)
             setTool(panel === 'overview' ? null : { panel, store: selected })
-          }}>{label}</button>)}
-        <a className="button outline" href="/#messages">Messages</a>
+          }}><ToolIcon name={panel}/>{label}</button>)}
+        <a className="button outline" href="/#messages"><MessageCircle size={18}/>Messages</a>
       </nav>
     </aside>}
     <div className="business-workspace">
     <div className="workspace-actions business-workspace-actions">
+      <h2>{tabs.find(([id]) => id === view)?.[1]}</h2>
       <button className="button dark" type="button" onClick={() => open(null)}>Add business</button>
       <a className="button outline" href="/#messages"><MessageCircle size={17}/> Open inbox</a>
     </div>
@@ -499,11 +514,11 @@ function BusinessWorkspace({ client, categories, summary }) {
     <ActivityPanel client={client}/></section>}
     {['return', 'cancelled'].includes(billingReturn) && <p className="notice" role="status">You returned from checkout. Open Billing for your business to check payment confirmation.</p>}
     {summary.error && <p role="alert">{summary.error} <button className="text-link" onClick={summary.retry}>Retry summary</button></p>}
-    <section className="workspace-businesses">
+    <section className="workspace-businesses" hidden={!!tool && view !== "businesses"}>
     <p>Manage your directory profiles and business photos.</p>
     {message && <p className="notice" role="status">{message}</p>}
     {businesses.error && <p className="notice" role="alert">{businesses.error} <button className="text-link" onClick={businesses.retry}>Try again</button></p>}
-    {!businesses.data && !businesses.error && <p role="status">Loading your businesses…</p>}
+    {!businesses.data && !businesses.error && <p role="status" className="loading-line">Loading your businesses…</p>}
     {businesses.data?.results.length === 0 && !showForm && <div className="empty"><Store size={24}/><p>Add a business to create your first listing.</p></div>}
     {businesses.data?.results.map(store => <div className="owner-row" key={store.id}>
       <div><strong>{store.name}</strong><p>{store.status === 'DRAFT'
@@ -525,7 +540,7 @@ function BusinessWorkspace({ client, categories, summary }) {
     {businesses.data?.next && <button className="button outline" disabled={businesses.more} onClick={businesses.loadMore}>Load more</button>}
     {showForm && <BusinessForm key={editorVersion} store={editing} categories={categories.data?.results || []} client={client}
       onSave={(store, created) => { setEditing(store); businesses.retry(); summary.retry(); setMessage(created ? 'Business draft created.' : 'Business updated.') }}
-      onSubmitted={(billingMessage) => { setShowForm(false); businesses.retry(); summary.retry(); setMessage(billingMessage || 'Application submitted for approval.') }}
+      onSubmitted={(billingMessage, eftStore) => { if (eftStore) setTool({panel:'billing', store:eftStore}); setShowForm(false); businesses.retry(); summary.retry(); setMessage(billingMessage || 'Application submitted for approval.') }}
       onClose={() => setShowForm(false)}/>}
     </section>
     {teamStore && <OwnerTeam key={teamStore.id} store={teamStore} client={client}/>}
@@ -546,7 +561,7 @@ function OwnerTeam({ store, client }) {
   return <section className="business-editor">
     <h2>Employees at {store.name}</h2>
     {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
-    {!page.data && !page.error && <p role="status">Loading team…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading team…</p>}
     {page.data?.count === 0 && <p>No team members yet.</p>}
     {page.data?.results.map(person => <div className="owner-row" key={person.id}>
       <div><strong>{person.name || person.email}</strong>{person.name && <p>{person.email}</p>}</div>
@@ -622,6 +637,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
   const [files, setFiles] = useState({})
   const [step, setStep] = useState(0)
   const [documents, setDocuments] = useState({})
+  const [card, setCard] = useState(false)
   const [planCode, setPlanCode] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [authorized, setAuthorized] = useState(false)
@@ -629,6 +645,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
   const lastStep = step === applicationSteps.length - 1
   const plans = usePage(wizard ? '/directory/business-plans/' : null, request)
   const offers = plans.data?.offers || []
+  const eft = plans.data?.eft_enabled && (!card || !plans.data.card_enabled)
   const plan = offers.find(offer => offer.code === planCode)
   const verificationPath = store?.verification_application
     ? '/seller/onboarding/' + store.verification_application + '/documents/' : null
@@ -712,8 +729,12 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
         if (plan) {
           try {
             const billing = await client('/directory/my-businesses/' + saved.id + '/billing/', {
-              method: 'POST', body: { action: 'ENROL', plan_code: plan.code, amount: plan.monthly_price },
+              method: 'POST', body: { action: eft ? 'EFT' : 'ENROL', plan_code: plan.code, amount: plan.monthly_price },
             })
+            if (billing.billing?.eft) {
+              onSubmitted('Application submitted. Open Manage billing for your EFT reference and bank details.', saved)
+              return
+            }
             openCheckout(billing.checkout_form)
           } catch (failure) {
             onSubmitted('Application submitted. Hosted checkout could not start. Open Manage billing for this business. ' + failure.message)
@@ -816,12 +837,13 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
             </option>)}
           </select></label>
           {plans.error && <p role="alert">Plans could not load. <button type="button" className="text-link" onClick={plans.retry}>Retry</button></p>}
-          {!plans.error && !plans.data && <p role="status">Loading paid plans…</p>}
+          {!plans.error && !plans.data && <p role="status" className="loading-line">Loading paid plans…</p>}
           {plans.data && !offers.length && <p>Paid plans are temporarily unavailable. You can submit a free listing and upgrade from Billing when checkout is enabled.</p>}
           {plan && <>
-            <p>{plans.data?.sandbox ? 'Test mode uses test cards and charges no real money.' : 'Billing starts immediately and then monthly until you cancel.'} Your listing still needs approval before it appears in the directory. Enter card details on the secure checkout page.</p>
+            <Method options={plans.data} card={card} choose={v => { setCard(v); setAgreed(false) }}/>
+            {eft ? <p>Pay by EFT for one month from confirmation. No automatic renewal. Your listing still needs approval.</p> : <p>{plans.data?.sandbox ? 'Test mode uses test cards and charges no real money.' : 'Billing starts immediately and then monthly until you cancel.'} Your listing still needs approval before it appears in the directory. Enter card details on the secure checkout page.</p>}
             <label className="inline-check"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)}/>
-              <span>I agree to the monthly billing and <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a>.</span></label>
+              <span>I agree to {eft ? "one month by EFT" : "monthly billing"} and <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a>.</span></label>
           </>}
         </fieldset>
       </>}
@@ -831,7 +853,7 @@ function BusinessForm({ store, categories, client, onSave, onSubmitted, onClose 
         {!wizard && <button className="button dark" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
         {wizard && !lastStep && <button className="button dark" disabled={busy}>Continue</button>}
         {wizard && lastStep && <>
-          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : plan ? 'Submit and continue to checkout' : 'Submit application'}</button>
+          <button className="button dark" value="submit" disabled={busy}>{busy ? 'Saving…' : plan ? eft ? 'Submit and get EFT details' : 'Submit and continue to checkout' : 'Submit application'}</button>
           <button className="button outline" value="draft" disabled={busy}>Save draft</button>
         </>}
       </div>
@@ -857,7 +879,7 @@ function PublicListings({ slug, wishlist, toggleWishlist }) {
 
 function ListingResults({ page, wishlist, toggleWishlist, showStore = false }) {
   if (page.error) return <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>
-  if (!page.data) return <p role="status">Loading products and services…</p>
+  if (!page.data) return <p role="status" className="loading-line">Loading products and services…</p>
   if (!page.data.results.length) return <div className="empty"><Bookmark size={24}/><p>Save products and services from business catalogues to find them here.</p><a href="/directory/" className="text-link">Browse businesses</a></div>
   return <>
     <div className="cards">{page.data.results.map(item => <article className="card" key={item.id}>
@@ -976,7 +998,7 @@ function PremiumBusinesses({ page, saved, onFavorite }) {
       </div>}
     </div>
     {page.error && <p className="notice" role="alert">Premium businesses could not load. <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!page.data && !page.error && <p role="status">Loading premium businesses…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading premium businesses…</p>}
     {page.data && !items.length && <p>No premium businesses are listed yet.</p>}
     {items.length > 0 && <div className="premium-track" ref={track} tabIndex={0} aria-label="Premium business carousel">
       {items.map(store => <StoreCard key={store.id} store={store} saved={saved} onFavorite={onFavorite}/>)}
@@ -1041,7 +1063,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
     <a className="text-link" href="/"><ArrowLeft size={18}/> All businesses</a>
     {page.errorStatus === 404 ? <p className="notice" role="alert">This business listing is unavailable.</p> : page.error &&
       <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!store && !page.error && <p role="status">Loading business…</p>}
+    {!store && !page.error && <p role="status" className="loading-line">Loading business…</p>}
     {store && <article className="profile">
       <div className="profile-banner"><DirectoryImage src={store.banner} fallback={categoryPhoto(store.category)} lazy={false}/></div>
       <div className="profile-content">
@@ -1070,7 +1092,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
       <section className="business-promotions" ref={promotionSection} tabIndex={-1} aria-labelledby="business-promotions-heading">
         <h2 id="business-promotions-heading">Promotions</h2>
         <PromotionCarousel page={promotions}/>
-        {!promotions.data && !promotions.error && <p role="status">Loading promotions…</p>}
+        {!promotions.data && !promotions.error && <p role="status" className="loading-line">Loading promotions…</p>}
         {promotions.data && !hasPromotions && <p>This business has no active promotions.</p>}
         {promotions.data?.next && <button className="button outline" onClick={promotions.loadMore} disabled={promotions.more}>Load more promotions</button>}
       </section>}
@@ -1117,7 +1139,7 @@ function BusinessReviews({ slug, client, signIn }) {
         {error && <p role="alert">{error}</p>}
       </form> : <button type="button" className="button outline" onClick={signIn}>Sign in to write a review</button>}
     {page.error && <p role="alert">Reviews are unavailable. <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!page.data && !page.error && <p role="status">Loading reviews…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading reviews…</p>}
     {page.data?.count === 0 && <p>This business has no reviews yet.</p>}
     {page.data?.results.map(review => <article className="business-editor" key={review.id}>
       <h3>{review.title || review.item || 'Business review'}</h3>
@@ -1139,7 +1161,7 @@ function Inbox({ id, client }) {
     <aside aria-label="Conversations">
       <h2>Conversations</h2>
       {chats.error && <p role="alert">{chats.error} <button className="text-link" onClick={chats.retry}>Retry</button></p>}
-      {!chats.data && !chats.error && <p role="status">Loading conversations…</p>}
+      {!chats.data && !chats.error && <p role="status" className="loading-line">Loading conversations…</p>}
       {chats.data?.results.length === 0 && <p>Start a conversation from a business profile.</p>}
       {chats.data?.results.map(chat => <a className={id === chat.id ? 'current' : ''} href={'#messages/' + chat.id} key={chat.id} aria-current={id === chat.id ? 'page' : undefined}><MessageCircle size={17}/> <span>{chat.participant_name || chat.business}{chat.participant_name && <small>{chat.business}</small>}</span></a>)}
       {chats.data?.next && <button className="button outline" disabled={chats.more} onClick={chats.loadMore}>More conversations</button>}
@@ -1172,7 +1194,7 @@ function Thread({ id, client, chat }) {
       scrollToLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 72
     }}>
       {messages.error && <p role="alert">{messages.error}</p>}
-      {!messages.data && !messages.error && <p role="status">Loading messages…</p>}
+      {!messages.data && !messages.error && <p role="status" className="loading-line">Loading messages…</p>}
       {messages.data?.next && <button className="text-link" disabled={messages.more} onClick={messages.loadMore}>Earlier messages</button>}
       {messages.data?.results.length === 0 && <p>Send the first message.</p>}
       {[...(messages.data?.results || [])].reverse().map(message => <div className={'bubble' + (message.is_mine ? ' mine' : '')} key={message.id}>

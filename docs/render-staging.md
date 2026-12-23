@@ -98,3 +98,24 @@ The probe reads the plans API without creating a payment. The business-plans end
 the selected provider and mode. Each enrollment creates a dedicated monthly plan so renewals
 can be matched to a business. Existing Payfast subscriptions retain their original provider.
 Leave Payfast credentials in place until all those subscriptions have ended.
+
+## Manual EFT for business memberships
+
+Set EFT_BANK_NAME, EFT_ACCOUNT_HOLDER, EFT_ACCOUNT_TYPE, EFT_ACCOUNT_NUMBER (6–16 digits)
+and EFT_BRANCH_CODE (6 digits) together on the backend. Verify the values independently
+before enabling them. They become visible to authenticated owners with pending transfers.
+No payer credentials, card numbers, OTPs or uploads are needed. Real EFT is independent of
+card mode. Configuring EFT hides new sandbox card enrollments. Live hosted checkout remains
+an alternative when configured. Existing card commitments must be reconciled before changing methods.
+
+In the business dashboard select Billing, a plan and bank transfer. Transfer exactly once.
+The reference is specific to the request. If details change, staff must reconcile outstanding
+requests against the original receiving account. Removing any required variable pauses new
+transfers and confirmations.
+
+Staff need subscriptions.review_eft or superuser access. In /dashboard/admin/#eft open
+the request, verify cleared funds directly in the receiving account, and enter the exact
+reference, amount and unique bank transaction ID. Do not enter a card or account number.
+Approve only once. Decline only after confirming no funds arrived and telling the owner
+to stop payment. Approval starts one calendar month and appears under live subscription
+finances. Renewal after expiry requires a fresh reference. Application approval is separate.

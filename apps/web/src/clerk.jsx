@@ -215,7 +215,7 @@ export function ClerkDialog({ mode, setMode, close, onLogin }) {
 export function ClerkTasks() {
   const clerk = useClerk()
   const { isLoaded } = useAuth({ treatPendingAsSignedOut: false })
-  if (!isLoaded) return <main className="container main"><p role="status">Loading account…</p></main>
+  if (!isLoaded) return <main className="container main"><p role="status" className="loading-line">Loading account…</p></main>
   const Task = {
     'choose-organization': TaskChooseOrganization,
     'reset-password': TaskResetPassword,

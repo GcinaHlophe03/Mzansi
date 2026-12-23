@@ -38,7 +38,7 @@ export function FeaturedPlacement({ client }) {
     <p>Lower numbers appear first among premium businesses in the directory. The Featured page ranks businesses by verified reviews.</p>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {!page && !error && <p role="status">Loading eligible businesses…</p>}
+    {!page && !error && <p role="status" className="loading-line">Loading eligible businesses…</p>}
     {page?.count === 0 && <p>There are no published premium businesses yet.</p>}
     {page?.results.map(store => <form className="owner-row" key={store.id + ':' + store.feature_priority} onSubmit={event => save(event, store)}>
       <div><strong>{store.name}</strong><p>{store.city}</p></div>

@@ -767,6 +767,11 @@ class SubscriptionEvent(models.Model):
 class PayfastMandate(models.Model):
     """Monthly terms frozen before sending an owner to hosted checkout."""
 
+    eft_reference = models.CharField(max_length=16, unique=True, null=True, blank=True)
+    eft_bank_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    eft_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT)
+    eft_reviewed_at = models.DateTimeField(null=True, blank=True)
+    eft_recipient = models.JSONField(default=dict, blank=True)
     paystack_checkout_url = models.URLField(max_length=512, blank=True, default="")
     paystack_plan = models.CharField(max_length=100, unique=True, null=True, blank=True)
     paystack_plan_id = models.PositiveBigIntegerField(null=True, blank=True)
@@ -782,6 +787,7 @@ class PayfastMandate(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        permissions = [("review_eft", "Reconcile manual EFT payments")]
         constraints = [
             models.UniqueConstraint(
                 fields=["vendor", "sandbox"], condition=Q(cancelled_at__isnull=True),

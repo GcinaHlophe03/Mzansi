@@ -26,6 +26,7 @@ from apps.subscriptions.services.payfast_billing import (
 )
 from apps.vendors.models import Vendor
 
+from apps.subscriptions.services.eft import recipient, reference as eft_reference
 from .views import owned_businesses
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,15 @@ class PlanSummary(serializers.Serializer):
     currency = serializers.CharField()
 
 
+def methods():
+    eft = bool(recipient())
+    card = not (eft and settings.PAYFAST_SANDBOX) and billing_configuration_status() == "AVAILABLE"
+    return {"eft_enabled": eft, "card_enabled": card}
+
+
 class BusinessPlanOptions(serializers.Serializer):
+    eft_enabled = serializers.BooleanField()
+    card_enabled = serializers.BooleanField()
     provider = serializers.CharField()
     offers = PlanSummary(many=True)
     sandbox = serializers.BooleanField()
@@ -56,6 +65,7 @@ class BusinessPlans(generics.GenericAPIView):
         offers = list(monthly_plans())
         availability = plan_availability(offers)
         return Response(self.get_serializer({
+            **methods(),
             "provider": "PAYSTACK" if settings.PAYSTACK_SECRET_KEY else "PAYFAST",
             "offers": offers, "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
             "missing_settings": missing_payfast_settings() if availability == "PAYFAST_CONFIGURATION_INCOMPLETE" else [],
@@ -63,6 +73,11 @@ class BusinessPlans(generics.GenericAPIView):
 
 
 class BillingSummary(serializers.Serializer):
+    eft_enabled = serializers.BooleanField()
+    card_enabled = serializers.BooleanField()
+    eft = serializers.JSONField(allow_null=True)
+    manual = serializers.BooleanField()
+    declined_reference = serializers.CharField(allow_null=True)
     pending_id = serializers.UUIDField(allow_null=True)
     pending_plan = serializers.CharField(allow_null=True)
     can_resume = serializers.BooleanField()
@@ -77,7 +92,7 @@ class BillingSummary(serializers.Serializer):
 
 
 class BillingRequest(serializers.Serializer):
-    action = serializers.ChoiceField(choices=["ENROL", "CANCEL_RENEWAL", "RESUME", "DISCARD_TEST"])
+    action = serializers.ChoiceField(choices=["EFT", "ENROL", "CANCEL_RENEWAL", "RESUME", "DISCARD_TEST"])
     pending_id = serializers.UUIDField(required=False)
     plan_code = serializers.CharField(required=False, max_length=100)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
@@ -95,22 +110,31 @@ class BillingResult(serializers.Serializer):
 
 
 def plan_availability(offers):
-    status = billing_configuration_status()
+    status = "AVAILABLE" if recipient() else billing_configuration_status()
     return "NO_ELIGIBLE_PLANS" if status == "AVAILABLE" and not offers else status
 
 
 def billing_summary(store):
     current = get_current_subscription(store.vendor)
+    live_paid = bool(current and current.provider_subscription_reference and current.current_period_end
+                     and current.current_period_end > timezone.now() and getattr(current, "payfastmandate", None)
+                     and not current.payfastmandate.sandbox)
     if subscription_in_other_payfast_mode(current):
         current = None
     mandate = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=settings.PAYFAST_SANDBOX).order_by("-created_at").first()
+    transfer = PayfastMandate.objects.filter(
+        vendor_id=store.vendor_id, eft_reference__isnull=False, cancelled_at__isnull=True,
+    ).first()
+    if transfer:
+        mandate = transfer
+    manual = bool(current and getattr(current, "payfastmandate", None) and current.payfastmandate.eft_reference)
     pending = mandate is not None and not mandate.subscription_id and not mandate.cancelled_at
     paid_through = current.current_period_end if current and current.provider_subscription_reference else None
     running = bool(mandate and mandate.subscription_id and not mandate.cancelled_at)
     active = paid_through and paid_through > timezone.now()
     state = "PENDING" if pending else "FREE"
     if paid_through and not pending:
-        state = ("ACTIVE" if running else "CANCELLED") if active else "EXPIRED"
+        state = ("ACTIVE" if running or manual else "CANCELLED") if active else "EXPIRED"
     offers = []
     submitted = (
         store.status == Store.Status.DRAFT
@@ -125,7 +149,26 @@ def billing_summary(store):
     else:
         offers = list(monthly_plans())
         availability = plan_availability(offers)
+    options = methods()
+    if settings.PAYFAST_SANDBOX and (live_paid or PayfastMandate.objects.filter(
+        vendor_id=store.vendor_id, sandbox=False, eft_reference__isnull=True, cancelled_at__isnull=True,
+    ).exists()):
+        options["eft_enabled"] = False
+    if not options["eft_enabled"] and not options["card_enabled"] and offers:
+        offers = []
+        availability = "LIVE_BILLING_EXISTS"
+    declined = None
+    if offers and not pending:
+        last_live = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=False).order_by("-created_at").first()
+        if last_live and last_live.eft_reference and last_live.cancelled_at and not last_live.subscription_id:
+            declined = last_live.eft_reference
     return BillingSummary({
+        "declined_reference": declined,
+        **options, "manual": manual,
+        "eft": {
+            "reference": transfer.eft_reference, "amount": str(transfer.amount),
+            "recipient": transfer.eft_recipient if recipient() == transfer.eft_recipient else None,
+        } if transfer else None,
         "pending_id": mandate.pk if pending else None,
         "pending_plan": f"{mandate.plan.name} · R{mandate.amount:.2f} per month" if pending else None,
         "can_resume": bool(pending and mandate.paystack_checkout_url and settings.PAYSTACK_SECRET_KEY
@@ -143,7 +186,7 @@ class OwnerBilling(generics.GenericAPIView):
     @extend_schema(responses=BillingSummary)
     def get(self, request, pk):
         store = get_object_or_404(owned_businesses(request.user), pk=pk)
-        return Response(billing_summary(store))
+        return Response(billing_summary(store), headers={"Cache-Control": "private, no-store"})
 
     @extend_schema(responses=BillingResult)
     @transaction.atomic
@@ -200,8 +243,11 @@ class OwnerBilling(generics.GenericAPIView):
 
         offer = monthly_plans().filter(code=choice.get("plan_code")).first()
         summary = billing_summary(store)
+        is_eft = choice["action"] == "EFT"
+        if not summary["eft_enabled" if is_eft else "card_enabled"]:
+            raise ValidationError("This payment method is unavailable. Refresh billing.")
         if not offer or not summary["offers"] or PayfastMandate.objects.filter(
-            vendor_id=store.vendor_id, cancelled_at__isnull=True, sandbox=settings.PAYFAST_SANDBOX,
+            vendor_id=store.vendor_id, cancelled_at__isnull=True, sandbox=False if is_eft else settings.PAYFAST_SANDBOX,
         ).exists():
             raise ValidationError("A new monthly checkout is currently unavailable for this business.")
         if choice.get("plan_code") != offer.code or choice.get("amount") != offer.monthly_price:
@@ -209,8 +255,12 @@ class OwnerBilling(generics.GenericAPIView):
         today = timezone.now().astimezone(SA).date()
         mandate = PayfastMandate.objects.create(
             vendor_id=store.vendor_id, plan=offer, amount=offer.monthly_price,
-            sandbox=settings.PAYFAST_SANDBOX, first_renewal=next_month(today, today.day),
+            eft_reference=eft_reference() if is_eft else None,
+            eft_recipient=recipient() if is_eft else {},
+            sandbox=False if is_eft else settings.PAYFAST_SANDBOX, first_renewal=next_month(today, today.day),
         )
+        if is_eft:
+            return Response({"billing": billing_summary(store)}, headers={"Cache-Control": "private, no-store"})
         if settings.PAYSTACK_SECRET_KEY:
             try:
                 return Response({"checkout_form": enroll(mandate, request.user.email)})
@@ -244,7 +294,7 @@ def payfast_billing_notify(request):
         return HttpResponse(status=400)
     if not gross.is_finite() or not reference.isascii() or not reference.isdigit() or len(reference) > 100:
         return HttpResponse(status=400)
-    if not PayfastMandate.objects.filter(pk=mandate_id, paystack_plan__isnull=True, sandbox=settings.PAYFAST_SANDBOX, amount=gross).exists():
+    if not PayfastMandate.objects.filter(pk=mandate_id, eft_reference__isnull=True, paystack_plan__isnull=True, sandbox=settings.PAYFAST_SANDBOX, amount=gross).exists():
         return HttpResponse(status=400)
     try:
         if not gateway.confirm_notification(encoded):

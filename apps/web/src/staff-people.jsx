@@ -35,7 +35,7 @@ export function StaffPeoplePanel({ client }) {
       <button className="button outline" disabled={busy}>Search users</button>
     </form>
     {error && <p className="notice" role="alert">{error}</p>}
-    {!page && !error && <p role="status">Loading accounts…</p>}
+    {!page && !error && <p role="status" className="loading-line">Loading accounts…</p>}
     {page && <>
       <p>{page.count} matching accounts</p>
       <div className="accounts-table"><table>

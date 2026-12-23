@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.payments.providers.paystack import available
+from apps.subscriptions.services.eft import recipient
 from apps.payments.models import PaymentWebhookEvent
 from apps.payments.providers.payfast import NoRedirect, encode_fields, signature
 from apps.payments.services.payment_service import get_gateway
@@ -44,7 +45,7 @@ def billing_configuration_status():
 
 
 def monthly_plans():
-    if billing_configuration_status() != "AVAILABLE":
+    if not recipient() and billing_configuration_status() != "AVAILABLE":
         return SubscriptionPlan.objects.none()
     codes = [code.strip() for code in settings.PAYFAST_BUSINESS_PLAN_CODES if code.strip()]
     if not codes and settings.PAYFAST_BUSINESS_PLAN_CODE:
@@ -125,8 +126,17 @@ def signature_for_api(headers):
 def record_charge(mandate_id, reference, token, gross):
     mandate = PayfastMandate.objects.select_related("plan").get(pk=mandate_id)
     provider = "PAYSTACK" if mandate.paystack_plan else "PAYFAST"
+    if mandate.eft_reference:
+        if not mandate.eft_reviewed_by_id or mandate.eft_reference != reference or gross != mandate.amount:
+            raise ValueError("Unverified transfer.")
+        provider = "EFT"
     Vendor.objects.select_for_update().get(pk=mandate.vendor_id)
     mandate.refresh_from_db()
+    if mandate.sandbox and PayfastMandate.objects.filter(
+        vendor_id=mandate.vendor_id, sandbox=False, eft_reference__isnull=False,
+        subscription__is_current=True, subscription__current_period_end__gt=timezone.now(),
+    ).exists():
+        raise ValueError("A test payment cannot replace a paid EFT membership.")
     event = PaymentWebhookEvent.objects.filter(
         provider=provider, provider_event_id=reference,
         event_type="SUBSCRIPTION_COMPLETE", payload__mandate_id=str(mandate_id),
@@ -168,9 +178,11 @@ def record_charge(mandate_id, reference, token, gross):
         mandate.save(update_fields=["subscription"])
     subscription.current_period_start = period_start
     subscription.current_period_end = datetime.combine(next_date, time.min, SA)
+    if provider == "EFT":
+        subscription.current_period_end = datetime.combine(next_date, now.astimezone(SA).time(), SA)
     subscription.save(update_fields=["provider_subscription_reference", "current_period_start", "current_period_end", "updated_at"])
     SubscriptionEvent.objects.create(
-        subscription=subscription, event_type=SubscriptionEvent.EventType.ACTIVATED,
+        subscription=subscription, actor=mandate.eft_reviewed_by, event_type=SubscriptionEvent.EventType.ACTIVATED,
         metadata={f"{provider.lower()}_payment_reference": reference, "amount": str(gross)},
     )
     event.processed = True

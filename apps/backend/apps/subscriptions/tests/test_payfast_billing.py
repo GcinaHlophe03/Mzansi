@@ -277,3 +277,59 @@ class PayfastBusinessBillingTests(TestCase):
         result = self.client.post(self.billing_url, {"action":"DISCARD_TEST","pending_id":status["pending_id"]})
         self.assertEqual(result.status_code, 400)
         self.assertIsNone(PayfastMandate.objects.get().cancelled_at)
+
+    @override_settings(EFT_RECIPIENT={"account_holder":"Test", "bank_name":"Example Bank",
+                                    "branch_code":"123456","account_number":"12345678","account_type":"Current"},
+                       PAYFAST_ENABLED=False)
+    def test_live_eft_without_gateway(self):
+        self.client.force_authenticate(self.owner)
+        queue = "/api/v1/directory/dashboard/admin/eft/"
+        order = {"action":"EFT","plan_code":"DIRECTORY","amount":"99.00"}
+        self.assertEqual(self.client.post(self.billing_url, {**order,"amount":"1.00"}).status_code, 400)
+        response = self.client.post(self.billing_url, order)
+        self.assertEqual(response.status_code, 200, response.data)
+        data = response.data["billing"]
+        self.assertEqual(data["status"], "PENDING")
+        self.assertEqual(data["eft"]["recipient"]["account_number"], "12345678")
+        self.assertEqual(self.client.post(self.billing_url, order).status_code, 400)
+        self.assertNotEqual(_entitlement_plan(self.vendor), self.plan)
+        self.assertEqual(self.client.get(queue).status_code, 403)
+        limited = User.objects.create_user(email="unprivileged@example.test", is_staff=True)
+        self.client.force_authenticate(limited)
+        self.assertEqual(self.client.get(queue).status_code, 403)
+        self.assertEqual(self.client.get(self.billing_url).status_code, 404)
+        staff = User.objects.create_user(email="finance@example.test", is_staff=True, is_superuser=True)
+        self.client.force_authenticate(staff)
+        rows = self.client.get(queue).data["results"]
+        decision = queue + str(rows[0]["id"]) + "/"
+        verify = {"action":"APPROVE","reference":data["eft"]["reference"],"amount":"99.00","bank_id":"bank-001"}
+        for field, value in (("amount","1.00"),("reference","OTHER"),("bank_id","")):
+            self.assertEqual(self.client.post(decision, {**verify,field:value}).status_code, 400)
+        self.assertEqual(self.client.post(decision, verify).status_code, 200)
+        self.assertEqual(self.client.post(decision, verify).status_code, 404)
+        self.assertEqual(self.client.get(queue).data["count"], 0)
+        self.assertEqual(_entitlement_plan(self.vendor), self.plan)
+        ledger = self.client.get("/api/v1/directory/dashboard/admin/finance/subscriptions/?mode=live")
+        self.assertEqual(ledger.data["gross_received"], "99.00")
+        self.client.force_authenticate(self.owner)
+        active = self.client.get(self.billing_url).data
+        self.assertEqual(active["status"], "ACTIVE")
+        self.assertFalse(active["can_cancel"])
+        self.assertTrue(active["manual"])
+        with patch("django.utils.timezone.now", return_value=get_current_subscription(self.vendor).current_period_end):
+            self.assertNotEqual(_entitlement_plan(self.vendor), self.plan)
+            renewal = self.client.post(self.billing_url, order).data["billing"]
+        self.client.force_authenticate(staff)
+        verify["reference"] = renewal["eft"]["reference"]
+        decision = queue + str(renewal["pending_id"]) + "/"
+        self.assertEqual(self.client.post(decision, verify).status_code, 400)
+        self.assertEqual(self.client.post(decision, {**verify,"action":"REJECT"}).status_code, 200)
+        self.assertEqual(self.client.get(queue).data["count"], 0)
+
+    @override_settings(EFT_RECIPIENT={"account_number": "12345678"})
+    def test_incomplete_eft_is_closed(self):
+        self.client.force_authenticate(self.owner)
+        self.assertFalse(self.client.get(self.billing_url).data["eft_enabled"])
+        result = self.client.post(self.billing_url, {"action":"EFT","plan_code":"DIRECTORY","amount":"99.00"})
+        self.assertEqual(result.status_code, 400)
+        self.assertFalse(PayfastMandate.objects.exists())

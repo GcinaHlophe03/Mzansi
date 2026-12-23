@@ -55,7 +55,7 @@ export function HoursEditor({ store, page, client, close }) {
       <button className="button outline" disabled={busy} onClick={close}>Close</button>
     </div>
     {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
-    {!page.data && !page.error && <p role="status">Loading opening hours…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading opening hours…</p>}
     {page.data && <form onSubmit={save}>
       <p>Use local South African time. A closing time earlier than opening means the business closes the next day.</p>
       <fieldset className="hours-grid" disabled={busy} aria-label="Weekly opening hours">

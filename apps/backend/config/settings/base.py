@@ -558,3 +558,9 @@ PAYFAST_BUSINESS_PLAN_CODES = env.list("PAYFAST_BUSINESS_PLAN_CODES", default=[]
 
 PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="").strip()
 PAYSTACK_CALLBACK_URL = env("PAYSTACK_CALLBACK_URL", default="")
+
+# Receiving details only. Never request payer account or card credentials.
+EFT_RECIPIENT = {
+    key: env(f"EFT_{key.upper()}", default="").strip()
+    for key in ("bank_name", "account_holder", "account_number", "branch_code", "account_type")
+}

@@ -19,6 +19,7 @@ class FinancePermission(permissions.IsAdminUser):
 
 
 class SubscriptionCharge(serializers.Serializer):
+    provider = serializers.CharField()
     id = serializers.UUIDField()
     business = serializers.CharField()
     plan = serializers.CharField()
@@ -70,7 +71,7 @@ class StaffSubscriptionLedger(generics.GenericAPIView):
             text_id=OuterRef("mandate_reference"), sandbox=options["mode"] == "sandbox",
         )
         events = PaymentWebhookEvent.objects.filter(
-            provider__in=["PAYFAST", "PAYSTACK"], event_type="SUBSCRIPTION_COMPLETE", processed=True,
+            provider__in=["PAYFAST", "PAYSTACK", "EFT"], event_type="SUBSCRIPTION_COMPLETE", processed=True,
             received_at__gte=datetime.combine(start, time.min, SA),
             received_at__lt=datetime.combine(end, time.min, SA),
         ).annotate(

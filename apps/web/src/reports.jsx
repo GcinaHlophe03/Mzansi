@@ -112,7 +112,7 @@ export function StaffReports({ client }) {
     </div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && !selected && <p className="notice" role="alert">{error}</p>}
-    {!page && !error && <p role="status">Loading listing reports…</p>}
+    {!page && !error && <p role="status" className="loading-line">Loading listing reports…</p>}
     {page?.results.length === 0 && <p>No reports with this status.</p>}
     {page?.results.map(report => <article className="owner-row review-row" key={report.id}>
       <div><h3>{report.store_name || 'Business listing'}</h3><p>{report.reason_label} · {new Date(report.created_at).toLocaleDateString('en-ZA')}</p></div>

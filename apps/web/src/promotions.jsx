@@ -72,7 +72,7 @@ export function PromotionEditor({ path, client, staff = false, page }) {
     {staff ? <p>Visible promotions on published businesses appear on the homepage during their scheduled dates. Enter a homepage order to place one ahead of unranked promotions.</p> :
       <p>Turn on Show promotion to display it on your published profile and the homepage during its scheduled dates. Your plan must include promotions.</p>}
     {page.error && <p role="alert">{page.error}</p>}
-    {!page.data && !page.error && <p role="status">Loading promotions…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading promotions…</p>}
     {page.data?.count === 0 && <p>No promotions yet.</p>}
     {page.data?.results.map(promo => <div className="owner-row" key={promo.id}>
       <div><strong>{promo.title}</strong>{staff && <p>{promo.business} · {promo.homepage_rank === null ? 'Automatic homepage placement' : 'Homepage order ' + promo.homepage_rank}</p>}</div>

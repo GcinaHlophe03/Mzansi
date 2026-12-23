@@ -29,16 +29,16 @@ export function SubscriptionLedger({ client }) {
     <p>Confirmed subscription charges in South African time. Gross amounts are before fees, refunds, and payout adjustments.</p>
     {mode === 'sandbox' && <p className="notice">These are test payments.</p>}
     {page.error && <p role="alert" className="notice">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
-    {!page.data && !page.error && <p role="status">Loading subscription payments…</p>}
+    {!page.data && !page.error && <p role="status" className="loading-line">Loading subscription payments…</p>}
     {page.data && <>
       <div className="dashboard-stats">
         <div><span>Gross subscription charges</span><strong>{rand.format(page.data.gross_received)}</strong></div>
         <div><span>Confirmed payments</span><strong>{page.data.count}</strong></div>
       </div>
       {page.data.results.length ? <div className="accounts-table"><table aria-label="Confirmed subscription payments">
-        <thead><tr><th scope="col">Confirmed</th><th scope="col">Business</th><th scope="col">Plan</th><th scope="col">Amount</th><th scope="col">Payfast reference</th></tr></thead>
+        <thead><tr><th scope="col">Confirmed</th><th scope="col">Business</th><th scope="col">Plan</th><th scope="col">Amount</th><th scope="col">Provider</th><th scope="col">Reference</th></tr></thead>
         <tbody>{page.data.results.map(row => <tr key={row.id}>
-          <td>{date.format(new Date(row.received_at))}</td><td>{row.business}</td><td>{row.plan}</td><td>{rand.format(row.amount)}</td><td>{row.payment_reference}</td>
+          <td>{date.format(new Date(row.received_at))}</td><td>{row.business}</td><td>{row.plan}</td><td>{rand.format(row.amount)}</td><td>{row.provider}</td><td>{row.payment_reference}</td>
         </tr>)}</tbody>
       </table></div> : <p>No confirmed subscription payments for this month.</p>}
       {page.data.next && <button className="button outline load-more" onClick={page.loadMore} disabled={page.more}>More payments</button>}

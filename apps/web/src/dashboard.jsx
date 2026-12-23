@@ -1,3 +1,6 @@
+import { DashboardTitle } from './workspace'
+import { TransferQueue } from './eft'
+import { Landmark } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BarChart3, CircleUserRound, ClipboardList, Flag, Megaphone, MessageCircle, Star, Store, Users, Wallet } from 'lucide-react'
 import { request } from './api'
@@ -16,6 +19,7 @@ const adminPath = '/directory/dashboard/admin/'
 const sections = [
   ['applications', 'Business applications', ClipboardList],
   ['overview', 'Overview', BarChart3],
+  ['eft', 'EFT approvals', Landmark],
   ['finance', 'Subscription finances', Wallet],
   ['accounts', 'User accounts', Users],
   ['support', 'Business support', MessageCircle],
@@ -31,7 +35,7 @@ function currentSection() {
 
 export function SummaryCards({ cards }) {
   return <div className="dashboard-stats">{cards.map(([label, value]) => <div key={label}>
-    <span>{label}</span><strong>{value ?? '—'}</strong>
+    <span>{label}</span><strong>{value ?? <i className="skeleton" aria-label="Loading"/>}</strong>
   </div>)}</div>
 }
 
@@ -49,7 +53,7 @@ export function AdminDashboard() {
   }, [])
 
   useEffect(() => {
-    if (window.location.hash) content.current?.focus()
+    if (window.location.hash) content.current?.focus({ preventScroll: true })
   }, [section, session?.user.id])
 
   async function signIn(event) {
@@ -80,9 +84,14 @@ export function AdminDashboard() {
       <a className="text-link" href="/"><ArrowLeft size={17}/> Back to Mzansi</a>
       {session?.user.is_staff && <button className="button outline" disabled={busy} onClick={() => signOut().catch(() => {})}>Sign out</button>}
     </div>
-    <section className="inner-page">
-      <h1>Admin dashboard</h1>
+    <section className="inner-page workspace-page">
+      <DashboardTitle admin/>
       {session?.user.is_staff ? <div className="staff-layout">
+        <label className="section-picker">Admin section
+          <select value={section} onChange={e => { window.location.hash = e.target.value }}>
+            {sections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
         <nav className="staff-sidebar" aria-label="Admin navigation">
           {sections.map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={section === id ? 'page' : undefined}>
             <Icon size={18} aria-hidden="true"/> {label}
@@ -104,6 +113,7 @@ export function AdminDashboard() {
 
 function StaffSection({ section, client }) {
   switch (section) {
+    case 'eft': return <TransferQueue client={client}/>
     case 'finance': return <SubscriptionLedger client={client}/>
     case 'overview': return <AdminOverview client={client}/>
     case 'accounts': return <><h2>User accounts</h2><StaffPeoplePanel client={client}/></>
@@ -198,7 +208,7 @@ function Applications({ client }) {
     } <button className="text-link" onClick={queue.retry}>Retry applications</button></p>}
     {error && <p className="notice" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    {!page && !queue.error && <p role="status">Loading applications…</p>}
+    {!page && !queue.error && <p role="status" className="loading-line">Loading applications…</p>}
     {page?.count > 0 && <p className="staff-queue-count">{page.count} {page.count === 1 ? 'application' : 'applications'}</p>}
     {page?.results.length === 0 && <div className="empty"><Store size={23}/><p>{empty}</p></div>}
     {page?.results.map(store => <article className="owner-row review-row" key={store.id}>

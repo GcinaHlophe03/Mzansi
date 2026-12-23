@@ -6,6 +6,7 @@ from .dashboard import (
     BusinessSummary, StaffApplication, StaffDecision, StaffPublish, StaffReviewList, StaffSummary, StaffVerificationDownload,
 )
 
+from .eft import PendingTransfers, ReviewTransfer
 from .finance import StaffSubscriptionLedger
 from .featured import StaffFeaturedDetail, StaffFeaturedList
 from .hours import OwnedOperatingHours, PublicOperatingHours
@@ -25,6 +26,8 @@ from .team import OwnerTeam
 from .wishlist import Wishlist, WishlistItem
 
 urlpatterns = [
+    path("dashboard/admin/eft/", PendingTransfers.as_view()),
+    path("dashboard/admin/eft/<uuid:pk>/", ReviewTransfer.as_view()),
     path("dashboard/admin/finance/subscriptions/", StaffSubscriptionLedger.as_view(), name="directory-staff-subscription-ledger"),
     path("dashboard/admin/reviews/<uuid:pk>/documents/<uuid:document_id>/", StaffVerificationDownload.as_view(),
          name="directory-staff-verification-download"),

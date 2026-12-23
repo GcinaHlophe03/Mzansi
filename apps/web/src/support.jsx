@@ -27,7 +27,7 @@ export function SupportThread({ path, client }) {
   return <div className="support-thread">
     <button type="button" className="text-link" disabled={busy} onClick={messages.retry}>Refresh messages</button>
     {(error || messages.error) && <p role="alert" className="notice">{error || messages.error}</p>}
-    {!page && !messages.error && <p role="status">Loading messages…</p>}
+    {!page && !messages.error && <p role="status" className="loading-line">Loading messages…</p>}
     {page?.next && <button type="button" className="button outline" disabled={busy || messages.more} onClick={messages.loadMore}>Older messages</button>}
     {page?.count === 0 && <p>Send a message to start the conversation.</p>}
     <ol aria-label="Support conversation">{[...(page?.results || [])].reverse().map(message => <li key={message.id}>
@@ -51,7 +51,7 @@ export function StaffSupportPanel({ client }) {
   return <section aria-label="Business support inbox">
     <button type="button" className="text-link" onClick={inbox.retry}>Refresh support inbox</button>
     {inbox.error && <p className="notice" role="alert">{inbox.error}</p>}
-    {!page && !inbox.error && <p role="status">Loading support inbox…</p>}
+    {!page && !inbox.error && <p role="status" className="loading-line">Loading support inbox…</p>}
     {page?.count === 0 && <p>No business support messages yet.</p>}
     {page?.results.map(entry => <article className="owner-row" key={entry.id}>
       <div><strong>{entry.business}</strong><p>{entry.owner}</p></div>

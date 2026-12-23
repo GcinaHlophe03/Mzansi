@@ -1,9 +1,11 @@
+import { Instructions, Method } from './eft'
 import React, { useState } from 'react'
 
 const labels = { FREE: 'Free plan', PENDING: 'Awaiting payment confirmation', ACTIVE: 'Monthly membership active',
   CANCELLED: 'Automatic renewal cancelled', EXPIRED: 'Paid period ended' }
 
 export const billingAvailabilityMessages = {
+  LIVE_BILLING_EXISTS: 'Contact support to reconcile your existing live payment before starting another.',
   BUSINESS_BILLING_DISABLED: 'Business billing is disabled on the server.',
   PAYSTACK_MODE_MISMATCH: 'Payment mode and Paystack key do not match. Contact support.',
   PAYFAST_DISABLED: 'Payfast is disabled on the server.',
@@ -42,6 +44,8 @@ export function BusinessBilling({ store, page, client, close }) {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState('')
   const data = page.data
+  const [card, setCard] = useState(false)
+  const eft = data?.eft_enabled && (!card || !data.card_enabled)
   const offers = data?.offers || (data?.offer ? [data.offer] : [])
   const offer = offers.find(plan => plan.code === selectedPlan) || offers[0]
   async function submit(action) {
@@ -50,7 +54,7 @@ export function BusinessBilling({ store, page, client, close }) {
     try {
       const body = { action }
       if (action === 'RESUME' || action === 'DISCARD_TEST') body.pending_id = data.pending_id
-      if (action === 'ENROL') Object.assign(body, { plan_code: offer.code, amount: offer.monthly_price })
+      if (action === 'ENROL' || action === 'EFT') Object.assign(body, { plan_code: offer.code, amount: offer.monthly_price })
       const result = await client('/directory/my-businesses/' + store.id + '/billing/', { method: 'POST', body })
       if (result.checkout_form) openCheckout(result.checkout_form)
       else page.retry()
@@ -66,14 +70,17 @@ export function BusinessBilling({ store, page, client, close }) {
       <button type="button" className="button outline" disabled={busy} onClick={close}>Close billing</button>
     </div>
     {page.error && <p role="alert">{page.error} <button className="text-link" onClick={page.retry}>Retry</button></p>}
-    {!data && !page.error && <p role="status">Loading billing…</p>}
+    {!data && !page.error && <p role="status" className="loading-line">Loading billing…</p>}
     {data && <>
       <p><strong>{labels[data.status]}</strong>{data.active_plan && data.status !== 'FREE' && data.status !== 'PENDING' && ' · ' + data.active_plan}</p>
       {data.paid_through && <p>Paid period ends {new Date(data.paid_through).toLocaleDateString('en-ZA', {
         timeZone: 'Africa/Johannesburg', dateStyle: 'long',
       })}</p>}
-      {data.sandbox && (offer || data.pending_id) && <p className="notice">Test mode checkout uses test payments.</p>}
-      {data.status === 'PENDING' && <div className="review-form">
+      {!eft && !data.eft && data.sandbox && (offer || data.pending_id) && <p className="notice">Test mode checkout uses test payments.</p>}
+      {data.declined_reference && <p className="notice">Transfer request {data.declined_reference} was declined. If you already paid, contact support with this reference before making another payment.</p>}
+      {data.eft && <Instructions transfer={data.eft} plan={data.pending_plan}/>}
+      {data.manual && data.status === 'ACTIVE' && <p>Paid by EFT. Renew here when this period ends. No automatic debit.</p>}
+      {!data.eft && data.status === 'PENDING' && <div className="review-form">
         <h3>{data.pending_plan}</h3>
         <p>If you already paid, refresh billing status before trying again.</p>
         {data.can_resume && <button type="button" className="button dark" disabled={busy}
@@ -85,16 +92,17 @@ export function BusinessBilling({ store, page, client, close }) {
           : !data.can_resume && <p>Contact Mzansi support if payment remains pending.</p>}
       </div>}
       {!offer && data.status === 'FREE' && <p>{billingAvailabilityMessages[data.availability] || 'No paid plan is available for this business yet.'}</p>}
-      {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit('ENROL') }}>
+      {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit(eft ? 'EFT' : 'ENROL') }}>
         {offers.length > 1 && <label>Monthly plan<select value={offer.code} onChange={event => {
           setSelectedPlan(event.target.value); setConfirmed(false)
         }}>{offers.map(plan => <option key={plan.code} value={plan.code}>{plan.name}</option>)}</select></label>}
         <h3>{offer.name} · {price} per month</h3>
         {offer.description && <p>{offer.description}</p>}
-        <p>Your card will be charged {price} today and monthly until you cancel renewal. You can cancel future charges here and keep access through your paid period.</p>
+        <Method options={data} card={card} choose={value => { setCard(value); setConfirmed(false) }}/>
+        {eft ? <p>Pay {price} once by EFT for one month from confirmation. This is a real transfer. Renew manually after expiry.</p> : <p>Your card will be charged {price} today and monthly until you cancel renewal. You can cancel future charges here and keep access through your paid period.</p>}
         <label className="report-confirm"><input type="checkbox" required checked={confirmed}
-          onChange={event => setConfirmed(event.target.checked)}/> I agree to the monthly renewal and the <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a></label>
-        <button className="button dark" disabled={busy}>{busy ? 'Starting checkout…' : data.sandbox ? 'Continue to test payment' : 'Continue to checkout'}</button>
+          onChange={event => setConfirmed(event.target.checked)}/> <span>I agree to {eft ? "one month by EFT" : "monthly renewal"} and the <a href="/subscription-terms/" target="_blank" rel="noreferrer">subscription terms</a></span></label>
+        <button className="button dark" disabled={busy}>{busy ? 'Starting checkout…' : eft ? 'Get EFT details' : data.sandbox ? 'Continue to test payment' : 'Continue to checkout'}</button>
       </form>}
       {data.can_cancel && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmCancel) submit('CANCEL_RENEWAL') }}>
         <label className="report-confirm"><input type="checkbox" required checked={confirmCancel}

@@ -37,7 +37,7 @@ export function ActivityPanel({ client, admin = false }) {
       </select></label>
     </div>
     {error && <p className="notice" role="alert">{error} <button className="text-link" onClick={() => setRevision(value => value + 1)}>Try again</button></p>}
-    {!data && !error && <p role="status">Loading activity…</p>}
+    {!data && !error && <p role="status" className="loading-line">Loading activity…</p>}
     {data && <>
       <div className="activity-metrics">{Object.entries(data.totals).map(([key, value]) => <button
         type="button" key={key} onClick={() => setMetric(key)} aria-pressed={metric === key}

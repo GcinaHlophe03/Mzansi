@@ -22,7 +22,7 @@ def get_current_subscription(vendor):
 
 def subscription_in_other_payfast_mode(subscription):
     mandate = getattr(subscription, "payfastmandate", None)
-    return mandate is not None and mandate.sandbox != settings.PAYFAST_SANDBOX
+    return mandate is not None and not mandate.eft_reference and mandate.sandbox != settings.PAYFAST_SANDBOX
 
 
 def get_subscription_history(vendor):
@@ -61,6 +61,6 @@ def current_feature_assignments(feature_key, vendor_ref):
         plan__plan_features__feature__key=feature_key,
         plan__plan_features__feature__is_active=True,
         plan__plan_features__enabled=True,
-    ).filter(Q(payfastmandate__isnull=True) | Q(payfastmandate__sandbox=settings.PAYFAST_SANDBOX)).filter(
+    ).filter(Q(payfastmandate__isnull=True) | Q(payfastmandate__eft_reference__isnull=False) | Q(payfastmandate__sandbox=settings.PAYFAST_SANDBOX)).filter(
         Q(provider_subscription_reference="") | Q(current_period_end__gt=timezone.now()),
     )
