@@ -1,3 +1,4 @@
+import { Clock } from "lucide-react"
 import React, { useState } from 'react'
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -71,7 +72,7 @@ export function PublicHours({ page }) {
   if (page.error) return <p role="status">Opening hours are temporarily unavailable. <button className="text-link" onClick={page.retry}>Retry</button></p>
   if (!page.data?.hours.length) return null
   return <section className="profile-hours">
-    <h2>Opening hours</h2>
+    <h2><Clock size={21}/> Opening hours</h2>
     <dl>{page.data.hours.map(day => <div key={day.weekday}>
       <dt>{weekdays[day.weekday]}</dt>
       <dd>{day.is_closed ? 'Closed' : day.opens_at && day.closes_at

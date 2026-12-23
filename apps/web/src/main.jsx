@@ -23,6 +23,8 @@ import { useSession } from './session'
 import { usePage } from './use-page'
 import './style.css'
 import './workspace.css'
+import './profile.css'
+import { Star, PencilLine, BadgeCheck } from 'lucide-react'
 import { DashboardTitle, ToolIcon } from './workspace'
 
 const categoryPhotos = [
@@ -1060,7 +1062,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
   }, [requestedPromotions, canFocusPromotions])
 
   return <section className="inner-page business-profile">
-    <a className="text-link" href="/"><ArrowLeft size={18}/> All businesses</a>
+    <a className="text-link" href="/businesses/"><ArrowLeft size={18}/> All businesses</a>
     {page.errorStatus === 404 ? <p className="notice" role="alert">This business listing is unavailable.</p> : page.error &&
       <p className="notice" role="alert">{page.error} <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!store && !page.error && <p role="status" className="loading-line">Loading business…</p>}
@@ -1073,7 +1075,7 @@ function Business({ slug, onFavorite, onChat, reportClient, reportSignIn, saved,
             aria-label="Promo: View current promotions" onClick={() => promotionSection.current?.focus()}>
             Promo <ArrowDown size={14} aria-hidden="true"/>
           </button>}
-          <p>{store.short_description}</p>
+          {store.short_description && <p>{store.short_description}</p>}
           {(store.city || store.province) && <a className="profile-location text-link" href={browseLink({ city: store.city, province: store.province })}><MapPin size={15}/> {[store.city, store.province].filter(Boolean).join(', ')}</a>}</div>
           <FavoriteButton store={store} saved={saved} onFavorite={onFavorite}/>
         </div>
@@ -1112,6 +1114,9 @@ function BusinessReviews({ slug, client, signIn }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [length, setLength] = useState(0)
   async function submit(event) {
     event.preventDefault()
     if (busy || submitted) return
@@ -1124,28 +1129,49 @@ function BusinessReviews({ slug, client, signIn }) {
       page.retry()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
-  return <section className="directory business-reviews">
-    <h2>Business reviews</h2>
-    {submitted ? <p role="status">Your review was published.</p> : client ?
-      <form className="business-editor review-form" onSubmit={submit}>
-        <h3>Write a review</h3>
-        <label>Rating<select name="rating" required defaultValue="">
-          <option value="" disabled>Select a rating</option>
-          {[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} out of 5</option>)}
-        </select></label>
-        <label>Title (optional)<input name="title" maxLength={120}/></label>
-        <label>Review<textarea name="body" required rows={4} maxLength={2000}/></label>
-        <button className="button dark" disabled={busy}>{busy ? 'Submitting…' : 'Post review'}</button>
+  return <section className="business-reviews" aria-labelledby="reviews-heading">
+    <div className="reviews-heading">
+      <h2 id="reviews-heading">Customer reviews {page.data && <small>({page.data.count})</small>}</h2>
+      {!submitted && (client ?
+        <button type="button" className="button dark" aria-expanded={editing} aria-controls="review-editor"
+          disabled={busy} onClick={() => setEditing(!editing)}><PencilLine size={16}/>{editing ? 'Close form' : 'Write a review'}</button> :
+        <button type="button" className="button outline" onClick={signIn}>Sign in to write a review</button>)}
+    </div>
+    {submitted ? <p className="notice" role="status">Your review was published.</p> : client &&
+      <form id="review-editor" hidden={!editing} onSubmit={submit}>
+        <fieldset>
+          <legend>Your rating</legend>
+          <div className="rating-picker">
+            {[1, 2, 3, 4, 5].map(value => <label key={value}>
+              <input type="radio" name="rating" value={value} required checked={rating === value}
+                aria-label={value + ' out of 5'} onChange={() => setRating(value)}/>
+              <Star size={27} fill={rating >= value ? 'currentColor' : 'none'} aria-hidden="true"/>
+            </label>)}
+            {rating > 0 && <span>{rating} out of 5</span>}
+          </div>
+        </fieldset>
+        <label>Title (optional)<input name="title" placeholder="Sum up your visit" maxLength={120}/></label>
+        <label className="review-body">Your review<textarea name="body" required rows={4} maxLength={2000}
+          placeholder="What would you like other customers to know?" onChange={e => setLength(e.target.value.length)}/></label>
+        <div className="review-submit">
+          <small>{length} / 2,000 characters</small>
+          <button className="button dark" disabled={busy}>{busy ? 'Submitting…' : 'Post review'}</button>
+        </div>
         {error && <p role="alert">{error}</p>}
-      </form> : <button type="button" className="button outline" onClick={signIn}>Sign in to write a review</button>}
+      </form>}
     {page.error && <p role="alert">Reviews are unavailable. <button className="text-link" onClick={page.retry}>Try again</button></p>}
     {!page.data && !page.error && <p role="status" className="loading-line">Loading reviews…</p>}
     {page.data?.count === 0 && <p>This business has no reviews yet.</p>}
-    {page.data?.results.map(review => <article className="business-editor" key={review.id}>
-      <h3>{review.title || review.item || 'Business review'}</h3>
-      <p>{review.rating} out of 5{review.item && ' · ' + review.item}{review.is_verified_transaction && ' · Verified purchase'}</p>
+    {page.data?.results.map(review => <article className="public-review" key={review.id}>
+      <div className="review-meta">
+        <span role="img" aria-label={review.rating + ' out of 5'}>{[1,2,3,4,5].map(n =>
+          <Star key={n} size={16} fill={n <= review.rating ? 'currentColor' : 'none'}/>)}</span>
+        {review.is_verified_transaction && <small><BadgeCheck size={15}/> Verified purchase</small>}
+        <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-ZA', {dateStyle:'medium'})}</time>
+      </div>
+      {(review.title || review.item) && <h3>{review.title || review.item}</h3>}
+      {review.title && review.item && <small>{review.item}</small>}
       {review.body && <p>{review.body}</p>}
-      <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-ZA')}</time>
     </article>)}
     {page.data?.next && <button className="button outline load-more" disabled={page.more} onClick={page.loadMore}>More reviews</button>}
   </section>
