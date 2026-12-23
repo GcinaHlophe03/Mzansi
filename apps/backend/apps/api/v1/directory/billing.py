@@ -77,6 +77,7 @@ class BillingSummary(serializers.Serializer):
     card_enabled = serializers.BooleanField()
     eft = serializers.JSONField(allow_null=True)
     manual = serializers.BooleanField()
+    unpaid_payfast = serializers.JSONField(allow_null=True)
     declined_reference = serializers.CharField(allow_null=True)
     pending_id = serializers.UUIDField(allow_null=True)
     pending_plan = serializers.CharField(allow_null=True)
@@ -92,8 +93,9 @@ class BillingSummary(serializers.Serializer):
 
 
 class BillingRequest(serializers.Serializer):
-    action = serializers.ChoiceField(choices=["EFT", "ENROL", "CANCEL_RENEWAL", "RESUME", "DISCARD_TEST"])
+    action = serializers.ChoiceField(choices=["CLOSE_UNPAID_PAYFAST", "EFT", "ENROL", "CANCEL_RENEWAL", "RESUME", "DISCARD_TEST"])
     pending_id = serializers.UUIDField(required=False)
+    confirmed_unpaid = serializers.BooleanField(default=False)
     plan_code = serializers.CharField(required=False, max_length=100)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
 
@@ -119,13 +121,16 @@ def billing_summary(store):
     live_paid = bool(current and current.provider_subscription_reference and current.current_period_end
                      and current.current_period_end > timezone.now() and getattr(current, "payfastmandate", None)
                      and not current.payfastmandate.sandbox)
-    if subscription_in_other_payfast_mode(current):
+    show_live = bool(recipient() and settings.PAYFAST_SANDBOX and live_paid)
+    if subscription_in_other_payfast_mode(current) and not show_live:
         current = None
     mandate = PayfastMandate.objects.filter(vendor_id=store.vendor_id, sandbox=settings.PAYFAST_SANDBOX).order_by("-created_at").first()
     transfer = PayfastMandate.objects.filter(
         vendor_id=store.vendor_id, eft_reference__isnull=False, cancelled_at__isnull=True,
     ).first()
-    if transfer:
+    if show_live:
+        mandate = current.payfastmandate
+    elif transfer:
         mandate = transfer
     manual = bool(current and getattr(current, "payfastmandate", None) and current.payfastmandate.eft_reference)
     pending = mandate is not None and not mandate.subscription_id and not mandate.cancelled_at
@@ -150,11 +155,20 @@ def billing_summary(store):
         offers = list(monthly_plans())
         availability = plan_availability(offers)
     options = methods()
-    if settings.PAYFAST_SANDBOX and (live_paid or PayfastMandate.objects.filter(
+    live_card = PayfastMandate.objects.filter(
         vendor_id=store.vendor_id, sandbox=False, eft_reference__isnull=True, cancelled_at__isnull=True,
-    ).exists()):
+    ).select_related("plan").first()
+    unpaid = None
+    if (options["eft_enabled"] and live_card and not live_paid and not live_card.subscription_id
+            and not live_card.paystack_plan and not active and not running and not transfer):
+        unpaid = {"id": str(live_card.pk), "plan": live_card.plan.name,
+                  "amount": str(live_card.amount), "date": live_card.created_at.astimezone(SA).date().isoformat()}
+    if settings.PAYFAST_SANDBOX and (live_paid or live_card):
         options["eft_enabled"] = False
-    if not options["eft_enabled"] and not options["card_enabled"] and offers:
+    if unpaid:
+        offers = []
+        availability = "UNFINISHED_PAYFAST"
+    elif not options["eft_enabled"] and not options["card_enabled"] and offers:
         offers = []
         availability = "LIVE_BILLING_EXISTS"
     declined = None
@@ -163,7 +177,7 @@ def billing_summary(store):
         if last_live and last_live.eft_reference and last_live.cancelled_at and not last_live.subscription_id:
             declined = last_live.eft_reference
     return BillingSummary({
-        "declined_reference": declined,
+        "unpaid_payfast": unpaid, "declined_reference": declined,
         **options, "manual": manual,
         "eft": {
             "reference": transfer.eft_reference, "amount": str(transfer.amount),
@@ -174,7 +188,7 @@ def billing_summary(store):
         "can_resume": bool(pending and mandate.paystack_checkout_url and settings.PAYSTACK_SECRET_KEY
                            and billing_configuration_status() == "AVAILABLE"),
         "active_plan": current.plan.name if current and (active or not paid_through) else None,
-        "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running,
+        "status": state, "paid_through": paid_through, "offer": offers[0] if offers else None, "offers": offers, "can_cancel": running and not show_live,
         "sandbox": settings.PAYFAST_SANDBOX, "availability": availability,
     }).data
 
@@ -197,6 +211,19 @@ class OwnerBilling(generics.GenericAPIView):
         data = self.get_serializer(data=request.data)
         data.is_valid(raise_exception=True)
         choice = data.validated_data
+        if choice["action"] == "CLOSE_UNPAID_PAYFAST":
+            # The vendor lock above serializes this decision with record_charge.
+            unpaid = billing_summary(store)["unpaid_payfast"]
+            if not choice["confirmed_unpaid"] or not unpaid or unpaid["id"] != str(choice.get("pending_id")):
+                raise ValidationError("Confirm the unfinished Payfast checkout or refresh billing.")
+            closed = PayfastMandate.objects.filter(
+                pk=choice["pending_id"], vendor_id=store.vendor_id, subscription__isnull=True,
+                sandbox=False, cancelled_at__isnull=True, eft_reference__isnull=True, paystack_plan__isnull=True,
+            ).update(cancelled_at=timezone.now())
+            if not closed:
+                raise ValidationError("Payment status changed. Refresh billing.")
+            logger.info("Owner %s closed unpaid Payfast checkout %s", request.user.pk, choice["pending_id"])
+            return Response({"billing": billing_summary(store)}, headers={"Cache-Control":"private, no-store"})
         if choice["action"] in ("RESUME", "DISCARD_TEST"):
             pending = get_object_or_404(
                 PayfastMandate.objects.select_for_update(),

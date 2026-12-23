@@ -53,6 +53,10 @@ export function BusinessBilling({ store, page, client, close }) {
     setError('')
     try {
       const body = { action }
+      if (action === 'CLOSE_UNPAID_PAYFAST') {
+        body.pending_id = data.unpaid_payfast.id
+        body.confirmed_unpaid = true
+      }
       if (action === 'RESUME' || action === 'DISCARD_TEST') body.pending_id = data.pending_id
       if (action === 'ENROL' || action === 'EFT') Object.assign(body, { plan_code: offer.code, amount: offer.monthly_price })
       const result = await client('/directory/my-businesses/' + store.id + '/billing/', { method: 'POST', body })
@@ -77,10 +81,18 @@ export function BusinessBilling({ store, page, client, close }) {
         timeZone: 'Africa/Johannesburg', dateStyle: 'long',
       })}</p>}
       {!eft && !data.eft && data.sandbox && (offer || data.pending_id) && <p className="notice">Test mode checkout uses test payments.</p>}
+      {data.unpaid_payfast && <div className="bank-panel">
+        <h3>Unfinished Payfast checkout</h3>
+        <p>{data.unpaid_payfast.plan} · R{data.unpaid_payfast.amount} · {data.unpaid_payfast.date}</p>
+        <p>If you paid, authorised recurring billing or are unsure, contact support before paying again. Closing this request only clears it on Mzansi.</p>
+        <button className="button dark" type="button" disabled={busy} onClick={() => {
+          if (window.confirm('I did not pay or authorise a subscription on Payfast. Close this unfinished checkout on Mzansi?')) submit('CLOSE_UNPAID_PAYFAST')
+        }}>Close unpaid Payfast checkout</button>
+      </div>}
       {data.declined_reference && <p className="notice">Transfer request {data.declined_reference} was declined. If you already paid, contact support with this reference before making another payment.</p>}
       {data.eft && <Instructions transfer={data.eft} plan={data.pending_plan}/>}
       {data.manual && data.status === 'ACTIVE' && <p>Paid by EFT. Renew here when this period ends. No automatic debit.</p>}
-      {!data.eft && data.status === 'PENDING' && <div className="review-form">
+      {!data.eft && !(data.unpaid_payfast && !data.sandbox) && data.status === 'PENDING' && <div className="review-form">
         <h3>{data.pending_plan}</h3>
         <p>If you already paid, refresh billing status before trying again.</p>
         {data.can_resume && <button type="button" className="button dark" disabled={busy}
@@ -91,7 +103,7 @@ export function BusinessBilling({ store, page, client, close }) {
           }}>Discard test checkout and choose a plan</button>
           : !data.can_resume && <p>Contact Mzansi support if payment remains pending.</p>}
       </div>}
-      {!offer && data.status === 'FREE' && <p>{billingAvailabilityMessages[data.availability] || 'No paid plan is available for this business yet.'}</p>}
+      {!offer && !data.unpaid_payfast && ['FREE','EXPIRED'].includes(data.status) && <p>{billingAvailabilityMessages[data.availability] || 'No paid plan is available for this business yet.'}</p>}
       {offer && <form className="review-form" onSubmit={event => { event.preventDefault(); if (confirmed) submit(eft ? 'EFT' : 'ENROL') }}>
         {offers.length > 1 && <label>Monthly plan<select value={offer.code} onChange={event => {
           setSelectedPlan(event.target.value); setConfirmed(false)

@@ -333,3 +333,38 @@ class PayfastBusinessBillingTests(TestCase):
         result = self.client.post(self.billing_url, {"action":"EFT","plan_code":"DIRECTORY","amount":"99.00"})
         self.assertEqual(result.status_code, 400)
         self.assertFalse(PayfastMandate.objects.exists())
+
+    @override_settings(EFT_RECIPIENT={"account_holder":"Test","account_type":"Current","bank_name":"Bank",
+                                    "branch_code":"123456","account_number":"12345678"})
+    def test_switch_unfinished_live_payfast_to_eft(self):
+        self.client.force_authenticate(self.owner)
+        order = {"action":"ENROL","plan_code":"DIRECTORY","amount":"99.00"}
+        with override_settings(PAYFAST_SANDBOX=False):
+            self.assertEqual(self.client.post(self.billing_url, order).status_code, 200)
+        status = self.client.get(self.billing_url).data
+        self.assertEqual(status["availability"], "UNFINISHED_PAYFAST")
+        close = {"action":"CLOSE_UNPAID_PAYFAST","pending_id":status["unpaid_payfast"]["id"]}
+        self.assertEqual(self.client.post(self.billing_url, close).status_code, 400)
+        close["confirmed_unpaid"] = True
+        self.assertEqual(self.client.post(self.billing_url, {**close,"pending_id":str(uuid4())}).status_code, 400)
+        result = self.client.post(self.billing_url, close)
+        self.assertTrue(result.data["billing"]["eft_enabled"])
+        self.assertEqual(self.client.post(self.billing_url, close).status_code, 400)
+        result = self.client.post(self.billing_url, {**order,"action":"EFT"})
+        self.assertTrue(result.data["billing"]["eft"]["reference"])
+
+    @override_settings(EFT_RECIPIENT={"account_holder":"Test","account_type":"Current","bank_name":"Bank",
+                                    "branch_code":"123456","account_number":"12345678"})
+    @patch("apps.payments.providers.payfast.PayfastGateway.confirm_notification", return_value=True)
+    def test_paid_live_checkout_protected_after_mode_change(self, confirm):
+        self.client.force_authenticate(self.owner)
+        with override_settings(PAYFAST_SANDBOX=False):
+            self.client.post(self.billing_url, {"action":"ENROL","plan_code":"DIRECTORY","amount":"99.00"})
+            mandate = PayfastMandate.objects.get()
+            self.assertEqual(self.notify(mandate,"6677").status_code,200)
+        status = self.client.get(self.billing_url).data
+        self.assertEqual(status["status"],"ACTIVE")
+        self.assertIsNone(status["unpaid_payfast"])
+        self.assertFalse(status["offers"])
+        self.assertEqual(self.client.post(self.billing_url, {"action":"CLOSE_UNPAID_PAYFAST",
+            "pending_id":str(mandate.pk),"confirmed_unpaid":True}).status_code,400)
